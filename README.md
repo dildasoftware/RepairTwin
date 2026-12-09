@@ -37,4 +37,5 @@ Ollama çalışırken `gemma3:4b` modelini hazır bulundur. Model yoksa `ollama 
 | [ROADMAP.md](ROADMAP.md) | Geliştirme aşamaları, ilk senaryo ve kabul ölçütleri |
 | [docs/DESIGN.md](docs/DESIGN.md) | Sınıf ve veri ilişkileri, OOP uygulaması ve servis kuralları |
 | [docs/TRACEABILITY.md](docs/TRACEABILITY.md) | Dönem projesi föyü ile planlanan iş ve kanıt eşlemesi |
+| [docs/teslim/CANLI_DEMO.md](docs/teslim/CANLI_DEMO.md) | Kurulum provası ve canlı demo sırası |
 | [AGENTS.md](AGENTS.md) | Codex ve projeyi devralan ajanların çalışma kuralları |
