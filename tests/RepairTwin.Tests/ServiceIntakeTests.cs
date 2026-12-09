@@ -1,0 +1,172 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using RepairTwin.Core;
+using RepairTwin.Data;
+using Xunit;
+
+namespace RepairTwin.Tests;
+
+public sealed class ServiceIntakeTests
+{
+    private static readonly DateTimeOffset ReceivedAt = new(2026, 1, 15, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset InspectedAt = ReceivedAt.AddMinutes(15);
+
+    [Fact]
+    public async Task IntakeAndInspectionSurviveReopeningTheDatabase()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        string trackingNumber;
+
+        await using (var db = database.Open())
+        {
+            var request = await Intake(db, ReceivedAt).OpenAsync(deviceId, "  Ekran açılmıyor.  ");
+            trackingNumber = request.TrackingNumber;
+            Assert.Equal("RT-000001", trackingNumber);
+            Assert.Equal(ServiceStatus.Received, request.Status);
+            Assert.Single(request.History);
+        }
+
+        await using (var db = database.Open())
+        {
+            Assert.True(await Intake(db, InspectedAt).BeginInspectionAsync(" rt-000001 "));
+        }
+
+        await using (var db = database.Open())
+        {
+            var request = Assert.IsType<ServiceRequest>(await Intake(db, InspectedAt).FindAsync(trackingNumber));
+            Assert.Equal(deviceId, request.DeviceId);
+            Assert.Equal("Ekran açılmıyor.", request.FaultDescription);
+            Assert.Equal(ServiceStatus.UnderInspection, request.Status);
+            Assert.Collection(request.History,
+                received =>
+                {
+                    Assert.Equal(ServiceStatus.Received, received.Status);
+                    Assert.Equal(ReceivedAt, received.ChangedAt);
+                },
+                inspected =>
+                {
+                    Assert.Equal(ServiceStatus.UnderInspection, inspected.Status);
+                    Assert.Equal(InspectedAt, inspected.ChangedAt);
+                });
+        }
+    }
+
+    [Fact]
+    public async Task InvalidIntakeDoesNotCreateARequest()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        await using var db = database.Open();
+        var intake = Intake(db, ReceivedAt);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => intake.OpenAsync(deviceId, "  "));
+        await Assert.ThrowsAsync<ArgumentException>(() => intake.OpenAsync(deviceId, new string('x', ServiceRequest.DescriptionLimit + 1)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => intake.OpenAsync(deviceId + 1, "Açılmıyor"));
+        Assert.Empty(await db.ServiceRequests.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("RT-")]
+    [InlineData("RT--1")]
+    [InlineData("RT-000000")]
+    [InlineData("RT-999999")]
+    public async Task InvalidOrMissingTrackingNumberDoesNotSelectARequest(string? number)
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        await using var db = database.Open();
+        var intake = Intake(db, ReceivedAt);
+        await intake.OpenAsync(deviceId, "Açılmıyor");
+
+        Assert.Null(await intake.FindAsync(number));
+        Assert.False(await intake.BeginInspectionAsync(number));
+    }
+
+    [Fact]
+    public void InvalidInspectionLeavesTheStatusAndHistoryIntact()
+    {
+        var request = ServiceRequest.Receive(1, "Açılmıyor", ReceivedAt);
+        Assert.Throws<ArgumentOutOfRangeException>(() => request.BeginInspection(ReceivedAt.AddSeconds(-1)));
+        Assert.Equal(ServiceStatus.Received, request.Status);
+        Assert.Single(request.History);
+
+        request.BeginInspection(InspectedAt);
+        Assert.Throws<InvalidOperationException>(() => request.BeginInspection(InspectedAt.AddSeconds(1)));
+        Assert.Equal(ServiceStatus.UnderInspection, request.Status);
+        Assert.Equal(2, request.History.Count);
+    }
+
+    [Fact]
+    public async Task AStaleInspectionLeavesOnlyOnePersistedChange()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        await using var firstDb = database.Open();
+        await using var secondDb = database.Open();
+        var request = await Intake(firstDb, ReceivedAt).OpenAsync(deviceId, "Açılmıyor");
+        var secondIntake = Intake(secondDb, InspectedAt);
+        Assert.NotNull(await secondIntake.FindAsync(request.TrackingNumber));
+
+        Assert.True(await Intake(firstDb, InspectedAt).BeginInspectionAsync(request.TrackingNumber));
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => secondIntake.BeginInspectionAsync(request.TrackingNumber));
+
+        await using var rereadDb = database.Open();
+        var persisted = Assert.IsType<ServiceRequest>(await Intake(rereadDb, InspectedAt).FindAsync(request.TrackingNumber));
+        Assert.Equal(ServiceStatus.UnderInspection, persisted.Status);
+        Assert.Equal(2, persisted.History.Count);
+    }
+
+    [Fact]
+    public async Task DatabaseRejectsDeletingADeviceWithAnIntake()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        await using (var db = database.Open())
+        {
+            await Intake(db, ReceivedAt).OpenAsync(deviceId, "Açılmıyor");
+        }
+
+        await using var deletionDb = database.Open();
+        deletionDb.Devices.Remove(await deletionDb.Devices.SingleAsync());
+        await Assert.ThrowsAsync<DbUpdateException>(() => deletionDb.SaveChangesAsync());
+    }
+
+    private static ServiceIntake Intake(RepairTwinDbContext db, DateTimeOffset now) =>
+        new(new SqliteServiceRequestStore(db), new FixedClock(now));
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private sealed class TestDatabase : IAsyncDisposable
+    {
+        private readonly string path = Path.Combine(Path.GetTempPath(), $"RepairTwin-{Guid.NewGuid():N}.sqlite");
+
+        public RepairTwinDbContext Open() => new(RepairTwinDbContext.CreateOptions(path));
+
+        public async Task<int> SeedDeviceAsync()
+        {
+            await using var db = Open();
+            await db.Database.MigrateAsync();
+
+            var customer = new Customer("Demo Müşteri");
+            db.Customers.Add(customer);
+            await db.SaveChangesAsync();
+
+            var device = new Device(customer.Id, "Demo cihaz");
+            db.Devices.Add(device);
+            await db.SaveChangesAsync();
+            return device.Id;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await using var db = Open();
+            SqliteConnection.ClearPool((SqliteConnection)db.Database.GetDbConnection());
+            File.Delete(path);
+        }
+    }
+}

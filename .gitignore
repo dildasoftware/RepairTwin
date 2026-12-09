@@ -1,0 +1,15 @@
+.vs/
+bin/
+obj/
+TestResults/
+*.user
+*.suo
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+DevExpress_License.txt

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RepairTwin.Core/RepairTwin.Core.csproj" />
+    <Project Path="src/RepairTwin.Data/RepairTwin.Data.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RepairTwin.Tests/RepairTwin.Tests.csproj" />
+  </Folder>
+</Solution>
