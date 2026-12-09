@@ -12,6 +12,32 @@ public sealed class ServiceIntakeTests
     private static readonly DateTimeOffset InspectedAt = ReceivedAt.AddMinutes(15);
 
     [Fact]
+    public async Task WorkspaceListsOnlyTheSelectedCustomersDevicesAndShowsIntakeDetails()
+    {
+        await using var database = new TestDatabase();
+        await using var db = database.Open();
+        var workspace = new IntakeWorkspace(db);
+        await workspace.MigrateAsync();
+
+        var firstCustomerId = await workspace.AddCustomerAsync("Demo Müşteri A", null);
+        var secondCustomerId = await workspace.AddCustomerAsync("Demo Müşteri B", null);
+        var firstDeviceId = await workspace.AddDeviceAsync(firstCustomerId, "Demo Cihaz A", "DEMO-001");
+        await workspace.AddDeviceAsync(secondCustomerId, "Demo Cihaz B", null);
+
+        Assert.Equal(firstDeviceId, Assert.Single(await workspace.ListDevicesAsync(firstCustomerId)).Id);
+        Assert.Equal(2, (await workspace.ListCustomersAsync()).Count);
+        var request = await workspace.Intake.OpenAsync(firstDeviceId, "Açılmıyor");
+        Assert.True(await workspace.Intake.BeginInspectionAsync(request.TrackingNumber));
+
+        await using var reread = database.Open();
+        var row = Assert.Single(await new IntakeWorkspace(reread).ListRequestsAsync());
+        Assert.Equal(request.TrackingNumber, row.TrackingNumber);
+        Assert.Equal("Demo Müşteri A", row.CustomerName);
+        Assert.Equal("Demo Cihaz A", row.DeviceModel);
+        Assert.Equal(ServiceStatus.UnderInspection, row.Status);
+    }
+
+    [Fact]
     public async Task IntakeAndInspectionSurviveReopeningTheDatabase()
     {
         await using var database = new TestDatabase();

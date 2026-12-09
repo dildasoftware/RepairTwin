@@ -12,10 +12,10 @@ Teknik servis personeli bir cihazı teslim alır, şikâyeti kaydeder, takip num
 | --- | --- |
 | `RepairTwin.Core` | Müşteri, cihaz ve servis kaydı modelleri. Servis kabulü ve durum geçişleri. Veri saklama arayüzü. |
 | `RepairTwin.Data` | EF Core, SQLite, ilişkiler ve migration. Kalıcılık ve eşzamanlı güncelleme hataları. |
-| Masaüstü arayüzü | Visual Studio 2026 ve uyumlu DevExpress ile C# Windows Forms. Formlar girdi ve hata mesajlarını yönetir, işlemleri uygulama sınıflarına devreder. |
+| `RepairTwin.Desktop` | C# Windows Forms ve DevExpress ile servis kabulü. Formlar girdi ve hata mesajlarını yönetir, işlemleri uygulama sınıflarına devreder. |
 | `RepairTwin.Tests` | İş kuralı ve gerçek SQLite dosyasına karşı entegrasyon testleri. Geçici ve sentetik veriler. |
 
-İlk kaynak kod `.NET 10` ve `EF Core SQLite 10.0.12` kullanır. SQLite yerel demoda ayrı veritabanı sunucusu kurma ihtiyacını kaldırır. EF Core ilişki modelini ve sürümlü şemayı kodla birlikte taşır. WinForms için .NET 10 ve Visual Studio 2026’yı birlikte destekleyen bir DevExpress sürümü seçilecek. Paket erişimi, lisans, Designer ve ekran çalıştırma doğrulanacak. [SQLite sağlayıcısı](https://learn.microsoft.com/ef/core/providers/sqlite/) · [DevExpress uyumluluğu](https://docs.devexpress.com/WindowsForms/8092/prerequisites)
+Uygulama `.NET 10`, `EF Core SQLite 10.0.12` ve `DevExpress WinForms Grid 25.2.12` kullanır. SQLite yerel demoda ayrı veritabanı sunucusu kurma ihtiyacını kaldırır. EF Core ilişki modelini ve sürümlü şemayı kodla birlikte taşır. Paket geri yükleme ve ekran çalıştırma doğrulandı. Teslim ortamındaki Visual Studio 2026, Designer ve lisans doğrulamaları [STATUS.md](../STATUS.md) içinde izlenir. [SQLite sağlayıcısı](https://learn.microsoft.com/ef/core/providers/sqlite/) · [DevExpress uyumluluğu](https://docs.devexpress.com/WindowsForms/8092/prerequisites)
 
 ## Veri modeli
 
