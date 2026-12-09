@@ -1,0 +1,61 @@
+# RepairTwin AI geliştirme yol haritası
+
+Bu plan, C# ile geliştirilecek masaüstü teknik servis otomasyonunu servis kabulünden onarım verilerinin analizine doğru aşamalara böler. Akademik kapsamın kaynağı orijinal NTP dönem projesi föyüdür. Aşamaların sırası, ilk kod görevi ve ürün kabul ölçütleri çalışma önerisidir. Föy maddeleri ve doğrulama kanıtları [gereksinim izleme tablosunda](docs/TRACEABILITY.md) takip edilir.
+
+## Aşamalar ve bitiş ölçütleri
+
+| Aşama | Geliştirme kapsamı | Tamamlandığını nasıl göreceğiz? |
+| --- | --- | --- |
+| 0 · Projeye başlangıç | Föyü ve proje konuşmalarını planla eşleştir. Visual Studio 2026, C#, WinForms ve DevExpress araç zincirini çalışan küçük bir denemeyle doğrula. | Föy maddeleri kaynak sayfalarıyla izlenebilir. İlk sürümün iş akışı ve teknoloji kararları gerekçeleriyle kaydedilir. Bir DevExpress formu seçilen ortamda derlenir ve açılır. |
+| 1 · Servis kabulü | Müşteri, cihaz, ilk servis kaydı, kayıt numarasıyla arama ve durum geçmişi. | Kullanıcı, bir cihazı servise alır ve uygulamayı yeniden açtığında kaydı ve geçmişi bulur. Hatalı girişler ve geçersiz durum geçişleri kayda yansımaz. |
+| 2 · Atölye akışı ve akademik çekirdek | İş emri, teşhis, onarım ve teslimin en küçük sürümü. DevExpress ekranları, ilişkili tablolar, eksiksiz CRUD, giriş doğrulaması, hata yönetimi ve föydeki nesne tabanlı programlama kavramlarının koda yansıması. | Bir kayıt, kabulden teslimata kadar örnek verilerle yürütülür. Oluşturma, okuma, güncelleme ve silme gösterilir. İlişkili aktif kayıtların silinmesi için belirlenen kural ve hatalı veri girişi de denenir. |
+| 3 · Akademik AI özelliği ve teslim | Tek bir çalışır AI özelliği. İlk öneri, bir servis kaydının ayıklanmış şikâyet ve teknisyen notlarından kısa özet üretip sonucu personele göstermek. Föydeki rapor, README, erişilebilir GitHub deposu ve canlı sunum gereksinimlerini tamamla. | Yapay zekâ çıktısı uygulama içinden gösterilebilir. Sağlayıcıya erişilemeyen senaryo ele alınır. Föydeki her zorunlu madde için kod, test, belge ya da demo kanıtı bulunur ve sunum temiz bir ortamda denenir. |
+| 4 · Operasyon | Önceliğe göre teknisyen atama, kalite kontrol, teklif ve onay, parça ve stok, tedarik, ödeme, garanti, kullanıcı yetkileri ve raporlar. | Pilot kapsamındaki iş kuralları gerçekçi örneklerle doğrulanır. Kapsama göre yetersiz stok, onaysız teklif ve rol dışı işlem senaryoları test edilir. |
+| 5 · Ürün zekâsı | Geçmiş vakaları arama (RepairMemory), model ve arıza türüne göre tekrarları izleme (RepeatGuard) ve ürün geliştirme geri bildirimi. Kârlılık, akıllı görev dağıtımı ve simülasyon sonraki sürüm adaylarıdır. | Bilinen örnek vakalarda sonuçlar gözden geçirilir. Tekrar raporları dönem, adet ve dayandığı kayıtları gösterir. Teknik servis çalışanı bir öneriyi değerlendirip servis kaydını kendisi günceller. |
+
+Raporlama için teşhis, onarım ve teslim sırasında toplanacak veriler, ilgili aşamaların tasarımında belirlenir. İhtiyaç duyulan roller, gerçek kullanıcıyla denemeye geçmeden önce uygulanır. Basit rapor veya dışa aktarma, föy ve teslim süresi doğrultusunda değerlendirilebilir.
+
+## Aşama 0 · Föyü ve altyapıyı doğrulama
+
+1. Gereksinim izleme tablosunu canlı tut. Kod oluştukça ilgili modül veya test konumunu ve sunum adımını kaydet. Föydeki nesne tabanlı programlama kavramlarını karşılayan C# örnekleri, uygulamada karar verdikleri iş kuralıyla eşleştirilir.
+2. Windows masaüstü prototipiyle `.NET` SDK, Visual Studio 2026, WinForms ve DevExpress sürümünün birlikte çalışabilirliğini değerlendir. DevExpress lisansı, paket erişimi ve tasarım araçları demo ortamı için doğrulanır.
+3. Föyün izin verdiği veritabanları arasından kullanım senaryosuna göre seçim yap. Tek bilgisayarda kurulum kolaylığı için SQLite, eşzamanlı çok kullanıcılı çalışma öncelikliyse bir sunucu veritabanı değerlendirilir. Föyün önerdiği EF Core ve şema değişikliklerinin yönetimi seçimle birlikte sınanır.
+4. Servis kabulünün sınırlarını yaz. İlk ekranda zorunlu alanlar, cihazın nasıl ayırt edileceği ve izin verilen durum geçişleri kararlaştırılır. Föyün istediği tam CRUD için bağımsız örnek kaydın fiziksel silinmesi ve geçmişi olan kaydın korunması, ayrı kullanıcı senaryoları olarak değerlendirilir.
+5. Akademik AI özelliğinin girdi, çıktı, veri kaynağı ve kabul ölçütünü tanımla. Sağlayıcı seçeneğini erken aşamada sentetik verilerle dene. Föyün §2.5 maddesi ile sonradan gelen bonus ifadesi arasında yorum farkı bulunduğu için planda çalışan bir AI özelliği bulunur.
+
+Araç zinciri doğrulaması ve ilk servis kabulünün iş kuralları bağımsız ilerleyebilir. Görsel kabul için Visual Studio 2026, uyumlu DevExpress ve çalışan masaüstü demosu gerekir. Veri modeli, teknik kararlar ve OOP kanıtları [akademik sürüm tasarımında](docs/DESIGN.md) kayıtlı.
+
+## Aşama 1 · İlk kod görevi ve demo
+
+İlk çalışma, servis kabul ekranından veritabanına ve kayıt detayına kadar tek senaryoyu tamamlar. Tam CRUD ve atölyenin geri kalan adımları akademik çekirdek aşamasına eklenir.
+
+| Görev | Çıktı |
+| --- | --- |
+| RT-001 | Visual Studio 2026, .NET ve DevExpress uyumu. Temiz ortamda açılan ve çalışan DevExpress formu. |
+| RT-002 | Servis kabulünün C# iş kuralları, SQLite şeması, takip numarası, durum geçmişi ve otomatik kontrolleri. |
+| RT-003 | Mevcut C# akışını DevExpress listesi ve servis kabul formuna bağla. Bir cihaz seçip kayıt açmayı, yeniden bulmayı, durum değiştirmeyi ve hata geri bildirimini Windows’ta göster. |
+
+1. Temel servis kabul senaryosunu modelle. Müşteri ve cihaz kaydı oluştur veya mevcut kaydı seç. Cihaza bağlı servis kaydında arıza açıklamasını ve kabul zamanını sakla.
+2. Servis kaydı için benzersiz bir takip numarası üret. Durumu `Alındı` olarak başlat. İlk durum ve takip numarası kayıtla birlikte saklansın.
+3. Takip numarasıyla kaydı bul. Detayda cihazı, arıza açıklamasını, güncel durumu ve durum geçmişini göster.
+4. Önerilen ilk geçişi `Alındı → İnceleniyor` olarak uygula. İş kuralı geçişi doğrulasın. Yeni durum ve zaman damgalı geçmiş kaydı aynı veri işlemiyle kaydedilsin.
+
+**Kabul senaryosu**
+
+- Bir müşteri ve cihaz seçilerek arıza açıklamasıyla servis kaydı açıldığında benzersiz takip numarası ve `Alındı` durumu görünür.
+- Kullanıcı aynı numarayla kaydı bulur, `İnceleniyor` durumuna geçirir ve geçmişte iki durumu sırasıyla görür.
+- Uygulama yeniden açıldığında kayıt, güncel durum ve geçmiş korunur.
+- Zorunlu alan eksikse ekran düzeltilecek alanı gösterir. Geçersiz geçiş veri değişikliği oluşturmaz. Bulunamayan takip numarası için anlaşılır sonuç gösterilir.
+
+**Doğrulama**
+
+- Windows üzerinde derleme ve masaüstü demo senaryosu çalıştırılır.
+- İzinli ve izinsiz geçiş iş kuralı seviyesinde test edilir. Kayıt ve tarihçe için kalıcılık kontrolü yapılır.
+- Sonuçlar, çalıştırılan komutlar ve açık işler `STATUS.md` dosyasına yazılır. İlk aşamanın öğrenme çıktısı, bir kullanıcı işleminin formdan C# sınıflarına, iş kuralına ve veritabanına nasıl aktığını açıklayabilmektir.
+
+## Codex ile geliştirme ve Git akışı
+
+- Codex, yol haritası ve `STATUS.md` üzerinden sıradaki küçük işi seçer. İlgili gereksinimi, kabul ölçütünü ve doğrulama yöntemini birlikte taşır. Görev için gerekli dosyaları okuyup uygulamayı geliştirir, derler, test eder ve değişiklikleri inceler.
+- Git deposu oluşturulduğunda anlamlı işleri issue veya yerel görev kaydıyla izle, gerektiğinde kısa ömürlü dal aç ve küçük commit’ler kullan. GitHub bağlandığında PR açıklamasına kabul ölçütleri, test sonucu ve ilgili görev bağlantısı eklenir. Uzak depoya gönderme, birleştirme ve sürüm yayımlama proje sahibinin yetkisindedir.
+- Geliştirme boyunca `STATUS.md` son doğrulamayı ve bir sonraki görevi, karar kayıtları önemli tercihlerin gerekçesini taşır. Böylece başka bir Codex oturumu veya geliştirici ilgili dosyalardan devam edebilir.
+- Her aşama bir çalışan demo ile biter. Codex demodan sonra bir sonraki işi belirler. Proje sahibi kapsamı, önemli teknoloji seçimlerini ve gerçek servis iş kurallarını değerlendirir.

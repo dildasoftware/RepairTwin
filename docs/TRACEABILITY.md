@@ -1,0 +1,39 @@
+# Dönem projesi föyü — Gereksinim ve kanıt eşlemesi
+
+**Kaynak** `Donem_Projesi_Foyu.pdf`, öğrencinin İndirilenler klasöründeki asıl belge. PDF’nin beş fiziksel sayfası 9 Aralık 2026’da metin ve görüntü üzerinden incelendi. Aşağıdaki sayfa numaraları PDF görüntüleyicisinin fiziksel sırasını kullanır. Kimlikler RepairTwin AI takip numaralarıdır.
+
+Föy maddeleri doğrulandı. Sağ sütun akademik teslimde beklenen kanıtı gösterir. Mevcut ilk geliştirme kanıtları tablonun altında yer alır.
+
+| Kimlik | Föydeki beklenti | Kaynak | RepairTwin AI kabul kanıtı |
+| --- | --- | --- | --- |
+| NTP-01 | Bireysel geliştirme. Aynı konu sınıfta en fazla üç öğrenci tarafından seçilebilir. | §1, §4, §8, s. 1, 3–4 | Konu uygunluğunun sınıf listesi veya öğretim elemanı üzerinden teyidi. Bireysel katkıyı gösteren gerçek Git geçmişi. |
+| NTP-02 | Visual Studio 2026 ve C#. Windows Forms masaüstü uygulaması. | Özet ve §2.1, s. 1 | Uyumlu araç sürümleriyle Visual Studio 2026’da açılan, derlenen ve çalışan çözüm. Kurulum bilgisinin README’de bulunması. |
+| NTP-03 | Düzenli ve kullanışlı bir arayüzde DevExpress bileşenleri. | §2.2, §5, s. 1–3 | Servis listesinde DevExpress `GridControl` ve veri girişinde uygun DevExpress kontrolleri. Çalışan ekran ve ekran görüntüleri. Geliştirme ve demo için paket, Designer ve lisans uygunluğu. |
+| NTP-04 | Access dışında bir veritabanı. Birden fazla ilişkili tablo ve kalıcı ekleme, listeleme, güncelleme, silme. EF Core öneriliyor, ADO.NET alternatif. | §2.3, §5, s. 2–3 | Müşteri, cihaz ve servis kabulü arasındaki ilişkileri gösteren ER şeması. CRUD ve yeniden açılış senaryoları. Bağlı kaydı silme girişiminde veri bütünlüğünün ve anlaşılır hata mesajının doğrulanması. |
+| NTP-05 | Girdi doğrulama ve anlamlı hata/uyarı mesajları. | §3, §5, s. 2–3 | Eksik alan ve geçersiz durum değişikliğinin kaydı değiştirmemesi. Beklenen veri erişimi hatasının arayüzde anlaşılır biçimde gösterilmesi. |
+| NTP-06 | Ders kapsamındaki OOP kavramlarının çoğunun görünür kullanımı. Arayüz, iş mantığı ve veri erişimi ayrımı tavsiye ediliyor. | §3, s. 2–3 | Sınıf ve nesneler, kapsüllenmiş durum kuralları, koleksiyonlar, generic yapılar, arayüz veya soyut sınıf, uygun yerde çok biçimlilik veya kalıtım ve istisna yönetimi için kod örnekleri. Rapor ve demoda örneklerin gerekçesi. |
+| NTP-07 | AI desteği. Föy, bulut API’si, yerel model, ML.NET ve DevExpress AI bileşenlerini örnekliyor. | Özet, §2.5, §5, §6.3, §7, s. 1–4 | Servis kaydının ayıklanmış metninden gerçekten oluşan özetin arayüzde gösterilmesi. Sağlayıcıya ulaşılamadığında servis işlemlerini sürdürebilen ekran. Rapor ve demoda kullanılan yaklaşım. |
+| NTP-08 | GitHub reposu, süreç boyunca anlamlı commit’ler, çalışan kaynak ve tanıtım, teknoloji, kurulum ve çalıştırma bilgilerini içeren README. Repo herkese açık veya hocaya erişim verilmiş olmalı. | §2.4, §6.1, §8, s. 2–4 | Hoca erişimi kontrolü, gerçek commit geçmişi, temiz klondan kurulum ve çalıştırma provası, tamamlanmış README. |
+| NTP-09 | API anahtarları, bağlantı dizeleri ve parolalar depoya yüklenmez. | §2.4, §8, s. 2, 5 | Örnek ayarlar ve gizli değerler için yerel yapılandırma. Paylaşım öncesi takip edilen dosyaların ve commit farklarının kontrolü. |
+| NTP-10 | Yazılı raporda sekiz içerik başlığı. AI yardımı kullanıldıysa belirtilir. | §6.2, §8, s. 4 | Kapak ve öğrenci bilgileri, özet/amaç, teknolojiler, tablolar ve ilişkiler/ER şeması, sınıflar ve mimari/UML veya sınıf açıklaması ile OOP örnekleri, ekran görüntüleri, zorluklar ve çözümler, sonuç/repo bağlantısı/kaynaklar. Kodlamadaki AI desteği ve uygulamadaki AI özelliği ayrıca açıklanır. |
+| NTP-11 | Canlı demo ve kısa teknik anlatım. | §6.3, s. 4 | Temel CRUD ve servis akışı, AI sonucu, mimari, veritabanı ilişkileri ve OOP kararlarının sentetik verilerle gösterimi. |
+| NTP-12 | Basit raporlama veya dışa aktarma isteğe bağlı. Student Developer Pack öneri. | §2.4, §5, s. 2–3 | Akademik sürüm yetiştiğinde rapor veya dışa aktarma ayrı bir özellik olarak değerlendirilebilir. |
+
+## İlk geliştirmeden gelen kanıtlar
+
+| Föy maddesi | Kod ve belge | Teslim için kalan |
+| --- | --- | --- |
+| NTP-04 | [İlk migration](../src/RepairTwin.Data/Migrations/20261209152941_InitialServiceIntake.cs) ve [veri ilişkileri](DESIGN.md#veri-modeli) | Masaüstü üzerinden tam CRUD ve veri ilişkileri demosu. |
+| NTP-05 | [Girdi ve durum kontrolleri](../src/RepairTwin.Core/ServiceRequest.cs) ile [servis kabul testleri](../tests/RepairTwin.Tests/ServiceIntakeTests.cs) | DevExpress ekranında alan mesajları ve hata geri bildirimi. |
+| NTP-06 | [C# servis akışı](../src/RepairTwin.Core/ServiceIntake.cs), [saklama arayüzü](../src/RepairTwin.Core/IServiceRequestStore.cs) ve [OOP eşlemesi](DESIGN.md#oop-ve-ders-anlatımı) | Örneklerin raporda ve canlı demoda anlatılması. |
+| NTP-08 ve NTP-09 | Yerel Git başlangıcı, [README](../README.md) ve [yerel dosya dışlama kuralları](../.gitignore) | Erişilebilir GitHub deposu, anlamlı commit geçmişi ve temiz klondan kurulum. |
+
+## Yapay zekâ maddesinin yorumu
+
+§2.5 yapay zekâ desteğini zorunlu kılıyor. §5 bunu opsiyonel bonus olarak listeliyor, §6.3 ise demo maddesini özelliğin varlığına bağlı yazıyor. §7 rubriği AI entegrasyonunu zorunlu olarak etiketleyip +10 puan gösteriyor. Plan, §2.5 ve §7’yi karşılamak için ilk akademik sürümde çalışan bir AI işlevi içeriyor.
+
+## Rubrik
+
+İşlevsellik ve tamlık 25, OOP ve kod kalitesi 20, veritabanı 15, DevExpress 10, GitHub 10, yazılı rapor 10 ve canlı demo 10 puan. Föyde toplam 100 puanın yanında AI entegrasyonu için +10 puan yer alıyor.
+
+Geliştirme sırasında her ilgili görevde kanıt sütununa test, kod, Git değişikliği, rapor bölümü veya demo adımı bağlantısı eklenir. Güncel duruma [STATUS.md](../STATUS.md) üzerinden ulaşılır.
