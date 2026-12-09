@@ -24,10 +24,10 @@ dotnet run --project src/RepairTwin.Desktop -c Release --no-build
 | --- | --- | --- |
 | 0:00–0:45 | Uygulamayı aç. **Müşteri ekle** ile `Demo Müşteri` ve **Cihaz ekle** ile `Deneme Dizüstü` kaydet. | Müşteri ile cihaz arasında bire çok ilişki var. Marka ve model zorunlu, seri numarası isteğe bağlı. |
 | 0:45–1:30 | Cihazı listede seç ve seri numarasını `DEMO-001` olarak düzenle. Servis kaydı açmadan önce eklediğin ikinci bir deneme cihazını sil. | Cihaz üzerinde ekleme, okuma, güncelleme ve silme aynı senaryoda gösteriliyor. |
-| 1:30–2:20 | İlk cihazı seç. `Cihaz açılıyor, ekran görüntü vermiyor.` açıklamasıyla kayıt oluştur. Takip numarasıyla ara. **İncelemeyi başlat** düğmesini kullan. | Servis kaydı cihaz kimliğine bağlanır. Her durum değişikliği, takip edilen kaydın geçmişine eklenir. |
+| 1:30–2:20 | İlk cihazı seç. `Cihaz açılıyor, ekran görüntü vermiyor.` açıklamasıyla kayıt oluştur. Takip numarasıyla ara. **İş emri** sekmesinde bir deneme teknisyeni seç, önceliği belirle ve `Ekran bağlantısı kontrol edilecek.` teşhisini kaydet. Kayıt detayına dönüp **İncelemeyi başlat** düğmesini kullan. | İş emri servis kaydına, atama teknisyen tablosuna bağlanır. Her durum değişikliği kayıt geçmişine eklenir. |
 | 2:20–3:10 | Boş onarım notuyla **Onarımı tamamla** düğmesini dene. `Ekran kablosu değiştirildi. Görüntü testi tamamlandı.` yazıp tekrar kullan. **Teslim et** işlemini onayla. | `ServiceRequest` izin verilen sırayı denetler. Durum doğrudan değiştirilemez. Olumsuz giriş geçmişe yazılmaz. |
 | 3:10–4:15 | **AI özeti** düğmesine bas. Çıktıyı göster. | Şikâyet ve onarım notu bu bilgisayardaki Ollama modeline gider. Özet, personele inceleme için gösterilir. |
-| 4:15–5:30 | Kayıt detayında geçmişi göster. Uygulamayı aynı SQLite yoluyla yeniden aç. GitHub deposunu, README’yi ve test sonucunu göster. | WinForms arayüzü, C# iş kuralları ve EF Core veri erişimi ayrı sorumluluklar taşır. Kayıt yeniden açılışta korunur. |
+| 4:15–5:30 | Kayıt detayında geçmişi, sol bölümde açık ve teslim edilen iş sayılarını göster. **Teslim edilenler** filtresini seç. Uygulamayı aynı SQLite yoluyla yeniden aç. GitHub deposunu, README’yi ve test sonucunu göster. | WinForms arayüzü, C# iş kuralları ve EF Core veri erişimi ayrı sorumluluklar taşır. Kayıt yeniden açılışta korunur. |
 
 ## Teslimden önce son kontrol
 

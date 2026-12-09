@@ -19,13 +19,25 @@ internal sealed partial class IntakeForm
     private readonly GridControl requestGrid = new();
     private readonly GridView requestView = new();
     private readonly LabelControl recordCount = Label(string.Empty, 10, MutedInk);
-    private readonly LabelControl emptyList = Label("Henüz servis kaydı yok.", 11, MutedInk);
+    private readonly LabelControl openTotal = Label("0", 19, Ink, bold: true);
+    private readonly LabelControl lateTotal = Label("0", 19, Color.FromArgb(153, 38, 49), bold: true);
+    private readonly LabelControl deliveredTotal = Label("0", 19, Accent, bold: true);
+    private readonly ComboBoxEdit queueFilter = Choice("İş listesi filtresi", "Tümü", "Açık işler", "Geciken onarımlar", "Teslim edilenler");
+    private readonly LabelControl emptyList = Label("Bu görünümde servis kaydı yok.", 11, MutedInk);
     private readonly LabelControl message = Label(string.Empty, 10, Accent);
     private readonly TextEdit searchInput = new() { AccessibleName = "Takip numarası" };
     private readonly SimpleButton searchButton = Button("Bul");
     private readonly XtraTabControl tabs = new() { Dock = DockStyle.Fill };
     private readonly XtraTabPage newRequestPage = new() { Text = "Yeni kayıt" };
     private readonly XtraTabPage detailsPage = new() { Text = "Kayıt detayı" };
+    private readonly XtraTabPage workshopPage = new() { Text = "İş emri" };
+    private readonly LabelControl workOrderNumber = Label("Servis kaydı seçin", 17, Ink, bold: true);
+    private readonly LookUpEdit technicianSelect = Lookup("Teknisyen", nameof(TechnicianOption.DisplayName), nameof(TechnicianOption.Id));
+    private readonly ComboBoxEdit workPrioritySelect = Choice("Öncelik", "Normal", "Yüksek", "Acil");
+    private readonly DateEdit targetDateInput = new() { AccessibleName = "Hedef onarım tarihi", Dock = DockStyle.Fill };
+    private readonly MemoEdit diagnosisInput = new() { AccessibleName = "Teşhis notu", Dock = DockStyle.Fill };
+    private readonly SimpleButton newTechnicianButton = Button("Teknisyen ekle");
+    private readonly SimpleButton saveWorkOrderButton = Button("İş emrini kaydet", primary: true);
     private readonly LookUpEdit customerSelect = Lookup("Müşteri", nameof(Customer.Name), nameof(Customer.Id));
     private readonly LookUpEdit deviceSelect = Lookup("Cihaz", nameof(DeviceOption.DisplayName), nameof(DeviceOption.Id));
     private readonly SimpleButton newCustomerButton = Button("Müşteri ekle");
@@ -55,7 +67,7 @@ internal sealed partial class IntakeForm
         var root = Column(Canvas, new Padding(24, 16, 24, 10), 68, -1, 34);
         var heading = Column(Canvas, Padding.Empty, 23, 42);
         heading.Controls.Add(Label("RepairTwin AI", 10, Accent, bold: true), 0, 0);
-        heading.Controls.Add(Label("Servis kabulü", 24, Ink, bold: true), 0, 1);
+        heading.Controls.Add(Label("Atölye yönetimi", 24, Ink, bold: true), 0, 1);
         root.Controls.Add(heading, 0, 0);
 
         workspaceLayout.Dock = DockStyle.Fill;
@@ -74,19 +86,36 @@ internal sealed partial class IntakeForm
 
     private TableLayoutPanel BuildRequestList()
     {
-        var card = Column(Color.White, new Padding(16, 12, 16, 16), 34, 43, -1);
+        var card = Column(Color.White, new Padding(16, 12, 16, 16), 34, 78, 43, -1);
         card.Margin = new Padding(0, 0, 10, 0);
         var title = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Margin = Padding.Empty };
         title.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         title.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 86));
         recordCount.Appearance.TextOptions.HAlignment = HorzAlignment.Far;
-        title.Controls.Add(Label("Servis kayıtları", 15, Ink, bold: true), 0, 0);
+        title.Controls.Add(Label("Servis iş listesi", 15, Ink, bold: true), 0, 0);
         title.Controls.Add(recordCount, 1, 0);
         card.Controls.Add(title, 0, 0);
 
+        var metrics = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = new Padding(0, 0, 0, 8) };
+        metrics.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        for (var index = 0; index < 3; index++)
+        {
+            metrics.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
+        }
+        metrics.Controls.Add(Metric("Açık işler", openTotal), 0, 0);
+        metrics.Controls.Add(Metric("Geciken onarımlar", lateTotal), 1, 0);
+        metrics.Controls.Add(Metric("Teslim edilen", deliveredTotal), 2, 0);
+        card.Controls.Add(metrics, 0, 1);
+
+        var toolbar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        toolbar.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 165));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        toolbar.Controls.Add(queueFilter, 0, 0);
         searchInput.Properties.NullValuePrompt = "Takip numarası · RT-000001";
         searchInput.Properties.MaxLength = 24;
-        card.Controls.Add(FieldAndButton(searchInput, searchButton, 78), 0, 1);
+        toolbar.Controls.Add(FieldAndButton(searchInput, searchButton, 78), 1, 0);
+        card.Controls.Add(toolbar, 0, 2);
 
         requestGrid.Dock = DockStyle.Fill;
         requestGrid.AccessibleName = "Servis kayıtları";
@@ -102,17 +131,18 @@ internal sealed partial class IntakeForm
         requestView.Appearance.Row.Font = Font;
         requestView.Appearance.HeaderPanel.Font = new Font(Font, FontStyle.Bold);
         GridColumn(nameof(TicketRow.TrackingNumber), "Takip no", 96);
-        GridColumn(nameof(TicketRow.Customer), "Müşteri", 127);
-        GridColumn(nameof(TicketRow.Device), "Cihaz", 120);
-        GridColumn(nameof(TicketRow.Status), "Durum", 96);
-        GridColumn(nameof(TicketRow.Received), "Kabul zamanı", 128);
+        GridColumn(nameof(TicketRow.Customer), "Müşteri", 111);
+        GridColumn(nameof(TicketRow.Device), "Cihaz", 101);
+        GridColumn(nameof(TicketRow.Status), "Durum", 112);
+        GridColumn(nameof(TicketRow.Technician), "Teknisyen", 115);
+        GridColumn(nameof(TicketRow.Priority), "Öncelik", 74);
 
         emptyList.Appearance.TextOptions.HAlignment = HorzAlignment.Center;
         var list = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Margin = Padding.Empty };
         list.Controls.Add(requestGrid);
         list.Controls.Add(emptyList);
         emptyList.BringToFront();
-        card.Controls.Add(list, 0, 2);
+        card.Controls.Add(list, 0, 3);
         return card;
     }
 
@@ -126,7 +156,7 @@ internal sealed partial class IntakeForm
             Padding = new Padding(8)
         };
         card.Controls.Add(tabs);
-        tabs.TabPages.AddRange([newRequestPage, detailsPage]);
+        tabs.TabPages.AddRange([newRequestPage, detailsPage, workshopPage]);
 
         faultInput.Dock = DockStyle.Fill;
         faultInput.Properties.MaxLength = ServiceRequest.DescriptionLimit;
@@ -166,7 +196,48 @@ internal sealed partial class IntakeForm
         details.Controls.Add(historyList, 0, 8);
         details.Controls.Add(FieldAndButton(advanceButton, summaryButton, 95), 0, 9);
         detailsPage.Controls.Add(details);
+        workshopPage.Controls.Add(BuildWorkshop());
         return card;
+    }
+
+    private Control BuildWorkshop()
+    {
+        targetDateInput.Properties.AllowNullInput = DefaultBoolean.True;
+        targetDateInput.Properties.NullText = "Hedef tarih seçin";
+        diagnosisInput.Properties.MaxLength = WorkOrder.DiagnosisLimit;
+        diagnosisInput.Properties.NullValuePrompt = "İnceleme bulgusunu ve yapılacak işlemi yazın";
+        var form = Column(Color.White, new Padding(14, 10, 14, 14), 42, 25, 37, 25, 37, 25, 37, 25, -1, 48);
+        form.Controls.Add(workOrderNumber, 0, 0);
+        form.Controls.Add(Label("Sorumlu teknisyen", 10, Ink, bold: true), 0, 1);
+        form.Controls.Add(FieldAndButton(technicianSelect, newTechnicianButton, 110), 0, 2);
+        form.Controls.Add(Label("Öncelik", 10, Ink, bold: true), 0, 3);
+        form.Controls.Add(workPrioritySelect, 0, 4);
+        form.Controls.Add(Label("Hedef onarım tarihi (isteğe bağlı)", 10, Ink, bold: true), 0, 5);
+        form.Controls.Add(targetDateInput, 0, 6);
+        form.Controls.Add(Label("Teşhis notu", 10, Ink, bold: true), 0, 7);
+        form.Controls.Add(diagnosisInput, 0, 8);
+        form.Controls.Add(saveWorkOrderButton, 0, 9);
+        return form;
+    }
+
+    private static Control Metric(string title, LabelControl value)
+    {
+        var panel = Column(Canvas, new Padding(9, 2, 9, 2), 22, -1);
+        panel.Margin = new Padding(0, 0, 6, 0);
+        value.Margin = Padding.Empty;
+        value.Appearance.TextOptions.VAlignment = VertAlignment.Top;
+        panel.Controls.Add(Label(title, 9, MutedInk), 0, 0);
+        panel.Controls.Add(value, 0, 1);
+        return panel;
+    }
+
+    private static ComboBoxEdit Choice(string name, params string[] values)
+    {
+        var choice = new ComboBoxEdit { AccessibleName = name, Dock = DockStyle.Fill };
+        choice.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
+        choice.Properties.Items.AddRange(values);
+        choice.SelectedIndex = 0;
+        return choice;
     }
 
     private void GridColumn(string fieldName, string caption, int width)
@@ -194,7 +265,8 @@ internal sealed partial class IntakeForm
 
     private static TableLayoutPanel FieldAndButton(Control field, SimpleButton button, int buttonWidth)
     {
-        var row = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Margin = Padding.Empty };
+        var row = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, buttonWidth));
         field.Dock = DockStyle.Fill;

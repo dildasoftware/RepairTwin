@@ -21,6 +21,7 @@ internal sealed partial class IntakeForm : XtraForm
     private bool busy;
     private bool summarizing;
     private ServiceRequest? selectedRequest;
+    private WorkOrder? selectedWorkOrder;
 
     public IntakeForm(DbContextOptions<RepairTwinDbContext> options)
     {
@@ -31,6 +32,7 @@ internal sealed partial class IntakeForm : XtraForm
         {
             await workspace.MigrateAsync();
             await LoadCustomersAsync(workspace);
+            await LoadTechniciansAsync(workspace.Workshop);
             await ReloadRequestsAsync(workspace);
             ready = true;
         });
@@ -44,6 +46,9 @@ internal sealed partial class IntakeForm : XtraForm
         openButton.Click += async (_, _) => await OpenRequestAsync();
         advanceButton.Click += async (_, _) => await AdvanceRequestAsync();
         summaryButton.Click += async (_, _) => await SummarizeAsync();
+        newTechnicianButton.Click += async (_, _) => await AddTechnicianAsync();
+        saveWorkOrderButton.Click += async (_, _) => await SaveWorkOrderAsync();
+        queueFilter.SelectedIndexChanged += async (_, _) => await RunAsync(workspace => ReloadRequestsAsync(workspace));
         searchButton.Click += async (_, _) => await FindRequestAsync();
         searchInput.KeyDown += async (_, key) =>
         {
@@ -138,7 +143,7 @@ internal sealed partial class IntakeForm : XtraForm
             var request = await workspace.Intake.OpenAsync(deviceId, faultInput.Text);
             faultInput.Text = string.Empty;
             await ReloadRequestsAsync(workspace, request.TrackingNumber);
-            ShowDetails(request);
+            await ShowDetailsAsync(workspace, request);
             SetMessage($"{request.TrackingNumber} numaralı servis kaydı açıldı.");
         });
     }
@@ -199,8 +204,13 @@ internal sealed partial class IntakeForm : XtraForm
             return;
         }
 
+        if (requestView.LocateByValue(nameof(TicketRow.TrackingNumber), request.TrackingNumber) < 0)
+        {
+            queueFilter.SelectedIndex = 0;
+            await ReloadRequestsAsync(workspace, request.TrackingNumber);
+        }
         FocusRequest(request.TrackingNumber);
-        ShowDetails(request);
+        await ShowDetailsAsync(workspace, request);
         SetMessage($"{request.TrackingNumber} bulundu.");
     });
 
@@ -211,7 +221,7 @@ internal sealed partial class IntakeForm : XtraForm
             return Task.CompletedTask;
         }
 
-        return RunAsync(async workspace => ShowDetails(await workspace.Intake.FindAsync(row.TrackingNumber)));
+        return RunAsync(async workspace => await ShowDetailsAsync(workspace, await workspace.Intake.FindAsync(row.TrackingNumber)));
     }
 
     private Task AdvanceRequestAsync()
@@ -254,15 +264,34 @@ internal sealed partial class IntakeForm : XtraForm
 
             var request = await workspace.Intake.FindAsync(trackingNumber);
             await ReloadRequestsAsync(workspace, trackingNumber);
-            ShowDetails(request);
+            await ShowDetailsAsync(workspace, request);
             SetMessage(request is null ? "Servis durumu güncellendi." : $"{trackingNumber} · {StatusText(request.Status)}");
         });
     }
 
     private async Task ReloadRequestsAsync(IntakeWorkspace workspace, string? trackingNumber = null)
     {
-        var rows = (await workspace.ListRequestsAsync()).ConvertAll(item => new TicketRow(
-            item.TrackingNumber, item.CustomerName, item.DeviceModel, StatusText(item.Status), LocalTime(item.ReceivedAt)));
+        var requests = await workspace.ListRequestsAsync();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var openCount = requests.Count(item => item.Status != ServiceStatus.Delivered);
+        var lateCount = requests.Count(item => WorkOrder.IsOverdue(item.Status, item.TargetDate, today));
+        openTotal.Text = openCount.ToString(CultureInfo.InvariantCulture);
+        lateTotal.Text = lateCount.ToString(CultureInfo.InvariantCulture);
+        deliveredTotal.Text = (requests.Count - openCount).ToString(CultureInfo.InvariantCulture);
+
+        var filtered = queueFilter.SelectedIndex switch
+        {
+            1 => requests.Where(item => item.Status != ServiceStatus.Delivered),
+            2 => requests.Where(item => WorkOrder.IsOverdue(item.Status, item.TargetDate, today)),
+            3 => requests.Where(item => item.Status == ServiceStatus.Delivered),
+            _ => requests
+        };
+        var rows = filtered.OrderByDescending(item => WorkOrder.IsOverdue(item.Status, item.TargetDate, today))
+            .ThenByDescending(item => item.Priority ?? WorkPriority.Normal)
+            .ThenByDescending(item => item.ReceivedAt)
+            .Select(item => new TicketRow(item.TrackingNumber, item.CustomerName, item.DeviceModel,
+                StatusText(item.Status), item.TechnicianName ?? "Atanmadı", PriorityText(item.Priority)))
+            .ToList();
         requestGrid.DataSource = rows;
         recordCount.Text = $"{rows.Count} kayıt";
         emptyList.Visible = rows.Count == 0;
@@ -272,10 +301,11 @@ internal sealed partial class IntakeForm : XtraForm
         }
         else if (rows.Count > 0)
         {
-            ShowDetails(await workspace.Intake.FindAsync(rows[0].TrackingNumber));
+            await ShowDetailsAsync(workspace, await workspace.Intake.FindAsync(rows[0].TrackingNumber));
         }
         else
         {
+            await ShowDetailsAsync(workspace, null);
             tabs.SelectedTabPage = newRequestPage;
         }
     }
@@ -326,14 +356,17 @@ internal sealed partial class IntakeForm : XtraForm
         }
     }
 
-    private void ShowDetails(ServiceRequest? request)
+    private async Task ShowDetailsAsync(IntakeWorkspace workspace, ServiceRequest? request)
     {
+        selectedWorkOrder = request is null ? null : await workspace.Workshop.FindWorkOrderAsync(request.Id);
         selectedRequest = request;
         detailNumber.Text = request?.TrackingNumber ?? "Kayıt seçin";
         detailStatus.Text = request is null ? string.Empty : StatusText(request.Status);
         detailReceived.Text = request is null ? string.Empty : $"Kabul  {LocalTime(request.ReceivedAt)}";
         detailFault.Text = request?.FaultDescription ?? string.Empty;
         repairNoteInput.Text = request?.RepairNote ?? string.Empty;
+        workOrderNumber.Text = request?.TrackingNumber ?? "Servis kaydı seçin";
+        ApplyWorkOrder();
         historyList.Items.Clear();
         if (request is not null)
         {
@@ -344,6 +377,63 @@ internal sealed partial class IntakeForm : XtraForm
 
             tabs.SelectedTabPage = detailsPage;
         }
+    }
+
+    private void ApplyWorkOrder()
+    {
+        technicianSelect.EditValue = selectedWorkOrder?.TechnicianId;
+        workPrioritySelect.SelectedIndex = (int)(selectedWorkOrder?.Priority ?? WorkPriority.Normal) - 1;
+        targetDateInput.EditValue = selectedWorkOrder?.TargetDate?.ToDateTime(TimeOnly.MinValue);
+        diagnosisInput.Text = selectedWorkOrder?.Diagnosis ?? string.Empty;
+    }
+
+    private async Task LoadTechniciansAsync(WorkshopWorkspace workshop, int? selectedId = null)
+    {
+        technicianSelect.Properties.DataSource = (await workshop.ListTechniciansAsync()).ConvertAll(technician =>
+            new TechnicianOption(technician.Id, technician.Specialty is null ? technician.Name : $"{technician.Name} · {technician.Specialty}"));
+        technicianSelect.EditValue = selectedId;
+    }
+
+    private async Task AddTechnicianAsync()
+    {
+        using var dialog = new CatalogDialog("Teknisyen ekle", "Ad soyad", "Uzmanlık (isteğe bağlı)",
+            Technician.NameLimit, Technician.SpecialtyLimit);
+        if (dialog.ShowDialog(this) == DialogResult.OK)
+        {
+            await RunAsync(async workspace =>
+            {
+                var technicianId = await workspace.Workshop.AddTechnicianAsync(dialog.RequiredValue, dialog.OptionalValue);
+                var selection = selectedRequest is { } request && WorkOrder.CanPlan(request.Status)
+                    ? technicianId : selectedWorkOrder?.TechnicianId;
+                await LoadTechniciansAsync(workspace.Workshop, selection);
+                SetMessage("Teknisyen kaydedildi.");
+            });
+        }
+    }
+
+    private Task SaveWorkOrderAsync()
+    {
+        if (selectedRequest is not { } request)
+        {
+            return Task.CompletedTask;
+        }
+        if (technicianSelect.EditValue is not int technicianId)
+        {
+            SetMessage("İş emri için bir teknisyen seçin.", isError: true);
+            technicianSelect.Focus();
+            return Task.CompletedTask;
+        }
+
+        var targetDate = targetDateInput.EditValue is DateTime date ? DateOnly.FromDateTime(date) : (DateOnly?)null;
+        var priority = (WorkPriority)(workPrioritySelect.SelectedIndex + 1);
+        return RunAsync(async workspace =>
+        {
+            selectedWorkOrder = await workspace.Workshop.SaveWorkOrderAsync(request.Id, technicianId, priority,
+                targetDate, diagnosisInput.Text, selectedWorkOrder?.Revision);
+            ApplyWorkOrder();
+            await ReloadRequestsAsync(workspace, request.TrackingNumber);
+            SetMessage($"{request.TrackingNumber} iş emri kaydedildi.");
+        });
     }
 
     private async Task RunAsync(Func<IntakeWorkspace, Task> operation)
@@ -388,6 +478,12 @@ internal sealed partial class IntakeForm : XtraForm
         editDeviceButton.Enabled = DeviceId.HasValue;
         deleteDeviceButton.Enabled = DeviceId.HasValue;
         var status = selectedRequest?.Status;
+        var canPlan = status.HasValue && WorkOrder.CanPlan(status.Value);
+        technicianSelect.Properties.ReadOnly = !canPlan;
+        workPrioritySelect.Properties.ReadOnly = !canPlan;
+        targetDateInput.Properties.ReadOnly = !canPlan;
+        diagnosisInput.Properties.ReadOnly = !canPlan;
+        saveWorkOrderButton.Enabled = canPlan;
         repairNoteInput.Properties.ReadOnly = status != ServiceStatus.UnderInspection;
         advanceButton.Enabled = status is ServiceStatus.Received or ServiceStatus.UnderInspection or ServiceStatus.Repaired;
         summaryButton.Enabled = selectedRequest is not null && !summarizing;
@@ -419,5 +515,14 @@ internal sealed partial class IntakeForm : XtraForm
     };
 
     private sealed record DeviceOption(int Id, string DisplayName);
-    private sealed record TicketRow(string TrackingNumber, string Customer, string Device, string Status, string Received);
+    private sealed record TechnicianOption(int Id, string DisplayName);
+    private sealed record TicketRow(string TrackingNumber, string Customer, string Device, string Status, string Technician, string Priority);
+
+    private static string PriorityText(WorkPriority? priority) => priority switch
+    {
+        WorkPriority.Normal => "Normal",
+        WorkPriority.High => "Yüksek",
+        WorkPriority.Urgent => "Acil",
+        _ => "—"
+    };
 }

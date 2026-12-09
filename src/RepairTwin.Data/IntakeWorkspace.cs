@@ -4,11 +4,13 @@ using RepairTwin.Core;
 namespace RepairTwin.Data;
 
 public sealed record IntakeListItem(
-    string TrackingNumber, string CustomerName, string DeviceModel, ServiceStatus Status, DateTimeOffset ReceivedAt);
+    string TrackingNumber, string CustomerName, string DeviceModel, ServiceStatus Status, DateTimeOffset ReceivedAt,
+    string? TechnicianName, WorkPriority? Priority, DateOnly? TargetDate);
 
 public sealed class IntakeWorkspace(RepairTwinDbContext db)
 {
     public ServiceIntake Intake { get; } = new(new SqliteServiceRequestStore(db), TimeProvider.System);
+    public WorkshopWorkspace Workshop { get; } = new(db);
 
     public Task MigrateAsync(CancellationToken cancellationToken = default) =>
         db.Database.MigrateAsync(cancellationToken);
@@ -28,12 +30,19 @@ public sealed class IntakeWorkspace(RepairTwinDbContext db)
         var rows = await (from request in db.ServiceRequests.AsNoTracking()
                           join device in db.Devices on request.DeviceId equals device.Id
                           join customer in db.Customers on device.CustomerId equals customer.Id
+                          join order in db.WorkOrders on request.Id equals order.ServiceRequestId into orders
+                          from order in orders.DefaultIfEmpty()
+                          join technician in db.Technicians on order.TechnicianId equals technician.Id into technicians
+                          from technician in technicians.DefaultIfEmpty()
                           orderby request.Id descending
-                          select new { Request = request, CustomerName = customer.Name, DeviceModel = device.Model })
+                          select new { Request = request, CustomerName = customer.Name, DeviceModel = device.Model,
+                              TechnicianName = (string?)technician.Name, Priority = (WorkPriority?)order.Priority,
+                              TargetDate = order.TargetDate })
             .ToListAsync(cancellationToken);
 
         return rows.ConvertAll(row => new IntakeListItem(
-            row.Request.TrackingNumber, row.CustomerName, row.DeviceModel, row.Request.Status, row.Request.ReceivedAt));
+            row.Request.TrackingNumber, row.CustomerName, row.DeviceModel, row.Request.Status, row.Request.ReceivedAt,
+            row.TechnicianName, row.Priority, row.TargetDate));
     }
 
     public async Task<int> AddCustomerAsync(string name, string? phone, CancellationToken cancellationToken = default)

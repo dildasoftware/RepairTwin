@@ -4,7 +4,7 @@
 
 Teknik servis personeli bir cihazı teslim alır, şikâyeti kaydeder, takip numarasıyla kaydı bulur ve onarımın hangi aşamada olduğunu görür. Akademik sürüm tek bilgisayarda, tek servis personeliyle ve sentetik verilerle gösterilecek. Daha geniş ürün kapsamı [yol haritasında](../ROADMAP.md), dersin bağlayıcı maddeleri [föy eşlemesinde](TRACEABILITY.md) izlenir.
 
-İlk akademik sürüm, müşteri ve cihaz kaydı, servis kabulü, onarım ve teslim, ilişkili bir tabloda tam CRUD, arayüz doğrulaması ve gerçek bir AI özeti içerir. Teklif, stok, çoklu kullanıcı ve ürün analitiği sonraki kapsamda değerlendirilir. Ders konusu için sınıf kotası ve teslim takvimi öğretim elemanıyla teyit edilecek.
+Akademik senaryo müşteri ve cihaz kaydı, servis kabulü, teknisyen atama, iş emri yönetimi, onarım ve teslim, ilişkili bir tabloda tam CRUD, arayüz doğrulaması ve yerel AI özetini içerir. Teklif, stok, çoklu kullanıcı ve ürün analitiği sonraki kapsamda değerlendirilir. Ders konusu için sınıf kotası ve teslim takvimi öğretim elemanıyla teyit edilecek.
 
 ## Mimari ve teknoloji kararları
 
@@ -24,6 +24,8 @@ erDiagram
     Customer ||--o{ Device : "cihaz sahibi"
     Device ||--o{ ServiceRequest : "servis kaydı"
     ServiceRequest ||--|{ ServiceStatusChange : "durum geçmişi"
+    ServiceRequest ||--o| WorkOrder : "iş emri"
+    Technician ||--o{ WorkOrder : "sorumlu"
 ```
 
 | Kayıt | İlk alanlar ve kurallar |
@@ -32,6 +34,8 @@ erDiagram
 | Cihaz | Müşteri ve marka/model alanı zorunlu. Seri numarası isteğe bağlı. Sistem cihazı veritabanı kimliğiyle ayırır. |
 | Servis kaydı | Mevcut bir cihaza bağlanır. Arıza açıklaması zorunlu. Kabul zamanı, takip numarası ve güncel durum gösterilir. |
 | Durum geçmişi | Durum ve UTC zaman damgası saklanır. İlk tarihçe girdisi servis kabulüyle birlikte oluşturulur. |
+| Teknisyen | Ad zorunlu, uzmanlık isteğe bağlı. |
+| İş emri | Tek servis kaydına bağlanır. Sorumlu teknisyen, öncelik, isteğe bağlı hedef tarih ve teşhis notu tutulur. Sürüm numarası eski bir ekranın yeni bilgileri ezmesini engeller. |
 
 ### Servis kabulü ve durum kuralları
 
@@ -40,6 +44,7 @@ erDiagram
 3. İzinli sıra **Alındı → İnceleniyor → Onarım tamamlandı → Teslim edildi**. Durum değişiklikleri `ServiceRequest` metotlarından geçer. Onarım tamamlanırken yapılan işlem yazılır. Teslim, ekrandaki onaydan sonra kaydedilir. Geçişler önceki durum kaydından daha eski bir zamanla yapılamaz.
 4. Güncel durum ve yeni tarihçe satırı aynı kaydetme işleminde yazılır. Bir başka işlem durumu değiştirmişse eski veriyi kullanan güncelleme reddedilir. Arayüz bu sonucu gösterip güncel kaydı yeniden yükleyecek.
 5. Servis geçmişine bağlı cihazın fiziksel silinmesini veritabanı engeller. Akademik CRUD demosunda bağlı kaydı bulunmayan bir cihazla silme gösterilecek. Kod ve arayüzde diğer silme davranışları dar kapsamlı testlerle doğrulanacak.
+6. İş emri açık ya da incelenen bir servis kaydında kaydedilebilir. Hedef tarih kabul gününden önce olamaz. Hedef günü geçmiş ve onarımı tamamlanmamış kayıt geciken onarım sayılır. Teslim bekleyen onarımlar açık işler içinde kalır.
 
 ## OOP ve ders anlatımı
 
