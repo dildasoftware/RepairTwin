@@ -26,6 +26,8 @@ erDiagram
     ServiceRequest ||--|{ ServiceStatusChange : "durum geçmişi"
     ServiceRequest ||--o| WorkOrder : "iş emri"
     Technician ||--o{ WorkOrder : "sorumlu"
+    WorkOrder ||--o{ ServiceQuote : "teklif sürümleri"
+    ServiceQuote ||--|{ QuoteLine : "kalemler"
 ```
 
 | Kayıt | İlk alanlar ve kurallar |
@@ -36,6 +38,8 @@ erDiagram
 | Durum geçmişi | Durum ve UTC zaman damgası saklanır. İlk tarihçe girdisi servis kabulüyle birlikte oluşturulur. |
 | Teknisyen | Ad zorunlu, uzmanlık isteğe bağlı. |
 | İş emri | Tek servis kaydına bağlanır. Sorumlu teknisyen, öncelik, isteğe bağlı hedef tarih ve teşhis notu tutulur. Sürüm numarası eski bir ekranın yeni bilgileri ezmesini engeller. |
+| Teklif | İş emrine bağlı sürüm, oluşturma zamanı, müşteri kararı, karar zamanı ve isteğe bağlı karar notu tutulur. Sürüm numarası iş emri içinde benzersizdir. |
+| Teklif kalemi | Parça veya işçilik, açıklama, adet ve kuruş cinsinden birim fiyat. Teklif toplamı kaydedilen kalemlerden hesaplanır. |
 
 ### Servis kabulü ve durum kuralları
 
@@ -45,6 +49,7 @@ erDiagram
 4. Güncel durum ve yeni tarihçe satırı aynı kaydetme işleminde yazılır. Bir başka işlem durumu değiştirmişse eski veriyi kullanan güncelleme reddedilir. Arayüz bu sonucu gösterip güncel kaydı yeniden yükleyecek.
 5. Servis geçmişine bağlı cihazın fiziksel silinmesini veritabanı engeller. Akademik CRUD demosunda bağlı kaydı bulunmayan bir cihazla silme gösterilecek. Kod ve arayüzde diğer silme davranışları dar kapsamlı testlerle doğrulanacak.
 6. İş emri açık ya da incelenen bir servis kaydında kaydedilebilir. Hedef tarih kabul gününden önce olamaz. Hedef günü geçmiş ve onarımı tamamlanmamış kayıt geciken onarım sayılır. Teslim bekleyen onarımlar açık işler içinde kalır.
+7. Kaydedilen teklif kalemleri sabit kalır. Yeni sürüm, son teklifin kararı kaydedildikten sonra açılabilir. Bir teklifin müşteri kararı bir kez kaydedilir. Son teklif onaylıysa onarım tamamlanabilir. Teklif bulunmayan iş emirlerinde mevcut servis akışı sürer.
 
 ## OOP ve ders anlatımı
 

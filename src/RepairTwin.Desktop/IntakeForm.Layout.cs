@@ -38,6 +38,7 @@ internal sealed partial class IntakeForm
     private readonly MemoEdit diagnosisInput = new() { AccessibleName = "Teşhis notu", Dock = DockStyle.Fill };
     private readonly SimpleButton newTechnicianButton = Button("Teknisyen ekle");
     private readonly SimpleButton saveWorkOrderButton = Button("İş emrini kaydet", primary: true);
+    private readonly SimpleButton quoteButton = Button("Teklifler");
     private readonly LookUpEdit customerSelect = Lookup("Müşteri", nameof(Customer.Name), nameof(Customer.Id));
     private readonly LookUpEdit deviceSelect = Lookup("Cihaz", nameof(DeviceOption.DisplayName), nameof(DeviceOption.Id));
     private readonly SimpleButton newCustomerButton = Button("Müşteri ekle");
@@ -216,7 +217,7 @@ internal sealed partial class IntakeForm
         form.Controls.Add(targetDateInput, 0, 6);
         form.Controls.Add(Label("Teşhis notu", 10, Ink, bold: true), 0, 7);
         form.Controls.Add(diagnosisInput, 0, 8);
-        form.Controls.Add(saveWorkOrderButton, 0, 9);
+        form.Controls.Add(FieldAndButton(saveWorkOrderButton, quoteButton, 100), 0, 9);
         return form;
     }
 

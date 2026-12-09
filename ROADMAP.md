@@ -13,7 +13,7 @@ Bu plan, C# ile geliştirilecek masaüstü teknik servis otomasyonunu servis kab
 | **14 Aralık** | Çalışan akademik sürüm, rapor ve demo hazır. Özellik kapsamı sabitlenir. |
 | 15–16 Aralık | Yalnızca teslimi engelleyen düzeltmeler ve son kontrol. Teslim son günü 16 Aralık. |
 
-Yerel DevExpress denemesinin bitişi de 16 Aralık. Teslim ortamı kontrolünü öne al. Atölye yönetimi, ders demosuna kabulden teslime kadar tek bir bağlı senaryo olarak eklenir. Sonraki modüllerin kapsamı çalışan teslim sürümü korunduktan sonra adım adım genişletilir.
+DevExpress deneme bildirimi farklı açılışlarda 16 ve 17 Aralık tarihlerini gösterdi. Teslim ortamı kontrolünü öne al. Atölye yönetimi, ders demosuna kabulden teslime kadar tek bir bağlı senaryo olarak eklenir. Sonraki modüllerin kapsamı çalışan teslim sürümü korunduktan sonra adım adım genişletilir.
 
 ## Ürün genişletme sırası
 

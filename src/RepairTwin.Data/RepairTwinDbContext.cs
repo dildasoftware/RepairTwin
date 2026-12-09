@@ -12,6 +12,7 @@ public sealed class RepairTwinDbContext(DbContextOptions<RepairTwinDbContext> op
     public DbSet<ServiceRequest> ServiceRequests => Set<ServiceRequest>();
     public DbSet<Technician> Technicians => Set<Technician>();
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
+    public DbSet<ServiceQuote> ServiceQuotes => Set<ServiceQuote>();
 
     public static DbContextOptions<RepairTwinDbContext> CreateOptions(string databasePath)
     {
@@ -67,5 +68,20 @@ public sealed class RepairTwinDbContext(DbContextOptions<RepairTwinDbContext> op
             .HasForeignKey<WorkOrder>(order => order.ServiceRequestId).OnDelete(DeleteBehavior.Restrict);
         orders.HasOne<Technician>().WithMany()
             .HasForeignKey(order => order.TechnicianId).OnDelete(DeleteBehavior.Restrict);
+
+        var quotes = modelBuilder.Entity<ServiceQuote>();
+        quotes.Ignore(quote => quote.TotalMinor);
+        quotes.Property(quote => quote.CreatedAt).HasConversion(utcTimestamp);
+        quotes.Property(quote => quote.DecidedAt).HasConversion(utcTimestamp);
+        quotes.Property(quote => quote.DecisionNote).HasMaxLength(ServiceQuote.DecisionNoteLimit);
+        quotes.Property(quote => quote.Status).IsConcurrencyToken();
+        quotes.HasIndex(quote => new { quote.WorkOrderId, quote.Version }).IsUnique();
+        quotes.HasOne<WorkOrder>().WithMany().HasForeignKey(quote => quote.WorkOrderId).OnDelete(DeleteBehavior.Restrict);
+        quotes.HasMany(quote => quote.Lines).WithOne().HasForeignKey(line => line.ServiceQuoteId).OnDelete(DeleteBehavior.Restrict);
+        quotes.Navigation(quote => quote.Lines).HasField("_lines").UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        var quoteLines = modelBuilder.Entity<QuoteLine>();
+        quoteLines.Ignore(line => line.TotalMinor);
+        quoteLines.Property(line => line.Description).HasMaxLength(QuoteLine.DescriptionLimit);
     }
 }

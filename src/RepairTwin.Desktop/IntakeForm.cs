@@ -48,6 +48,14 @@ internal sealed partial class IntakeForm : XtraForm
         summaryButton.Click += async (_, _) => await SummarizeAsync();
         newTechnicianButton.Click += async (_, _) => await AddTechnicianAsync();
         saveWorkOrderButton.Click += async (_, _) => await SaveWorkOrderAsync();
+        quoteButton.Click += (_, _) =>
+        {
+            if (selectedRequest is { } request && selectedWorkOrder is not null)
+            {
+                using var form = new QuoteForm(options, request.Id, request.TrackingNumber);
+                form.ShowDialog(this);
+            }
+        };
         queueFilter.SelectedIndexChanged += async (_, _) => await RunAsync(workspace => ReloadRequestsAsync(workspace));
         searchButton.Click += async (_, _) => await FindRequestAsync();
         searchInput.KeyDown += async (_, key) =>
@@ -484,6 +492,7 @@ internal sealed partial class IntakeForm : XtraForm
         targetDateInput.Properties.ReadOnly = !canPlan;
         diagnosisInput.Properties.ReadOnly = !canPlan;
         saveWorkOrderButton.Enabled = canPlan;
+        quoteButton.Enabled = selectedWorkOrder is not null;
         repairNoteInput.Properties.ReadOnly = status != ServiceStatus.UnderInspection;
         advanceButton.Enabled = status is ServiceStatus.Received or ServiceStatus.UnderInspection or ServiceStatus.Repaired;
         summaryButton.Enabled = selectedRequest is not null && !summarizing;
