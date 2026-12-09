@@ -12,6 +12,61 @@ public sealed class ServiceIntakeTests
     private static readonly DateTimeOffset InspectedAt = ReceivedAt.AddMinutes(15);
 
     [Fact]
+    public async Task DeviceCanBeEditedAndDeletedWithoutDeletingItsCustomer()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        int customerId;
+        await using (var edit = database.Open())
+        {
+            var workspace = new IntakeWorkspace(edit);
+            customerId = (await workspace.FindDeviceAsync(deviceId))!.CustomerId;
+            await workspace.UpdateDeviceAsync(deviceId, "  Güncel model  ", "  SER-004  ");
+            await Assert.ThrowsAsync<ArgumentException>(() =>
+                workspace.UpdateDeviceAsync(deviceId, "Kaydedilmemeli", new string('x', Device.SerialNumberLimit + 1)));
+        }
+
+        await using (var delete = database.Open())
+        {
+            var workspace = new IntakeWorkspace(delete);
+            var updated = Assert.Single(await workspace.ListDevicesAsync(customerId));
+            Assert.Equal("Güncel model", updated.Model);
+            Assert.Equal("SER-004", updated.SerialNumber);
+            await workspace.DeleteDeviceAsync(deviceId);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => workspace.DeleteDeviceAsync(deviceId));
+        }
+
+        await using var verify = database.Open();
+        Assert.Empty(await verify.Devices.ToListAsync());
+        Assert.True(await verify.Customers.AnyAsync(customer => customer.Id == customerId));
+    }
+
+    [Fact]
+    public async Task DeletingADeviceWithARequestKeepsStatusHistoryAndExplainsWhy()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        string number;
+        await using (var open = database.Open())
+        {
+            number = (await Intake(open, ReceivedAt).OpenAsync(deviceId, "Deneme")).TrackingNumber;
+            Assert.True(await Intake(open, InspectedAt).BeginInspectionAsync(number));
+        }
+
+        await using (var delete = database.Open())
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => new IntakeWorkspace(delete).DeleteDeviceAsync(deviceId));
+            Assert.Contains("bağlı servis kaydı", error.Message);
+        }
+
+        await using var verify = database.Open();
+        Assert.True(await verify.Devices.AnyAsync(device => device.Id == deviceId));
+        var request = Assert.IsType<ServiceRequest>(await Intake(verify, InspectedAt).FindAsync(number));
+        Assert.Equal(2, request.History.Count);
+    }
+
+    [Fact]
     public async Task WorkspaceListsOnlyTheSelectedCustomersDevicesAndShowsIntakeDetails()
     {
         await using var database = new TestDatabase();

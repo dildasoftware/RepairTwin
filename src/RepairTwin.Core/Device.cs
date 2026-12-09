@@ -18,4 +18,12 @@ public sealed class Device
     public int CustomerId { get; private set; }
     public string Model { get; private set; }
     public string? SerialNumber { get; private set; }
+
+    public void UpdateDetails(string model, string? serialNumber)
+    {
+        var updatedModel = TextField.Required(model, ModelLimit, nameof(model));
+        var updatedSerialNumber = TextField.Optional(serialNumber, SerialNumberLimit, nameof(serialNumber));
+        Model = updatedModel;
+        SerialNumber = updatedSerialNumber;
+    }
 }

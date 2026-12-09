@@ -20,6 +20,9 @@ public sealed class IntakeWorkspace(RepairTwinDbContext db)
         db.Devices.AsNoTracking().Where(device => device.CustomerId == customerId)
             .OrderBy(device => device.Model).ToListAsync(cancellationToken);
 
+    public Task<Device?> FindDeviceAsync(int deviceId, CancellationToken cancellationToken = default) =>
+        db.Devices.AsNoTracking().SingleOrDefaultAsync(device => device.Id == deviceId, cancellationToken);
+
     public async Task<List<IntakeListItem>> ListRequestsAsync(CancellationToken cancellationToken = default)
     {
         var rows = await (from request in db.ServiceRequests.AsNoTracking()
@@ -52,5 +55,27 @@ public sealed class IntakeWorkspace(RepairTwinDbContext db)
         db.Devices.Add(device);
         await db.SaveChangesAsync(cancellationToken);
         return device.Id;
+    }
+
+    public async Task UpdateDeviceAsync(int deviceId, string model, string? serialNumber, CancellationToken cancellationToken = default)
+    {
+        var device = await db.Devices.SingleOrDefaultAsync(item => item.Id == deviceId, cancellationToken)
+            ?? throw new InvalidOperationException("Seçilen cihaz kaydı bulunamadı.");
+        device.UpdateDetails(model, serialNumber);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteDeviceAsync(int deviceId, CancellationToken cancellationToken = default)
+    {
+        var deleted = await db.Devices
+            .Where(device => device.Id == deviceId && !db.ServiceRequests.Any(request => request.DeviceId == device.Id))
+            .ExecuteDeleteAsync(cancellationToken);
+        if (deleted == 0)
+        {
+            var exists = await db.Devices.AnyAsync(device => device.Id == deviceId, cancellationToken);
+            throw new InvalidOperationException(exists
+                ? "Bu cihaza bağlı servis kaydı var. Cihaz silinemez."
+                : "Seçilen cihaz kaydı bulunamadı.");
+        }
     }
 }
