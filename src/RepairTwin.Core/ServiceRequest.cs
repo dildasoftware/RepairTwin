@@ -5,6 +5,7 @@ namespace RepairTwin.Core;
 public sealed class ServiceRequest
 {
     public const int DescriptionLimit = 2000;
+    public const int RepairNoteLimit = 2000;
     internal const string TrackingPrefix = "RT-";
 
     private readonly List<ServiceStatusChange> _history = [];
@@ -23,6 +24,7 @@ public sealed class ServiceRequest
     public string FaultDescription { get; private set; }
     public DateTimeOffset ReceivedAt { get; private set; }
     public ServiceStatus Status { get; private set; }
+    public string? RepairNote { get; private set; }
     public string TrackingNumber => TrackingPrefix + Id.ToString("D6", CultureInfo.InvariantCulture);
     public IReadOnlyList<ServiceStatusChange> History => _history.AsReadOnly();
 
@@ -33,19 +35,32 @@ public sealed class ServiceRequest
         return request;
     }
 
-    public void BeginInspection(DateTimeOffset changedAt)
+    public void BeginInspection(DateTimeOffset changedAt) =>
+        Advance(ServiceStatus.Received, ServiceStatus.UnderInspection, changedAt);
+
+    public void CompleteRepair(string repairNote, DateTimeOffset changedAt)
     {
-        if (Status != ServiceStatus.Received)
+        var note = TextField.Required(repairNote, RepairNoteLimit, nameof(repairNote));
+        Advance(ServiceStatus.UnderInspection, ServiceStatus.Repaired, changedAt);
+        RepairNote = note;
+    }
+
+    public void Deliver(DateTimeOffset changedAt) =>
+        Advance(ServiceStatus.Repaired, ServiceStatus.Delivered, changedAt);
+
+    private void Advance(ServiceStatus requiredStatus, ServiceStatus nextStatus, DateTimeOffset changedAt)
+    {
+        if (Status != requiredStatus)
         {
-            throw new InvalidOperationException("İnceleme yalnızca Alındı durumundaki kayıtlarda başlatılabilir.");
+            throw new InvalidOperationException("Bu işlem kaydın mevcut durumunda yapılamaz.");
         }
 
-        if (changedAt < ReceivedAt)
+        if (changedAt < _history[^1].ChangedAt)
         {
-            throw new ArgumentOutOfRangeException(nameof(changedAt), "İnceleme zamanı kabul anından önce olamaz.");
+            throw new ArgumentOutOfRangeException(nameof(changedAt), "İşlem zamanı önceki durum kaydından eski olamaz.");
         }
 
-        RecordStatus(ServiceStatus.UnderInspection, changedAt);
+        RecordStatus(nextStatus, changedAt);
     }
 
     private void RecordStatus(ServiceStatus status, DateTimeOffset changedAt)

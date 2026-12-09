@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using DevExpress.XtraEditors;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -10,8 +11,15 @@ namespace RepairTwin.Desktop;
 internal sealed partial class IntakeForm : XtraForm
 {
     private readonly DbContextOptions<RepairTwinDbContext> options;
+    private static readonly HttpClient summaryHttp = new(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        UseProxy = false
+    }) { Timeout = TimeSpan.FromSeconds(115) };
+    private readonly OllamaServiceSummary summaries = new(summaryHttp);
     private bool ready;
     private bool busy;
+    private bool summarizing;
     private ServiceRequest? selectedRequest;
 
     public IntakeForm(DbContextOptions<RepairTwinDbContext> options)
@@ -34,7 +42,8 @@ internal sealed partial class IntakeForm : XtraForm
         deleteDeviceButton.Click += async (_, _) => await DeleteDeviceAsync();
         deviceSelect.EditValueChanged += (_, _) => UpdateActions();
         openButton.Click += async (_, _) => await OpenRequestAsync();
-        inspectionButton.Click += async (_, _) => await BeginInspectionAsync();
+        advanceButton.Click += async (_, _) => await AdvanceRequestAsync();
+        summaryButton.Click += async (_, _) => await SummarizeAsync();
         searchButton.Click += async (_, _) => await FindRequestAsync();
         searchInput.KeyDown += async (_, key) =>
         {
@@ -205,16 +214,39 @@ internal sealed partial class IntakeForm : XtraForm
         return RunAsync(async workspace => ShowDetails(await workspace.Intake.FindAsync(row.TrackingNumber)));
     }
 
-    private Task BeginInspectionAsync()
+    private Task AdvanceRequestAsync()
     {
-        if (selectedRequest?.TrackingNumber is not string trackingNumber)
+        if (selectedRequest is not { } current)
         {
             return Task.CompletedTask;
         }
 
+        if (current.Status == ServiceStatus.UnderInspection && string.IsNullOrWhiteSpace(repairNoteInput.Text))
+        {
+            SetMessage("Onarım notunu girin.", isError: true);
+            repairNoteInput.Focus();
+            return Task.CompletedTask;
+        }
+
+        if (current.Status == ServiceStatus.Repaired &&
+            MessageBox.Show(this, $"{current.TrackingNumber} numaralı kayıt teslim edildi olarak işaretlensin mi?",
+                "Teslimi doğrula", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+        {
+            return Task.CompletedTask;
+        }
+
+        var trackingNumber = current.TrackingNumber;
         return RunAsync(async workspace =>
         {
-            if (!await workspace.Intake.BeginInspectionAsync(trackingNumber))
+            var updated = current.Status switch
+            {
+                ServiceStatus.Received => await workspace.Intake.BeginInspectionAsync(trackingNumber),
+                ServiceStatus.UnderInspection => await workspace.Intake.CompleteRepairAsync(trackingNumber, repairNoteInput.Text),
+                ServiceStatus.Repaired => await workspace.Intake.DeliverAsync(trackingNumber),
+                _ => false
+            };
+            if (!updated)
             {
                 SetMessage("Servis kaydı bulunamadı.", isError: true);
                 return;
@@ -223,7 +255,7 @@ internal sealed partial class IntakeForm : XtraForm
             var request = await workspace.Intake.FindAsync(trackingNumber);
             await ReloadRequestsAsync(workspace, trackingNumber);
             ShowDetails(request);
-            SetMessage($"{trackingNumber} için inceleme başladı.");
+            SetMessage(request is null ? "Servis durumu güncellendi." : $"{trackingNumber} · {StatusText(request.Status)}");
         });
     }
 
@@ -248,6 +280,43 @@ internal sealed partial class IntakeForm : XtraForm
         }
     }
 
+    private async Task SummarizeAsync()
+    {
+        if (selectedRequest is not { } request || summarizing)
+        {
+            return;
+        }
+
+        summarizing = true;
+        UpdateActions();
+        SetMessage($"{request.TrackingNumber} için yerel özet hazırlanıyor.");
+        try
+        {
+            var summary = await summaries.SummarizeAsync(request.FaultDescription, request.RepairNote);
+            if (!IsDisposed)
+            {
+                SetMessage($"{request.TrackingNumber} için AI özeti hazır.");
+                MessageBox.Show(this, summary, $"{request.TrackingNumber} · AI özeti",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException)
+        {
+            if (!IsDisposed)
+            {
+                SetMessage("AI özeti alınamadı. Ollama ve gemma3:4b modelini kontrol edin.", isError: true);
+            }
+        }
+        finally
+        {
+            summarizing = false;
+            if (!IsDisposed)
+            {
+                UpdateActions();
+            }
+        }
+    }
+
     private void FocusRequest(string trackingNumber)
     {
         var row = requestView.LocateByValue(nameof(TicketRow.TrackingNumber), trackingNumber);
@@ -264,6 +333,7 @@ internal sealed partial class IntakeForm : XtraForm
         detailStatus.Text = request is null ? string.Empty : StatusText(request.Status);
         detailReceived.Text = request is null ? string.Empty : $"Kabul  {LocalTime(request.ReceivedAt)}";
         detailFault.Text = request?.FaultDescription ?? string.Empty;
+        repairNoteInput.Text = request?.RepairNote ?? string.Empty;
         historyList.Items.Clear();
         if (request is not null)
         {
@@ -317,7 +387,17 @@ internal sealed partial class IntakeForm : XtraForm
         deviceSelect.Enabled = CustomerId.HasValue;
         editDeviceButton.Enabled = DeviceId.HasValue;
         deleteDeviceButton.Enabled = DeviceId.HasValue;
-        inspectionButton.Enabled = selectedRequest?.Status == ServiceStatus.Received;
+        var status = selectedRequest?.Status;
+        repairNoteInput.Properties.ReadOnly = status != ServiceStatus.UnderInspection;
+        advanceButton.Enabled = status is ServiceStatus.Received or ServiceStatus.UnderInspection or ServiceStatus.Repaired;
+        summaryButton.Enabled = selectedRequest is not null && !summarizing;
+        advanceButton.Text = status switch
+        {
+            ServiceStatus.UnderInspection => "Onarımı tamamla",
+            ServiceStatus.Repaired => "Teslim et",
+            ServiceStatus.Delivered => "Teslim edildi",
+            _ => "İncelemeyi başlat"
+        };
     }
 
     private void SetMessage(string text, bool isError = false)
@@ -333,6 +413,8 @@ internal sealed partial class IntakeForm : XtraForm
     {
         ServiceStatus.Received => "Alındı",
         ServiceStatus.UnderInspection => "İnceleniyor",
+        ServiceStatus.Repaired => "Onarım tamamlandı",
+        ServiceStatus.Delivered => "Teslim edildi",
         _ => status.ToString()
     };
 

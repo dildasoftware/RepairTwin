@@ -48,6 +48,8 @@ Araç zinciri doğrulaması ve ilk servis kabulünün iş kuralları bağımsız
 | RT-002 | Servis kabulünün C# iş kuralları, SQLite şeması, takip numarası, durum geçmişi ve otomatik kontrolleri. |
 | RT-003 | Mevcut C# akışını DevExpress listesi ve servis kabul formuna bağla. Bir cihaz seçip kayıt açmayı, yeniden bulmayı, durum değiştirmeyi ve hata geri bildirimini Windows’ta göster. |
 | RT-004 | Masaüstünde cihaz bilgilerini düzenleme ve bağlantısız cihazı silme. Servis geçmişine bağlı cihazın korunmasını kullanıcı mesajı ve veri testiyle göster. |
+| RT-005 | İncelenen kaydı onarım notuyla tamamla ve teslimi onayla. Önceki veritabanını yükselt ve geçmişi koruyan dört durumu göster. |
+| RT-006 | Sentetik servis açıklaması ve onarım notundan AI özeti üret. Model çalışmadığında servis işlemleri sürsün. |
 
 1. Temel servis kabul senaryosunu modelle. Müşteri ve cihaz kaydı oluştur veya mevcut kaydı seç. Cihaza bağlı servis kaydında arıza açıklamasını ve kabul zamanını sakla.
 2. Servis kaydı için benzersiz bir takip numarası üret. Durumu `Alındı` olarak başlat. İlk durum ve takip numarası kayıtla birlikte saklansın.
