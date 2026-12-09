@@ -4,19 +4,24 @@ RepairTwin AI, cihaz kabulü ve onarım takibi için geliştirilen bir C# masaü
 
 ## Geliştirme durumu
 
-İlk geliştirme adımı servis kabulünün C# iş kurallarını ve SQLite veri katmanını içeriyor. Güncel kanıtlar, masaüstü gereksinimleri ve sıradaki görev [STATUS.md](STATUS.md) içinde.
+DevExpress ekranında müşteri ve cihaz eklenebiliyor. Servis kaydı açma, takip numarasıyla arama, incelemeyi başlatma ve durum geçmişini görüntüleme çalışıyor. Güncel kanıtlar ve sıradaki görev [STATUS.md](STATUS.md) içinde.
 
 ## Derleme ve ilk senaryoyu doğrulama
 
-.NET 10 SDK ile proje klasöründe şu komutları çalıştır.
+Windows’ta .NET 10 SDK, Visual Studio 2026’nın .NET masaüstü geliştirme iş yükü ve DevExpress WinForms 25.2 lisansı veya deneme anahtarı kullanılır. DevExpress paketleri resmi NuGet kaynağından geri yüklenir. Lisans yapılandırması makinede yapılır. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
+
+Proje klasöründe şu komutları çalıştır.
 
 ```powershell
 dotnet restore RepairTwin.slnx
 dotnet build RepairTwin.slnx --no-restore
 dotnet test RepairTwin.slnx --no-build
+dotnet run --project src/RepairTwin.Desktop --no-build
 ```
 
-Test projesi migration ile geçici bir SQLite dosyası açar ve sentetik verilerle servis kabulünü doğrular. DevExpress ekranlarının kurulum ve kullanım adımları masaüstü projesi eklendiğinde belgelenecek.
+Uygulama ilk açılışta `%LocalAppData%\RepairTwin\repairtwin.sqlite` dosyasını hazırlar. Ayrı bir deneme veritabanı için çalıştırmadan önce `REPAIRTWIN_DB_PATH` ortam değişkenine bir dosya yolu ver. Test projesi sentetik verilerle geçici bir SQLite dosyası kullanır.
+
+İlk kayıt için **Müşteri ekle** ve **Cihaz ekle** işlemlerini yap. Arıza açıklamasını girip **Servis kaydı aç** düğmesine bas. Oluşturulan takip numarasıyla kaydı bulabilir, **İncelemeyi başlat** düğmesiyle durumunu güncelleyebilirsin.
 
 | Belge | İçerik |
 | --- | --- |

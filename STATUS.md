@@ -1,23 +1,23 @@
 # RepairTwin AI — Güncel durum
 
-**9 Aralık 2026 · Aşama 1 başladı**
+**9 Aralık 2026 · Aşama 1 servis kabulü çalışıyor**
 
 - Beş fiziksel sayfalık orijinal föy okundu. Kaynak `C:\Users\hp\Downloads\Donem_Projesi_Foyu.pdf`. Zorunlu koşullar ve beklenen kanıtlar [föy eşlemesinde](docs/TRACEABILITY.md), ilk mimari ve iş kuralları [akademik sürüm tasarımında](docs/DESIGN.md) kayıtlı.
 - **RT-002 tamamlandı.** [C# iş kuralları](src/RepairTwin.Core/ServiceIntake.cs), [EF Core SQLite veri katmanı](src/RepairTwin.Data/RepairTwinDbContext.cs) ve ilk migration eklendi. Müşteri ve cihaza bağlı servis kaydı takip numarasıyla açılıp bulunabiliyor. `Alındı → İnceleniyor` geçişi tarihçeyle birlikte kaydediliyor.
+- **RT-003 tamamlandı.** [DevExpress servis ekranı](src/RepairTwin.Desktop/IntakeForm.cs) müşteri ve cihaz ekleme, kayıt açma, takip numarasıyla arama, incelemeyi başlatma ve durum geçmişini gösterme işlemlerini sunuyor.
 - Yerel Git deposu `main` dalıyla başlatıldı. GitHub’daki erişim, uygulama içi yapay zekâ, yazılı rapor ve canlı demo ilerideki teslim işleri.
 
 ## Son doğrulama
 
-- .NET SDK `10.0.401` ve EF Core SQLite `10.0.12` ile paketler yerel önbellekten geri yüklendi. Çözüm sıfır uyarı ve sıfır hatayla derlendi. İlk migration üretildi. `dotnet ef migrations has-pending-model-changes` model ile migration arasında fark olmadığını doğruladı.
-- `dotnet test .\RepairTwin.slnx --no-restore --disable-build-servers -m:1 -p:UseSharedCompilation=false` komutunda 10 test geçti. Gerçek SQLite dosyasında yeniden açma, geçersiz girdi, bulunamayan numara, durum tekrarı, eşzamanlı güncelleme ve bağlı cihazın silinmesi sınandı.
-- Testhost, ilk denemede kısıtlı çalışma ortamında yerel bağlantıyı kuramadı. Yerel testhost bağlantısına izin verilen çalıştırma tüm testleri geçti.
+- DevExpress WinForms Grid `25.2.12` resmi NuGet kaynağından geri yüklendi. .NET SDK `10.0.401` ile çözüm sıfır hatayla derlendi. Derlemede DevExpress’in `DX1000` ve `DX1001` lisans uyarıları çıktı.
+- Test projesinde 11 test geçti. Yeni senaryo, müşteri ve cihaz eklemeyi, yalnızca seçili müşterinin cihazlarını listelemeyi ve servis listesinin müşteri, cihaz ve güncel durumu doğru göstermesini SQLite üzerinde sınadı.
+- Windows ekranında geçici bir veritabanıyla müşteri ve cihaz eklendi. Boş arıza açıklaması reddedildi. `RT-000001` açıldı, aramayla bulundu ve inceleme başlatıldı. Uygulama kapatılıp aynı dosyayla yeniden açıldığında kayıt `İnceleniyor` durumunda ve her iki tarihçe satırıyla göründü.
 
 ## Araç zinciri
 
-- Yerel denetimde Visual Studio Community 2022 `17.14.36518.9` ve .NET masaüstü geliştirme iş yükü, .NET SDK `9.0.305` ile `10.0.401` ve DevExpress `24.2.6` yerel paketleri görüldü. Visual Studio 2026 kurulumu listelenmedi. [Visual Studio sürüm tablosu](https://learn.microsoft.com/visualstudio/releases/2026/servicing-vs)
-- DevExpress desteği tablosuna göre kurulu `24.2` serisinin WinForms bileşenleri .NET 8 ve 9 ile uyumlu. Visual Studio 2026 için `25.2` veya uyumluluk tablosunda desteklenen daha yeni sürüm aday. Ürün çözümünün hedef .NET sürümü, lisansı, paket erişimi ve Visual Studio Designer doğrulaması açık. [DevExpress WinForms sistem gereksinimleri](https://docs.devexpress.com/WindowsForms/8092/prerequisites)
-- Önceki geçici WinForms denemesinde DevExpress 24.2 DLL’leri ile `XtraForm` ve `GridControl` derlenebildi. Paket başvurulu deneme SDK’nın `ResolvePackageFileConflicts` adımında durdu. Teslim ortamı doğrulaması, WinForms ekranlarının açılması ve lisans denemesi RT-001 kapsamında.
+- **RT-001 kısmen doğrulandı.** WinForms ve DevExpress ekranı `.NET 10` ile Windows’ta derlendi ve çalıştı. Yerel denetimde Visual Studio Community 2022 `17.14.36518.9` görüldü. Föydeki Visual Studio 2026 ortamında açılış ve Designer kontrolü açık. [Visual Studio sürüm tablosu](https://learn.microsoft.com/visualstudio/releases/2026/servicing-vs) · [DevExpress sistem gereksinimleri](https://docs.devexpress.com/WindowsForms/8092/prerequisites)
+- Uygulama açılışındaki DevExpress bildirimi yerel denemenin **16 Aralık 2026** tarihinde sona ereceğini gösterdi. Akademik teslim ortamı için geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu gerekiyor. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
 
-## Sıradaki görev — RT-001
+## Sıradaki görev — RT-004
 
-Visual Studio 2026 ve .NET 10’u destekleyen bir DevExpress sürümü ile `GridControl` içeren küçük bir WinForms çözümünü aç, derle ve çalıştır. Designer, paket erişimi ve lisansı doğrula. Çalışan kurulumla RT-003 kapsamında servis kabul formunu test edilmiş C# veri akışına bağla.
+Müşteriye bağlı cihazları listele, cihazın model ve seri numarasını güncelle ve servis kaydı olmayan bir cihazı sil. Servis kaydı olan cihaz için silme işlemini engelle ve kayıt geçmişini koruduğunu doğrula. Bu adım, föydeki ilişkili veriler üzerinde tam CRUD demosunu tamamlayacak.

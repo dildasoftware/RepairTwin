@@ -23,8 +23,9 @@ Föy maddeleri doğrulandı. Sağ sütun akademik teslimde beklenen kanıtı gö
 
 | Föy maddesi | Kod ve belge | Teslim için kalan |
 | --- | --- | --- |
+| NTP-02 ve NTP-03 | [C# WinForms ve DevExpress ekranı](../src/RepairTwin.Desktop/IntakeForm.Layout.cs) Windows’ta .NET 10 ve DevExpress 25.2.12 ile çalıştırıldı. | Visual Studio 2026 ve lisanslı veya geçerli deneme anahtarlı teslim ortamında Designer ve canlı demo provası. |
 | NTP-04 | [İlk migration](../src/RepairTwin.Data/Migrations/20261209152941_InitialServiceIntake.cs) ve [veri ilişkileri](DESIGN.md#veri-modeli) | Masaüstü üzerinden tam CRUD ve veri ilişkileri demosu. |
-| NTP-05 | [Girdi ve durum kontrolleri](../src/RepairTwin.Core/ServiceRequest.cs) ile [servis kabul testleri](../tests/RepairTwin.Tests/ServiceIntakeTests.cs) | DevExpress ekranında alan mesajları ve hata geri bildirimi. |
+| NTP-05 | [Girdi ve durum kontrolleri](../src/RepairTwin.Core/ServiceRequest.cs), [servis kabul testleri](../tests/RepairTwin.Tests/ServiceIntakeTests.cs) ve [DevExpress hata mesajları](../src/RepairTwin.Desktop/IntakeForm.cs) | Onarım, teslim ve CRUD işlemlerinin hata senaryoları. |
 | NTP-06 | [C# servis akışı](../src/RepairTwin.Core/ServiceIntake.cs), [saklama arayüzü](../src/RepairTwin.Core/IServiceRequestStore.cs) ve [OOP eşlemesi](DESIGN.md#oop-ve-ders-anlatımı) | Örneklerin raporda ve canlı demoda anlatılması. |
 | NTP-08 ve NTP-09 | Yerel Git başlangıcı, [README](../README.md) ve [yerel dosya dışlama kuralları](../.gitignore) | Erişilebilir GitHub deposu, anlamlı commit geçmişi ve temiz klondan kurulum. |
 
