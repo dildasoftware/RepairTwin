@@ -5,6 +5,13 @@ namespace RepairTwin.Data;
 
 public sealed class WorkshopWorkspace(RepairTwinDbContext db)
 {
+    public Task<bool> IsWorkOrderOpenAsync(int workOrderId, CancellationToken cancellationToken = default) =>
+        (from order in db.WorkOrders
+         join request in db.ServiceRequests on order.ServiceRequestId equals request.Id
+         where order.ServiceRequestId == workOrderId &&
+            (request.Status == ServiceStatus.Received || request.Status == ServiceStatus.UnderInspection)
+         select order.ServiceRequestId).AnyAsync(cancellationToken);
+
     public Task<List<Technician>> ListTechniciansAsync(CancellationToken cancellationToken = default) =>
         db.Technicians.AsNoTracking().OrderBy(technician => technician.Name).ThenBy(technician => technician.Id)
             .ToListAsync(cancellationToken);

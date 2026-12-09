@@ -45,6 +45,10 @@ public sealed class ServiceIntake(IServiceRequestStore store, TimeProvider clock
             {
                 throw new InvalidOperationException("Onarımı tamamlamak için son teklifin onayını kaydedin.");
             }
+            if (await store.HasOpenPartReservationsAsync(request.Id, cancellationToken))
+            {
+                throw new InvalidOperationException("Onarımı tamamlamadan önce ayrılmış parçaları kullanın veya rezervasyonu çözün.");
+            }
 
             request.CompleteRepair(repairNote, clock.GetUtcNow());
             await store.SaveChangesAsync(cancellationToken);
@@ -52,7 +56,31 @@ public sealed class ServiceIntake(IServiceRequestStore store, TimeProvider clock
         }, cancellationToken);
 
     public Task<bool> DeliverAsync(string? trackingNumber, CancellationToken cancellationToken = default) =>
-        ChangeStatusAsync(trackingNumber, static (request, now) => request.Deliver(now), cancellationToken);
+        store.InWriteTransactionAsync(async () =>
+        {
+            var request = await FindAsync(trackingNumber, cancellationToken);
+            if (request is null)
+            {
+                return false;
+            }
+            var now = clock.GetUtcNow();
+            if (request.Status == ServiceStatus.Repaired)
+            {
+                var check = await store.FindLatestQualityCheckAsync(request.Id, cancellationToken);
+                if (check is not { Passed: true })
+                {
+                    throw new InvalidOperationException("Teslimden önce başarılı bir kalite kontrolü kaydedin.");
+                }
+                if (now < check.CheckedAt)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(now), "Teslim zamanı kalite kontrolünden önce olamaz.");
+                }
+            }
+
+            request.Deliver(now);
+            await store.SaveChangesAsync(cancellationToken);
+            return true;
+        }, cancellationToken);
 
     private async Task<bool> ChangeStatusAsync(string? trackingNumber,
         Action<ServiceRequest, DateTimeOffset> change, CancellationToken cancellationToken)

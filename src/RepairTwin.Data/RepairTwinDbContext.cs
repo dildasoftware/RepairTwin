@@ -13,6 +13,10 @@ public sealed class RepairTwinDbContext(DbContextOptions<RepairTwinDbContext> op
     public DbSet<Technician> Technicians => Set<Technician>();
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
     public DbSet<ServiceQuote> ServiceQuotes => Set<ServiceQuote>();
+    public DbSet<StockPart> StockParts => Set<StockPart>();
+    public DbSet<PartAllocation> PartAllocations => Set<PartAllocation>();
+    public DbSet<PartStockMovement> PartStockMovements => Set<PartStockMovement>();
+    public DbSet<QualityCheck> QualityChecks => Set<QualityCheck>();
 
     public static DbContextOptions<RepairTwinDbContext> CreateOptions(string databasePath)
     {
@@ -83,5 +87,28 @@ public sealed class RepairTwinDbContext(DbContextOptions<RepairTwinDbContext> op
         var quoteLines = modelBuilder.Entity<QuoteLine>();
         quoteLines.Ignore(line => line.TotalMinor);
         quoteLines.Property(line => line.Description).HasMaxLength(QuoteLine.DescriptionLimit);
+
+        var parts = modelBuilder.Entity<StockPart>();
+        parts.Ignore(part => part.Available);
+        parts.Property(part => part.Code).HasMaxLength(StockPart.CodeLimit);
+        parts.Property(part => part.Name).HasMaxLength(StockPart.NameLimit);
+        parts.Property(part => part.OnHand).IsConcurrencyToken();
+        parts.Property(part => part.Reserved).IsConcurrencyToken();
+        parts.HasIndex(part => part.Code).IsUnique();
+
+        var allocations = modelBuilder.Entity<PartAllocation>();
+        allocations.HasKey(item => new { item.WorkOrderId, item.StockPartId });
+        allocations.HasOne<WorkOrder>().WithMany().HasForeignKey(item => item.WorkOrderId).OnDelete(DeleteBehavior.Restrict);
+        allocations.HasOne<StockPart>().WithMany().HasForeignKey(item => item.StockPartId).OnDelete(DeleteBehavior.Restrict);
+
+        var movements = modelBuilder.Entity<PartStockMovement>();
+        movements.Property(item => item.RecordedAt).HasConversion(utcTimestamp);
+        movements.HasOne<StockPart>().WithMany().HasForeignKey(item => item.StockPartId).OnDelete(DeleteBehavior.Restrict);
+        movements.HasOne<WorkOrder>().WithMany().HasForeignKey(item => item.WorkOrderId).OnDelete(DeleteBehavior.Restrict);
+
+        var checks = modelBuilder.Entity<QualityCheck>();
+        checks.Property(check => check.Note).HasMaxLength(QualityCheck.NoteLimit);
+        checks.Property(check => check.CheckedAt).HasConversion(utcTimestamp);
+        checks.HasOne<ServiceRequest>().WithMany().HasForeignKey(check => check.ServiceRequestId).OnDelete(DeleteBehavior.Restrict);
     }
 }

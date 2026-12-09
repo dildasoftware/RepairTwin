@@ -39,6 +39,9 @@ internal sealed partial class IntakeForm
     private readonly SimpleButton newTechnicianButton = Button("Teknisyen ekle");
     private readonly SimpleButton saveWorkOrderButton = Button("İş emrini kaydet", primary: true);
     private readonly SimpleButton quoteButton = Button("Teklifler");
+    private readonly SimpleButton workPartsButton = Button("Parçalar");
+    private readonly SimpleButton inventoryButton = Button("Parça stoku");
+    private readonly SimpleButton qualityButton = Button("Kalite kontrol");
     private readonly LookUpEdit customerSelect = Lookup("Müşteri", nameof(Customer.Name), nameof(Customer.Id));
     private readonly LookUpEdit deviceSelect = Lookup("Cihaz", nameof(DeviceOption.DisplayName), nameof(DeviceOption.Id));
     private readonly SimpleButton newCustomerButton = Button("Müşteri ekle");
@@ -69,7 +72,11 @@ internal sealed partial class IntakeForm
         var heading = Column(Canvas, Padding.Empty, 23, 42);
         heading.Controls.Add(Label("RepairTwin AI", 10, Accent, bold: true), 0, 0);
         heading.Controls.Add(Label("Atölye yönetimi", 24, Ink, bold: true), 0, 1);
-        root.Controls.Add(heading, 0, 0);
+        var header = FieldAndButton(heading, inventoryButton, 122);
+        inventoryButton.Dock = DockStyle.None;
+        inventoryButton.Anchor = AnchorStyles.Right;
+        inventoryButton.Size = new Size(112, 34);
+        root.Controls.Add(header, 0, 0);
 
         workspaceLayout.Dock = DockStyle.Fill;
         workspaceLayout.Margin = Padding.Empty;
@@ -195,7 +202,7 @@ internal sealed partial class IntakeForm
         details.Controls.Add(repairNoteInput, 0, 6);
         details.Controls.Add(Label("Durum geçmişi", 10, Ink, bold: true), 0, 7);
         details.Controls.Add(historyList, 0, 8);
-        details.Controls.Add(FieldAndButton(advanceButton, summaryButton, 95), 0, 9);
+        details.Controls.Add(FieldAndButton(FieldAndButton(advanceButton, summaryButton, 75), qualityButton, 100), 0, 9);
         detailsPage.Controls.Add(details);
         workshopPage.Controls.Add(BuildWorkshop());
         return card;
@@ -217,7 +224,7 @@ internal sealed partial class IntakeForm
         form.Controls.Add(targetDateInput, 0, 6);
         form.Controls.Add(Label("Teşhis notu", 10, Ink, bold: true), 0, 7);
         form.Controls.Add(diagnosisInput, 0, 8);
-        form.Controls.Add(FieldAndButton(saveWorkOrderButton, quoteButton, 100), 0, 9);
+        form.Controls.Add(FieldAndButton(FieldAndButton(saveWorkOrderButton, quoteButton, 82), workPartsButton, 84), 0, 9);
         return form;
     }
 
