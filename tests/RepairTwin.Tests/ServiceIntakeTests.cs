@@ -12,6 +12,98 @@ public sealed class ServiceIntakeTests
     private static readonly DateTimeOffset InspectedAt = ReceivedAt.AddMinutes(15);
 
     [Fact]
+    public async Task StockMovementsKeepBalancesAndPreventUsingAnotherOrdersReservation()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        int partId;
+        int firstId;
+        await using (var db = database.Open())
+        {
+            var intake = Intake(db, ReceivedAt);
+            var first = await intake.OpenAsync(deviceId, "Birinci arıza");
+            var second = await intake.OpenAsync(deviceId, "İkinci arıza");
+            firstId = first.Id;
+            var workshop = new WorkshopWorkspace(db);
+            var technician = await workshop.AddTechnicianAsync("Demo Teknisyen", null);
+            await workshop.SaveWorkOrderAsync(first.Id, technician, WorkPriority.Normal, null, null, null);
+            await workshop.SaveWorkOrderAsync(second.Id, technician, WorkPriority.Normal, null, null, null);
+
+            var inventory = new PartInventoryWorkspace(db, new FixedClock(InspectedAt));
+            partId = await inventory.AddPartAsync(" kab-01 ", "Ekran kablosu");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => inventory.AddPartAsync("KAB-01", "Yinelenen"));
+            await inventory.ReceiveAsync(partId, 5);
+            await inventory.ApplyToWorkOrderAsync(first.Id, partId, PartMovementKind.Reservation, 4);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                inventory.ApplyToWorkOrderAsync(second.Id, partId, PartMovementKind.Reservation, 2));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                inventory.ApplyToWorkOrderAsync(second.Id, partId, PartMovementKind.Consumption, 1));
+
+            var laterIntake = Intake(db, InspectedAt);
+            await laterIntake.BeginInspectionAsync(first.TrackingNumber);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                laterIntake.CompleteRepairAsync(first.TrackingNumber, "Kablo değişti."));
+            await inventory.ApplyToWorkOrderAsync(first.Id, partId, PartMovementKind.Consumption, 2);
+            await inventory.ApplyToWorkOrderAsync(first.Id, partId, PartMovementKind.Return, 1);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                inventory.ApplyToWorkOrderAsync(first.Id, partId, PartMovementKind.Return, 2));
+            await inventory.ApplyToWorkOrderAsync(first.Id, partId, PartMovementKind.Release, 2);
+            Assert.True(await laterIntake.CompleteRepairAsync(first.TrackingNumber, "Kablo değişti."));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                inventory.ApplyToWorkOrderAsync(first.Id, partId, PartMovementKind.Reservation, 1));
+        }
+
+        await using var verify = database.Open();
+        var reopened = new PartInventoryWorkspace(verify, new FixedClock(InspectedAt));
+        var part = Assert.Single(await reopened.ListPartsAsync());
+        Assert.Equal("KAB-01", part.Code);
+        Assert.Equal((4, 0, 4), (part.OnHand, part.Reserved, part.Available));
+        var allocation = Assert.Single(await reopened.ListAllocationsAsync(firstId));
+        Assert.Equal((0, 1), (allocation.Reserved, allocation.Used));
+        Assert.Equal(new[] { PartMovementKind.Release, PartMovementKind.Return, PartMovementKind.Consumption,
+                PartMovementKind.Reservation, PartMovementKind.Receipt },
+            (await reopened.ListMovementsAsync(partId)).Select(item => item.Kind));
+    }
+
+    [Fact]
+    public async Task DeliveryUsesTheLatestQualityCheckAndKeepsEarlierFindings()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        var repairedAt = InspectedAt.AddMinutes(20);
+        var checkedAt = repairedAt.AddMinutes(5);
+        int requestId;
+        await using (var db = database.Open())
+        {
+            var request = await Intake(db, ReceivedAt).OpenAsync(deviceId, "Görüntü yok");
+            requestId = request.Id;
+            var quality = new QualityWorkspace(db, new FixedClock(checkedAt));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => quality.RecordAsync(request.Id, true, null));
+            await Intake(db, InspectedAt).BeginInspectionAsync(request.TrackingNumber);
+            var intake = Intake(db, repairedAt);
+            Assert.True(await intake.CompleteRepairAsync(request.TrackingNumber, "Kablo değişti."));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => intake.DeliverAsync(request.TrackingNumber));
+            await Assert.ThrowsAsync<ArgumentException>(() => quality.RecordAsync(request.Id, false, " "));
+            await quality.RecordAsync(request.Id, true, "Ekran açıldı.");
+            await quality.RecordAsync(request.Id, false, "Uzun testte titreme görüldü.");
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Intake(db, checkedAt).DeliverAsync(request.TrackingNumber));
+            Assert.Equal(3, request.History.Count);
+
+            await new QualityWorkspace(db, new FixedClock(checkedAt.AddMinutes(1))).RecordAsync(request.Id, true, "Görüntü sabit.");
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+                Intake(db, checkedAt).DeliverAsync(request.TrackingNumber));
+            Assert.True(await Intake(db, checkedAt.AddMinutes(2)).DeliverAsync(request.TrackingNumber));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => quality.RecordAsync(request.Id, false, "Teslim sonrası."));
+        }
+
+        await using var read = database.Open();
+        var checks = await new QualityWorkspace(read, new FixedClock(checkedAt)).ListAsync(requestId);
+        Assert.Equal(new[] { true, false, true }, checks.Select(check => check.Passed));
+        Assert.Equal("Uzun testte titreme görüldü.", checks[1].Note);
+    }
+
+    [Fact]
     public async Task QuoteVersionsRetainTheirLinesDecisionAndExactKurusTotals()
     {
         await using var database = new TestDatabase();
@@ -210,6 +302,8 @@ public sealed class ServiceIntakeTests
 
         await using (var deliver = database.Open())
         {
+            await new QualityWorkspace(deliver, new FixedClock(repairedAt.AddMinutes(5)))
+                .RecordAsync(1, true, "Demo kalite kontrolü.");
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Intake(deliver, InspectedAt).DeliverAsync(trackingNumber));
             Assert.True(await Intake(deliver, repairedAt.AddMinutes(10)).DeliverAsync(trackingNumber));
         }

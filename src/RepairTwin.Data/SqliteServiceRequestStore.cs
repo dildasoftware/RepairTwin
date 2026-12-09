@@ -25,6 +25,13 @@ public sealed class SqliteServiceRequestStore(RepairTwinDbContext db) : IService
         return status is QuoteStatus.AwaitingDecision or QuoteStatus.Rejected;
     }
 
+    public Task<bool> HasOpenPartReservationsAsync(int requestId, CancellationToken cancellationToken) =>
+        db.PartAllocations.AnyAsync(item => item.WorkOrderId == requestId && item.Reserved > 0, cancellationToken);
+
+    public Task<QualityCheck?> FindLatestQualityCheckAsync(int requestId, CancellationToken cancellationToken) =>
+        db.QualityChecks.AsNoTracking().Where(check => check.ServiceRequestId == requestId)
+            .OrderByDescending(check => check.Id).FirstOrDefaultAsync(cancellationToken);
+
     public async Task<T> InWriteTransactionAsync<T>(Func<Task<T>> operation, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);

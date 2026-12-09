@@ -4,7 +4,7 @@
 
 Teknik servis personeli bir cihazı teslim alır, şikâyeti kaydeder, takip numarasıyla kaydı bulur ve onarımın hangi aşamada olduğunu görür. Akademik sürüm tek bilgisayarda, tek servis personeliyle ve sentetik verilerle gösterilecek. Daha geniş ürün kapsamı [yol haritasında](../ROADMAP.md), dersin bağlayıcı maddeleri [föy eşlemesinde](TRACEABILITY.md) izlenir.
 
-Akademik senaryo müşteri ve cihaz kaydı, servis kabulü, teknisyen atama, iş emri yönetimi, onarım ve teslim, ilişkili bir tabloda tam CRUD, arayüz doğrulaması ve yerel AI özetini içerir. Teklif, stok, çoklu kullanıcı ve ürün analitiği sonraki kapsamda değerlendirilir. Ders konusu için sınıf kotası ve teslim takvimi öğretim elemanıyla teyit edilecek.
+Akademik senaryo müşteri ve cihaz kaydı, servis kabulü, teknisyen atama, iş emri, teklif, parça stoku, onarım, kalite kontrol ve teslimi içerir. Cihaz ekranı ilişkili tabloda tam CRUD, servis detayı yerel AI özeti gösterir. Çok istasyonlu çalışma ve ürün analitiği yol haritasında ele alınır.
 
 ## Mimari ve teknoloji kararları
 
@@ -28,6 +28,11 @@ erDiagram
     Technician ||--o{ WorkOrder : "sorumlu"
     WorkOrder ||--o{ ServiceQuote : "teklif sürümleri"
     ServiceQuote ||--|{ QuoteLine : "kalemler"
+    WorkOrder ||--o{ PartAllocation : "ayrılan ve kullanılan"
+    StockPart ||--o{ PartAllocation : "iş bazında miktar"
+    StockPart ||--o{ PartStockMovement : "stok hareketleri"
+    WorkOrder o|--o{ PartStockMovement : "hareketin iş emri"
+    ServiceRequest ||--o{ QualityCheck : "kontrol geçmişi"
 ```
 
 | Kayıt | İlk alanlar ve kurallar |
@@ -40,6 +45,9 @@ erDiagram
 | İş emri | Tek servis kaydına bağlanır. Sorumlu teknisyen, öncelik, isteğe bağlı hedef tarih ve teşhis notu tutulur. Sürüm numarası eski bir ekranın yeni bilgileri ezmesini engeller. |
 | Teklif | İş emrine bağlı sürüm, oluşturma zamanı, müşteri kararı, karar zamanı ve isteğe bağlı karar notu tutulur. Sürüm numarası iş emri içinde benzersizdir. |
 | Teklif kalemi | Parça veya işçilik, açıklama, adet ve kuruş cinsinden birim fiyat. Teklif toplamı kaydedilen kalemlerden hesaplanır. |
+| Stok parçası ve tahsis | Parça kodu benzersizdir. Fiziksel miktardan ayrılan adet çıkarılarak kullanılabilir stok bulunur. İş emri ile parça çiftinde tek tahsis saklanır. |
+| Stok hareketi | İşlem türü, adet, UTC zamanı, parça ve varsa iş emri saklanır. Fiziksel stok ve tahsis, hareketle aynı SQLite işleminde yazılır. |
+| Kalite kontrol | Onarılmış servis kaydına bağlı başarılı veya başarısız sonuç, UTC zamanı ve bulgu. Başarısız kontrolde bulgu zorunludur. |
 
 ### Servis kabulü ve durum kuralları
 
@@ -50,6 +58,8 @@ erDiagram
 5. Servis geçmişine bağlı cihazın fiziksel silinmesini veritabanı engeller. Akademik CRUD demosunda bağlı kaydı bulunmayan bir cihazla silme gösterilecek. Kod ve arayüzde diğer silme davranışları dar kapsamlı testlerle doğrulanacak.
 6. İş emri açık ya da incelenen bir servis kaydında kaydedilebilir. Hedef tarih kabul gününden önce olamaz. Hedef günü geçmiş ve onarımı tamamlanmamış kayıt geciken onarım sayılır. Teslim bekleyen onarımlar açık işler içinde kalır.
 7. Kaydedilen teklif kalemleri sabit kalır. Yeni sürüm, son teklifin kararı kaydedildikten sonra açılabilir. Bir teklifin müşteri kararı bir kez kaydedilir. Son teklif onaylıysa onarım tamamlanabilir. Teklif bulunmayan iş emirlerinde mevcut servis akışı sürer.
+8. Yalnızca kullanılabilir miktar ayrılabilir. Tüketim, ayrılan miktardan ve fiziksel stoktan düşer. Varsa son teklif kullanım öncesinde onaylanmalıdır. Kullanılan adet sınırına kadar iade, açık iş emrinde fiziksel stoğu geri ekler. Rezervasyon bırakılmışsa onarım tamamlanamaz.
+9. Onarımı tamamlanan kayıt birden fazla kalite kontrolden geçebilir. En son kontrol başarılıysa ondan önceye tarihlenmeyen teslim işlemi kaydedilir. Önceki başarısız kontroller geçmişte kalır. Yükseltme, daha önce teslim edilmiş kayıtların durumunu korur.
 
 ## OOP ve ders anlatımı
 

@@ -8,7 +8,7 @@ internal sealed class CatalogDialog : XtraForm
     private readonly TextEdit optionalValue = new() { Dock = DockStyle.Fill };
 
     public CatalogDialog(string title, string requiredLabel, string optionalLabel, int requiredLimit, int optionalLimit,
-        string initialRequired = "", string? initialOptional = null)
+        string initialRequired = "", string? initialOptional = null, bool requireSecondValue = false)
     {
         Text = title;
         ClientSize = new Size(390, 226);
@@ -34,6 +34,12 @@ internal sealed class CatalogDialog : XtraForm
             {
                 error.Text = $"{requiredLabel} alanını doldurun.";
                 requiredValue.Focus();
+                return;
+            }
+            if (requireSecondValue && string.IsNullOrWhiteSpace(OptionalValue))
+            {
+                error.Text = $"{optionalLabel} alanını doldurun.";
+                optionalValue.Focus();
                 return;
             }
 

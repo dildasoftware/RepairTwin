@@ -1,6 +1,6 @@
 # RepairTwin AI
 
-RepairTwin AI, cihaz kabulü ve onarım takibi için geliştirilen bir C# masaüstü uygulamasıdır. Nesne Tabanlı Programlama dönem projesinin ilk demosu müşteri, cihaz ve servis kaydını aynı akışta takip edecek. Akademik sürüm DevExpress arayüzü, ilişkisel veritabanı ve çalışan bir yapay zekâ özelliği içerecek.
+RepairTwin AI, teknik serviste cihaz kabulünü, iş emrini ve onarımdan teslime kadar yapılan işlemleri takip eden bir C# masaüstü uygulamasıdır. Nesne Tabanlı Programlama dönem projesi için geliştirilen uygulama, DevExpress arayüzü, SQLite veritabanı ve Ollama üzerinden yerel AI özeti kullanır.
 
 ## Geliştirme durumu
 
@@ -23,13 +23,15 @@ Uygulama ilk açılışta `%LocalAppData%\RepairTwin\repairtwin.sqlite` dosyası
 
 İlk kayıt için **Müşteri ekle** ve **Cihaz ekle** işlemlerini yap. Arıza açıklamasını girip **Servis kaydı aç** düğmesine bas. Oluşturulan takip numarasıyla kaydı bulabilir, **İncelemeyi başlat** düğmesiyle durumunu güncelleyebilirsin.
 
-İncelenen kayıtta yapılan işlemi **Onarım notu** alanına yazıp **Onarımı tamamla** düğmesine bas. Cihaz sahibine verildiğinde **Teslim et** ile işlemi doğrula. Dört durum da tarihçede görünür.
+İncelenen kayıtta yapılan işlemi **Onarım notu** alanına yazıp **Onarımı tamamla** düğmesine bas. **Kalite kontrol** ekranında sonucu kaydet. Son kontrol başarılıysa cihaz sahibine verildiğinde **Teslim et** ile işlemi doğrula. Dört servis durumu ve kalite kontrol geçmişi ayrı ayrı görünür.
 
 **Yeni kayıt** sekmesinde bir cihaz seçip model ve seri numarasını düzenleyebilirsin. **Cihazı sil** işlemi, servis geçmişi bulunmayan cihazlarda onay alarak uygulanır.
 
 Bir servis kaydını seçip **İş emri** sekmesini aç. Teknisyen ekle veya seç. Önceliği, isteğe bağlı hedef tarihi ve teşhis notunu kaydet. Geciken onarımlar, hedef tarihi geçmiş ve onarımı tamamlanmamış kayıtları içerir.
 
 Kaydedilmiş iş emrinde **Teklifler** bölümünü aç. Parça ve işçilik kalemlerini ekle. Adet ve birim fiyattan hesaplanan toplamı kontrol edip teklifi kaydet. Müşteri yanıtını **Onayı kaydet** veya **Reddi kaydet** ile işle. Geçmiş sürümleri listeden açabilir, son teklifin kararı kaydedildikten sonra yeni sürüm hazırlayabilirsin. Teklif varsa onarımın tamamlanması için son sürüm onaylı olmalıdır.
+
+**Parça stoku** ekranında benzersiz kodla parça ekle ve stok girişi yap. Kaydedilmiş iş emrindeki **Parçalar** ekranında kullanılabilir stoktan parça ayır, ayrılan parçayı kullan veya rezervasyonu çöz. İş emri açıkken kullanılan parça stoğa iade edilebilir. Onarımı tamamlamadan önce kalan rezervasyonları çöz veya kullan. Bir parça seçildiğinde son 100 hareketi, iş emri ekranında ise o işe ayrılan ve kullanılan adetleri görebilirsin.
 
 ## Yerel AI özeti
 

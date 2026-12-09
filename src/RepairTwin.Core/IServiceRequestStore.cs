@@ -7,5 +7,7 @@ public interface IServiceRequestStore
     void Add(ServiceRequest request);
     Task SaveChangesAsync(CancellationToken cancellationToken);
     Task<bool> HasUnapprovedLatestQuoteAsync(int requestId, CancellationToken cancellationToken);
+    Task<bool> HasOpenPartReservationsAsync(int requestId, CancellationToken cancellationToken);
+    Task<QualityCheck?> FindLatestQualityCheckAsync(int requestId, CancellationToken cancellationToken);
     Task<T> InWriteTransactionAsync<T>(Func<Task<T>> operation, CancellationToken cancellationToken);
 }

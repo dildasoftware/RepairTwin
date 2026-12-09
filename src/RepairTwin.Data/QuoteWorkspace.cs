@@ -11,11 +11,7 @@ public sealed class QuoteWorkspace(RepairTwinDbContext db, TimeProvider clock)
             .OrderByDescending(quote => quote.Version).ToListAsync(cancellationToken);
 
     public Task<bool> IsWorkOrderOpenAsync(int workOrderId, CancellationToken cancellationToken = default) =>
-        (from order in db.WorkOrders
-         join request in db.ServiceRequests on order.ServiceRequestId equals request.Id
-         where order.ServiceRequestId == workOrderId &&
-            (request.Status == ServiceStatus.Received || request.Status == ServiceStatus.UnderInspection)
-         select order.ServiceRequestId).AnyAsync(cancellationToken);
+        new WorkshopWorkspace(db).IsWorkOrderOpenAsync(workOrderId, cancellationToken);
 
     public async Task<int> SubmitAsync(int workOrderId, int? expectedLatestVersion, IReadOnlyList<QuoteLineInput> lines,
         CancellationToken cancellationToken = default)

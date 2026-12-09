@@ -1,6 +1,6 @@
 # RepairTwin AI — Güncel durum
 
-**10 Aralık 2026 · Teklif ve müşteri onayı eklendi**
+**10 Aralık 2026 · Parça stoku ve teslim öncesi kalite kontrolü eklendi**
 
 - Beş fiziksel sayfalık orijinal föy okundu. Kaynak `C:\Users\hp\Downloads\Donem_Projesi_Foyu.pdf`. Zorunlu koşullar ve beklenen kanıtlar [föy eşlemesinde](docs/TRACEABILITY.md), ilk mimari ve iş kuralları [akademik sürüm tasarımında](docs/DESIGN.md) kayıtlı.
 - **RT-002 tamamlandı.** [C# iş kuralları](src/RepairTwin.Core/ServiceIntake.cs), [EF Core SQLite veri katmanı](src/RepairTwin.Data/RepairTwinDbContext.cs) ve ilk migration eklendi. Müşteri ve cihaza bağlı servis kaydı takip numarasıyla açılıp bulunabiliyor. `Alındı → İnceleniyor` geçişi tarihçeyle birlikte kaydediliyor.
@@ -11,6 +11,7 @@
 - **RT-007 için rapor ve demo dosyaları hazırlandı.** Yereldeki `docs/teslim/RepairTwin_AI_Proje_Raporu.docx`, föydeki sekiz içeriği ve gerçek uygulama ekranlarından iki görseli içerir. Word önizlemesinde beş sayfa incelendi. Kapakta ad ve soyad bulunuyor. Öğrenci numarası ve GitHub adresi alanları açık. [Canlı demo akışı](docs/teslim/CANLI_DEMO.md) sentetik kayıtla 5–6 dakikalık provayı tarif eder.
 - **RT-008 uygulandı.** Atölye iş listesi ve üç iş sayacı eklendi. İş emri, sorumlu teknisyen, öncelik, hedef tarih ve teşhisle servis kaydına bağlanıyor. Teslim raporu önceki uygulama sürümünü gösteriyor. Yeni atölye ekran görüntüleri ve veri modeli teslim revizyonunda rapora eklenecek.
 - **RT-009 uygulandı.** [Teklifler](src/RepairTwin.Desktop/QuoteForm.cs) iş emrindedir. Kalemler ve müşteri kararları sürümle birlikte saklanır. Son teklif onay bekliyorsa veya reddedildiyse onarım tamamlanamaz. Teklif açılmamış kayıtların servis akışı normal ilerler. Teslim raporuna teklif modeli ve ekranı da eklenecek.
+- **RT-010 uygulandı.** [Parça kataloğu](src/RepairTwin.Desktop/InventoryForm.cs), stok girişi, iş emrine ayırma, çözme, tüketim ve iade hareketleri eklendi. Açık rezervasyon onarımın tamamlanmasını engeller. [Kalite kontrol](src/RepairTwin.Desktop/QualityForm.cs) geçmişi saklanır. Son kontrol başarılı olduğunda teslim edilebilir. `AddInventoryAndQualityChecks` migration’ı önceki servis kayıtlarını korur.
 
 ## Son doğrulama
 
@@ -20,6 +21,7 @@
 - Atölye değişiklikleriyle **19 test geçti**. İş emri, teknisyen ilişkisi, gecikme sınırı, eski düzenlemenin reddi ve onarım sonrasında kaydın korunması test edildi. Windows ekranında önceki SQLite dosyasının kopyası açıldı, deneme teknisyeni ve teşhis kaydedildi, atama iş listesinde göründü.
 - Ayrı bir çıktı klasöründe Release derlemesi sıfır hatayla tamamlandı ve **24 test geçti**. SQLite testleri 519,80 TL tutarı, ret ve yeni sürüm geçmişini, ikinci kararı reddetmeyi ve onaysız son teklifin onarımı engellemesini doğruladı. Windows’ta sentetik dosya açıldı, 519,80 TL görüntülendi ve ilk sürümün müşteri onayı kaydedildi. Masaüstünde yeni sürüm turu kullanıcı tarafından durduruldu.
 - Windows ekranında geçici bir veritabanıyla müşteri ve cihaz eklendi. Boş arıza açıklaması reddedildi. `RT-000001` açıldı, aramayla bulundu ve inceleme başlatıldı. Uygulama kapatılıp aynı dosyayla yeniden açıldığında kayıt `İnceleniyor` durumunda ve her iki tarihçe satırıyla göründü.
+- Ayrı çıktı klasöründe yerel paket önbelleğiyle `dotnet restore`, `dotnet build -c Release --no-restore` ve `dotnet test -c Release --no-restore --no-build` çalıştırıldı. Derleme sıfır hata ve iki DevExpress lisans uyarısıyla tamamlandı. **26 test geçti.** Yetersiz stok, iş emri bazında tüketim ve iade, açık rezervasyon, başarısız kontrolde teslimin engellenmesi, tekrar kontrol ve eski SQLite şemasından yükseltme doğrulandı. Yeni ekranların etkileşimli Windows provası bekliyor.
 
 ## Araç zinciri
 
@@ -27,8 +29,8 @@
 - DevExpress deneme bildirimi önce 16 Aralık, 10 Aralık’taki açılışta 17 Aralık 2026 tarihini gösterdi. Akademik teslim son günü 16 Aralık. Teslim ortamında geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu doğrulanacak. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
 - Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. Yerel depoya GitHub uzak deposu eklenmemiş.
 
-## Sıradaki geliştirme — RT-010
+## Sıradaki geliştirme — RT-011
 
-Parça kataloğu ve stok hareketleri ekle. Açık iş emrinde kullanılabilir stoktan rezervasyon yapılabilsin. Hareket geçmişi ve yetersiz stok reddi doğrulandıktan sonra tüketim, iade ve teslim öncesi kalite kontrolünü bağla.
+Aynı cihazın önceki servis kayıtlarını göster. Teslim edilmiş onarımın personel tarafından belirlenen garanti bitişini ve kapsama giren yeni kaydın önceki onarımla ilişkisini sakla. Kabul gününe göre kapsamı ve farklı cihazdan garanti ilişkisinin reddini test et. Ardından kayıtlı teşhis kategorilerini kullanarak atölye ölçümlerini çıkar.
 
 Teslim için Visual Studio 2026, geçerli DevExpress anahtarı, GitHub erişimi ve güncellenmiş rapor açık kalıyor.

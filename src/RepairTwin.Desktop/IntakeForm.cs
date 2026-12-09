@@ -56,6 +56,27 @@ internal sealed partial class IntakeForm : XtraForm
                 form.ShowDialog(this);
             }
         };
+        inventoryButton.Click += (_, _) =>
+        {
+            using var form = new InventoryForm(options);
+            form.ShowDialog(this);
+        };
+        workPartsButton.Click += (_, _) =>
+        {
+            if (selectedRequest is { } request && selectedWorkOrder is not null)
+            {
+                using var form = new InventoryForm(options, request.Id, request.TrackingNumber);
+                form.ShowDialog(this);
+            }
+        };
+        qualityButton.Click += (_, _) =>
+        {
+            if (selectedRequest is { } request)
+            {
+                using var form = new QualityForm(options, request.Id, request.TrackingNumber);
+                form.ShowDialog(this);
+            }
+        };
         queueFilter.SelectedIndexChanged += async (_, _) => await RunAsync(workspace => ReloadRequestsAsync(workspace));
         searchButton.Click += async (_, _) => await FindRequestAsync();
         searchInput.KeyDown += async (_, key) =>
@@ -481,6 +502,7 @@ internal sealed partial class IntakeForm : XtraForm
     {
         UseWaitCursor = busy;
         workspaceLayout.Enabled = ready && !busy;
+        inventoryButton.Enabled = ready && !busy;
         newDeviceButton.Enabled = CustomerId.HasValue;
         deviceSelect.Enabled = CustomerId.HasValue;
         editDeviceButton.Enabled = DeviceId.HasValue;
@@ -493,6 +515,8 @@ internal sealed partial class IntakeForm : XtraForm
         diagnosisInput.Properties.ReadOnly = !canPlan;
         saveWorkOrderButton.Enabled = canPlan;
         quoteButton.Enabled = selectedWorkOrder is not null;
+        workPartsButton.Enabled = selectedWorkOrder is not null;
+        qualityButton.Enabled = status is ServiceStatus.Repaired or ServiceStatus.Delivered;
         repairNoteInput.Properties.ReadOnly = status != ServiceStatus.UnderInspection;
         advanceButton.Enabled = status is ServiceStatus.Received or ServiceStatus.UnderInspection or ServiceStatus.Repaired;
         summaryButton.Enabled = selectedRequest is not null && !summarizing;
