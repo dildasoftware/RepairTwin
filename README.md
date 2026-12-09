@@ -23,6 +23,8 @@ Uygulama ilk açılışta `%LocalAppData%\RepairTwin\repairtwin.sqlite` dosyası
 
 İlk kayıt için **Müşteri ekle** ve **Cihaz ekle** işlemlerini yap. Arıza açıklamasını girip **Servis kaydı aç** düğmesine bas. Oluşturulan takip numarasıyla kaydı bulabilir, **İncelemeyi başlat** düğmesiyle durumunu güncelleyebilirsin.
 
+**Yeni kayıt** sekmesinde bir cihaz seçip model ve seri numarasını düzenleyebilirsin. **Cihazı sil** işlemi, servis geçmişi bulunmayan cihazlarda onay alarak uygulanır.
+
 | Belge | İçerik |
 | --- | --- |
 | [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | Önceki görüşmeler, ürün kapsamı ve teknik karar adayları |

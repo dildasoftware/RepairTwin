@@ -30,6 +30,9 @@ internal sealed partial class IntakeForm : XtraForm
             await RunAsync(workspace => LoadDevicesAsync(workspace));
         newCustomerButton.Click += async (_, _) => await AddCustomerAsync();
         newDeviceButton.Click += async (_, _) => await AddDeviceAsync();
+        editDeviceButton.Click += async (_, _) => await EditDeviceAsync();
+        deleteDeviceButton.Click += async (_, _) => await DeleteDeviceAsync();
+        deviceSelect.EditValueChanged += (_, _) => UpdateActions();
         openButton.Click += async (_, _) => await OpenRequestAsync();
         inspectionButton.Click += async (_, _) => await BeginInspectionAsync();
         searchButton.Click += async (_, _) => await FindRequestAsync();
@@ -128,6 +131,51 @@ internal sealed partial class IntakeForm : XtraForm
             await ReloadRequestsAsync(workspace, request.TrackingNumber);
             ShowDetails(request);
             SetMessage($"{request.TrackingNumber} numaralı servis kaydı açıldı.");
+        });
+    }
+
+    private Task EditDeviceAsync() => RunAsync(async workspace =>
+    {
+        if (DeviceId is not int deviceId)
+        {
+            return;
+        }
+
+        var device = await workspace.FindDeviceAsync(deviceId);
+        if (device is null)
+        {
+            await LoadDevicesAsync(workspace);
+            SetMessage("Seçilen cihaz kaydı bulunamadı.", isError: true);
+            return;
+        }
+
+        using var dialog = new CatalogDialog("Cihazı düzenle", "Marka / model", "Seri numarası (isteğe bağlı)",
+            Device.ModelLimit, Device.SerialNumberLimit, device.Model, device.SerialNumber);
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        await workspace.UpdateDeviceAsync(deviceId, dialog.RequiredValue, dialog.OptionalValue);
+        await LoadDevicesAsync(workspace, deviceId);
+        await ReloadRequestsAsync(workspace, selectedRequest?.TrackingNumber);
+        SetMessage("Cihaz bilgileri güncellendi.");
+    });
+
+    private async Task DeleteDeviceAsync()
+    {
+        if (DeviceId is not int deviceId ||
+            MessageBox.Show(this, $"“{deviceSelect.Text}” cihazı silinsin mi?", "Cihazı sil",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+        {
+            return;
+        }
+
+        await RunAsync(async workspace =>
+        {
+            await workspace.DeleteDeviceAsync(deviceId);
+            await LoadDevicesAsync(workspace);
+            SetMessage("Cihaz silindi.");
         });
     }
 
@@ -267,6 +315,8 @@ internal sealed partial class IntakeForm : XtraForm
         workspaceLayout.Enabled = ready && !busy;
         newDeviceButton.Enabled = CustomerId.HasValue;
         deviceSelect.Enabled = CustomerId.HasValue;
+        editDeviceButton.Enabled = DeviceId.HasValue;
+        deleteDeviceButton.Enabled = DeviceId.HasValue;
         inspectionButton.Enabled = selectedRequest?.Status == ServiceStatus.Received;
     }
 

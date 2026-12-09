@@ -2,6 +2,19 @@
 
 Bu plan, C# ile geliştirilecek masaüstü teknik servis otomasyonunu servis kabulünden onarım verilerinin analizine doğru aşamalara böler. Akademik kapsamın kaynağı orijinal NTP dönem projesi föyüdür. Aşamaların sırası, ilk kod görevi ve ürün kabul ölçütleri çalışma önerisidir. Föy maddeleri ve doğrulama kanıtları [gereksinim izleme tablosunda](docs/TRACEABILITY.md) takip edilir.
 
+## Akademik teslim takvimi · Aralık 2026
+
+| Hedef | Bitiş ölçütü |
+| --- | --- |
+| 9–10 Aralık | Cihaz CRUD işlemleri ve kabulden teslime durum akışı tamamlanır. Geçerli ve geçersiz akışlar SQLite ile sınanır. |
+| 11 Aralık | Sentetik servis notuyla çalışan AI özeti ve hata senaryosu uygulamada gösterilir. Visual Studio 2026 ve DevExpress anahtarı teslim ortamında kontrol edilir. |
+| 12 Aralık | Föydeki sekiz başlığa göre rapor hazırlanır. Okunabilir ekran görüntüleri ve kısa demo akışı kaydedilir. |
+| 13 Aralık | GitHub depo erişimi ve temiz klondan kurulum doğrulanır. Canlı demo provası yapılır. |
+| **14 Aralık** | Çalışan akademik sürüm, rapor ve demo hazır. Özellik kapsamı sabitlenir. |
+| 15–16 Aralık | Yalnızca teslimi engelleyen düzeltmeler ve son kontrol. Teslim son günü 16 Aralık. |
+
+Yerel DevExpress denemesinin bitişi de 16 Aralık. Teslim ortamı kontrolünü öne al. Teklif, stok ve analiz modülleri akademik sürümden sonra ele alınır.
+
 ## Aşamalar ve bitiş ölçütleri
 
 | Aşama | Geliştirme kapsamı | Tamamlandığını nasıl göreceğiz? |

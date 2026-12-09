@@ -7,7 +7,8 @@ internal sealed class CatalogDialog : XtraForm
     private readonly TextEdit requiredValue = new() { Dock = DockStyle.Fill };
     private readonly TextEdit optionalValue = new() { Dock = DockStyle.Fill };
 
-    public CatalogDialog(string title, string requiredLabel, string optionalLabel, int requiredLimit, int optionalLimit)
+    public CatalogDialog(string title, string requiredLabel, string optionalLabel, int requiredLimit, int optionalLimit,
+        string initialRequired = "", string? initialOptional = null)
     {
         Text = title;
         ClientSize = new Size(390, 226);
@@ -22,6 +23,8 @@ internal sealed class CatalogDialog : XtraForm
         optionalValue.AccessibleName = optionalLabel;
         requiredValue.Properties.MaxLength = requiredLimit;
         optionalValue.Properties.MaxLength = optionalLimit;
+        requiredValue.Text = initialRequired;
+        optionalValue.Text = initialOptional ?? string.Empty;
         var error = new LabelControl { Dock = DockStyle.Fill, ForeColor = Color.FromArgb(163, 43, 52) };
         var save = new SimpleButton { Text = "Kaydet", Width = 100, Height = 34 };
         var cancel = new SimpleButton { Text = "Vazgeç", Width = 100, Height = 34, DialogResult = DialogResult.Cancel };

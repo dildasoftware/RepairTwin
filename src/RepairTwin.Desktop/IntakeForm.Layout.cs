@@ -30,6 +30,8 @@ internal sealed partial class IntakeForm
     private readonly LookUpEdit deviceSelect = Lookup("Cihaz", nameof(DeviceOption.DisplayName), nameof(DeviceOption.Id));
     private readonly SimpleButton newCustomerButton = Button("Müşteri ekle");
     private readonly SimpleButton newDeviceButton = Button("Cihaz ekle");
+    private readonly SimpleButton editDeviceButton = Button("Cihazı düzenle");
+    private readonly SimpleButton deleteDeviceButton = Button("Cihazı sil");
     private readonly MemoEdit faultInput = new() { AccessibleName = "Arıza açıklaması" };
     private readonly SimpleButton openButton = Button("Servis kaydı aç", primary: true);
     private readonly LabelControl detailNumber = Label("Kayıt seçin", 19, Ink, bold: true);
@@ -127,14 +129,22 @@ internal sealed partial class IntakeForm
         faultInput.Dock = DockStyle.Fill;
         faultInput.Properties.MaxLength = ServiceRequest.DescriptionLimit;
         faultInput.Properties.NullValuePrompt = "Cihazdaki sorunu yazın";
-        var form = Column(Color.White, new Padding(14, 10, 14, 14), 25, 37, 25, 37, 25, -1, 48);
+        var form = Column(Color.White, new Padding(14, 10, 14, 14), 25, 37, 25, 37, 36, 25, -1, 48);
         form.Controls.Add(Label("Müşteri", 10, Ink, bold: true), 0, 0);
         form.Controls.Add(FieldAndButton(customerSelect, newCustomerButton, 106), 0, 1);
         form.Controls.Add(Label("Cihaz", 10, Ink, bold: true), 0, 2);
         form.Controls.Add(FieldAndButton(deviceSelect, newDeviceButton, 106), 0, 3);
-        form.Controls.Add(Label("Arıza açıklaması", 10, Ink, bold: true), 0, 4);
-        form.Controls.Add(faultInput, 0, 5);
-        form.Controls.Add(openButton, 0, 6);
+        var deviceActions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, Margin = Padding.Empty };
+        deviceActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
+        deviceActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+        deviceActions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        editDeviceButton.Margin = new Padding(0, 3, 7, 4);
+        deviceActions.Controls.Add(editDeviceButton, 0, 0);
+        deviceActions.Controls.Add(deleteDeviceButton, 1, 0);
+        form.Controls.Add(deviceActions, 0, 4);
+        form.Controls.Add(Label("Arıza açıklaması", 10, Ink, bold: true), 0, 5);
+        form.Controls.Add(faultInput, 0, 6);
+        form.Controls.Add(openButton, 0, 7);
         newRequestPage.Controls.Add(form);
 
         detailFault.Dock = DockStyle.Fill;
