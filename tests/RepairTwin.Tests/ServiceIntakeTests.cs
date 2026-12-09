@@ -12,6 +12,103 @@ public sealed class ServiceIntakeTests
     private static readonly DateTimeOffset InspectedAt = ReceivedAt.AddMinutes(15);
 
     [Fact]
+    public async Task QuoteVersionsRetainTheirLinesDecisionAndExactKurusTotals()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        var createdAt = InspectedAt.AddMinutes(10);
+        int workOrderId;
+        await using (var db = database.Open())
+        {
+            var request = await Intake(db, ReceivedAt).OpenAsync(deviceId, "Görüntü yok");
+            workOrderId = request.Id;
+            var quotes = new QuoteWorkspace(db, new FixedClock(createdAt));
+            QuoteLineInput[] lines = [new(QuoteLineKind.Part, "Ekran kablosu", 2, 19990), new(QuoteLineKind.Labor, "Montaj", 1, 12000)];
+            await Assert.ThrowsAsync<InvalidOperationException>(() => quotes.SubmitAsync(workOrderId, null, lines));
+
+            var workshop = new WorkshopWorkspace(db);
+            var technicianId = await workshop.AddTechnicianAsync("Demo Teknisyen", null);
+            await workshop.SaveWorkOrderAsync(workOrderId, technicianId, WorkPriority.Normal, null, null, null);
+            await Assert.ThrowsAsync<ArgumentException>(() => quotes.SubmitAsync(workOrderId, null, []));
+            Assert.Equal(1, await quotes.SubmitAsync(workOrderId, null, lines));
+
+            var first = Assert.Single(await quotes.ListAsync(workOrderId));
+            Assert.Equal(51980L, first.TotalMinor);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => quotes.SubmitAsync(workOrderId, 1, lines));
+            await quotes.RecordDecisionAsync(workOrderId, first.Id, false, "  Fiyat revizesi istendi.  ");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => quotes.RecordDecisionAsync(workOrderId, first.Id, true, null));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => quotes.SubmitAsync(workOrderId, null, lines));
+            Assert.Equal(2, await quotes.SubmitAsync(workOrderId, 1, [new(QuoteLineKind.Labor, "Montaj", 1, 11100)]));
+            var revised = (await quotes.ListAsync(workOrderId))[0];
+            await quotes.RecordDecisionAsync(workOrderId, revised.Id, true, "Telefonla onaylandı.");
+        }
+
+        await using var reopen = database.Open();
+        var stored = await new QuoteWorkspace(reopen, new FixedClock(createdAt)).ListAsync(workOrderId);
+        Assert.Collection(stored,
+            second =>
+            {
+                Assert.Equal(2, second.Version);
+                Assert.Equal(QuoteStatus.Approved, second.Status);
+                Assert.Equal(11100L, second.TotalMinor);
+                Assert.Equal("Telefonla onaylandı.", second.DecisionNote);
+            },
+            first =>
+            {
+                Assert.Equal(1, first.Version);
+                Assert.Equal(QuoteStatus.Rejected, first.Status);
+                Assert.Equal(createdAt, first.DecidedAt);
+                Assert.Equal("Fiyat revizesi istendi.", first.DecisionNote);
+                Assert.Equal(51980L, first.TotalMinor);
+                Assert.Equal(2, first.Lines.Count);
+            });
+    }
+
+    [Fact]
+    public async Task LatestQuoteMustBeApprovedBeforeCompletingRepair()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        await using var db = database.Open();
+        var intake = Intake(db, InspectedAt);
+        var request = await Intake(db, ReceivedAt).OpenAsync(deviceId, "Görüntü yok");
+        var workshop = new WorkshopWorkspace(db);
+        var technicianId = await workshop.AddTechnicianAsync("Demo Teknisyen", null);
+        await workshop.SaveWorkOrderAsync(request.Id, technicianId, WorkPriority.Normal, null, null, null);
+        await intake.BeginInspectionAsync(request.TrackingNumber);
+
+        var quotes = new QuoteWorkspace(db, new FixedClock(InspectedAt));
+        QuoteLineInput[] lines = [new(QuoteLineKind.Part, "Kablo", 1, 10000)];
+        await quotes.SubmitAsync(request.Id, null, lines);
+        var first = Assert.Single(await quotes.ListAsync(request.Id));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => intake.CompleteRepairAsync(request.TrackingNumber, "Kablo değişti."));
+        await quotes.RecordDecisionAsync(request.Id, first.Id, true, null);
+        await quotes.SubmitAsync(request.Id, 1, lines);
+        var latest = (await quotes.ListAsync(request.Id))[0];
+        await quotes.RecordDecisionAsync(request.Id, latest.Id, false, null);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => intake.CompleteRepairAsync(request.TrackingNumber, "Kablo değişti."));
+        Assert.Equal(ServiceStatus.UnderInspection, request.Status);
+        Assert.Equal(2, request.History.Count);
+
+        await quotes.SubmitAsync(request.Id, 2, lines);
+        latest = (await quotes.ListAsync(request.Id))[0];
+        await quotes.RecordDecisionAsync(request.Id, latest.Id, true, null);
+        Assert.True(await intake.CompleteRepairAsync(request.TrackingNumber, "Kablo değişti."));
+        Assert.Equal(ServiceStatus.Repaired, request.Status);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => quotes.SubmitAsync(request.Id, 3, lines));
+    }
+
+    [Theory]
+    [InlineData(0, 20L)]
+    [InlineData(1, -1L)]
+    [InlineData(10001, 1L)]
+    public void QuoteRejectsOutOfRangeQuantitiesAndPrices(int quantity, long unitPriceMinor)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => ServiceQuote.Submit(1, 1, ReceivedAt,
+            [new QuoteLineInput(QuoteLineKind.Part, "Kablo", quantity, unitPriceMinor)]));
+    }
+
+    [Fact]
     public async Task WorkOrderPersistsTechnicianPriorityAndDiagnosisInTheServiceList()
     {
         await using var database = new TestDatabase();

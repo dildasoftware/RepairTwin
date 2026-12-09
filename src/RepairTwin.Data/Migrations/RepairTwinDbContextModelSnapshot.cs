@@ -62,6 +62,70 @@ namespace RepairTwin.Data.Migrations
                     b.ToTable("Devices");
                 });
 
+            modelBuilder.Entity("RepairTwin.Core.QuoteLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ServiceQuoteId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UnitPriceMinor")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceQuoteId");
+
+                    b.ToTable("QuoteLine");
+                });
+
+            modelBuilder.Entity("RepairTwin.Core.ServiceQuote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("DecidedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("WorkOrderId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkOrderId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("ServiceQuotes");
+                });
+
             modelBuilder.Entity("RepairTwin.Core.ServiceRequest", b =>
                 {
                     b.Property<int>("Id")
@@ -174,6 +238,24 @@ namespace RepairTwin.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RepairTwin.Core.QuoteLine", b =>
+                {
+                    b.HasOne("RepairTwin.Core.ServiceQuote", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("ServiceQuoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RepairTwin.Core.ServiceQuote", b =>
+                {
+                    b.HasOne("RepairTwin.Core.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RepairTwin.Core.ServiceRequest", b =>
                 {
                     b.HasOne("RepairTwin.Core.Device", null)
@@ -205,6 +287,11 @@ namespace RepairTwin.Data.Migrations
                         .HasForeignKey("TechnicianId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("RepairTwin.Core.ServiceQuote", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("RepairTwin.Core.ServiceRequest", b =>

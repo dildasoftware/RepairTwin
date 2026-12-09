@@ -34,7 +34,22 @@ public sealed class ServiceIntake(IServiceRequestStore store, TimeProvider clock
         ChangeStatusAsync(trackingNumber, static (request, now) => request.BeginInspection(now), cancellationToken);
 
     public Task<bool> CompleteRepairAsync(string? trackingNumber, string repairNote, CancellationToken cancellationToken = default) =>
-        ChangeStatusAsync(trackingNumber, (request, now) => request.CompleteRepair(repairNote, now), cancellationToken);
+        store.InWriteTransactionAsync(async () =>
+        {
+            var request = await FindAsync(trackingNumber, cancellationToken);
+            if (request is null)
+            {
+                return false;
+            }
+            if (await store.HasUnapprovedLatestQuoteAsync(request.Id, cancellationToken))
+            {
+                throw new InvalidOperationException("Onarımı tamamlamak için son teklifin onayını kaydedin.");
+            }
+
+            request.CompleteRepair(repairNote, clock.GetUtcNow());
+            await store.SaveChangesAsync(cancellationToken);
+            return true;
+        }, cancellationToken);
 
     public Task<bool> DeliverAsync(string? trackingNumber, CancellationToken cancellationToken = default) =>
         ChangeStatusAsync(trackingNumber, static (request, now) => request.Deliver(now), cancellationToken);

@@ -32,6 +32,10 @@ dotnet run --project src/RepairTwin.Desktop -c Release --no-build
 ## Teslimden önce son kontrol
 
 - GitHub bağlantısını ve öğretim elemanı erişimini kontrol et. README’deki kurulum adımlarını teslim bilgisayarında sınayıp doğru sürümü aç.
-- Aktif DevExpress anahtarının deneme veya lisans koşulunu doğrula. Yerel deneme bildirimi 16 Aralık 2026 tarihini gösterdi.
+- Aktif DevExpress anahtarının deneme veya lisans koşulunu teslim bilgisayarında doğrula.
 - Rapor kapağındaki öğrenci alanlarını ve sonuç bölümündeki gerçek GitHub adresini tamamla.
 - Model açılmazsa uygulama servis kayıtlarını kullanmaya devam eder. Demo sırasında model hatası olursa gerçek sonucu göster ve model hazır olduktan sonra yeniden dene.
+
+## Teklif ve müşteri onayı gösterimi
+
+Onarımı tamamlamadan önce kaydedilmiş iş emrindeki **Teklifler** bölümünü aç. İki adet **Ekran kablosu** için birim fiyatı 199,90 TL, bir adet **Montaj** için birim fiyatı 120,00 TL gir. Toplamın **519,80 TL** olduğunu göster. İlk sürüme ret kaydet, ikinci sürümü aç ve ilk tutarın değişmediğini sürüm listesinden göster. Seçilen son sürüm için onayı kaydettikten sonra onarımı tamamla.

@@ -29,6 +29,8 @@ Uygulama ilk açılışta `%LocalAppData%\RepairTwin\repairtwin.sqlite` dosyası
 
 Bir servis kaydını seçip **İş emri** sekmesini aç. Teknisyen ekle veya seç. Önceliği, isteğe bağlı hedef tarihi ve teşhis notunu kaydet. Geciken onarımlar, hedef tarihi geçmiş ve onarımı tamamlanmamış kayıtları içerir.
 
+Kaydedilmiş iş emrinde **Teklifler** bölümünü aç. Parça ve işçilik kalemlerini ekle. Adet ve birim fiyattan hesaplanan toplamı kontrol edip teklifi kaydet. Müşteri yanıtını **Onayı kaydet** veya **Reddi kaydet** ile işle. Geçmiş sürümleri listeden açabilir, son teklifin kararı kaydedildikten sonra yeni sürüm hazırlayabilirsin. Teklif varsa onarımın tamamlanması için son sürüm onaylı olmalıdır.
+
 ## Yerel AI özeti
 
 Ollama çalışırken `gemma3:4b` modelini hazır bulundur. Model yoksa `ollama pull gemma3:4b` ile indirilebilir. Bir servis kaydının detayında **AI özeti** düğmesine bas. Yerel model yalnızca şikâyet ve onarım notunu alır. Rapor ve canlı demo için sentetik kayıt kullan ve modelin özetini kontrol et. [Ollama Windows belgeleri](https://docs.ollama.com/windows)
