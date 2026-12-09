@@ -4,7 +4,7 @@ RepairTwin AI, cihaz kabulü ve onarım takibi için geliştirilen bir C# masaü
 
 ## Geliştirme durumu
 
-DevExpress ekranında müşteri ve cihaz eklenebiliyor. Servis kaydı açma, takip numarasıyla arama, incelemeyi başlatma ve durum geçmişini görüntüleme çalışıyor. Güncel kanıtlar ve sıradaki görev [STATUS.md](STATUS.md) içinde.
+Atölye ekranı müşteri ve cihaz kaydını, iş emrini ve kabulden teslime durum geçmişini birlikte gösterir. Açık işler, geciken onarımlar ve teslim edilmiş kayıtlar filtrelenebilir. Güncel doğrulamalar ve sıradaki işler [STATUS.md](STATUS.md) içinde.
 
 ## Derleme ve ilk senaryoyu doğrulama
 
@@ -26,6 +26,8 @@ Uygulama ilk açılışta `%LocalAppData%\RepairTwin\repairtwin.sqlite` dosyası
 İncelenen kayıtta yapılan işlemi **Onarım notu** alanına yazıp **Onarımı tamamla** düğmesine bas. Cihaz sahibine verildiğinde **Teslim et** ile işlemi doğrula. Dört durum da tarihçede görünür.
 
 **Yeni kayıt** sekmesinde bir cihaz seçip model ve seri numarasını düzenleyebilirsin. **Cihazı sil** işlemi, servis geçmişi bulunmayan cihazlarda onay alarak uygulanır.
+
+Bir servis kaydını seçip **İş emri** sekmesini aç. Teknisyen ekle veya seç. Önceliği, isteğe bağlı hedef tarihi ve teşhis notunu kaydet. Geciken onarımlar, hedef tarihi geçmiş ve onarımı tamamlanmamış kayıtları içerir.
 
 ## Yerel AI özeti
 

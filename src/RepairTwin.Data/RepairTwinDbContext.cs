@@ -10,6 +10,8 @@ public sealed class RepairTwinDbContext(DbContextOptions<RepairTwinDbContext> op
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<ServiceRequest> ServiceRequests => Set<ServiceRequest>();
+    public DbSet<Technician> Technicians => Set<Technician>();
+    public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
 
     public static DbContextOptions<RepairTwinDbContext> CreateOptions(string databasePath)
     {
@@ -51,5 +53,19 @@ public sealed class RepairTwinDbContext(DbContextOptions<RepairTwinDbContext> op
         var history = modelBuilder.Entity<ServiceStatusChange>();
         history.ToTable("ServiceStatusChanges");
         history.Property(change => change.ChangedAt).HasConversion(utcTimestamp);
+
+        var technicians = modelBuilder.Entity<Technician>();
+        technicians.Property(technician => technician.Name).HasMaxLength(Technician.NameLimit);
+        technicians.Property(technician => technician.Specialty).HasMaxLength(Technician.SpecialtyLimit);
+
+        var orders = modelBuilder.Entity<WorkOrder>();
+        orders.HasKey(order => order.ServiceRequestId);
+        orders.Property(order => order.ServiceRequestId).ValueGeneratedNever();
+        orders.Property(order => order.Diagnosis).HasMaxLength(WorkOrder.DiagnosisLimit);
+        orders.Property(order => order.Revision).IsConcurrencyToken();
+        orders.HasOne<ServiceRequest>().WithOne()
+            .HasForeignKey<WorkOrder>(order => order.ServiceRequestId).OnDelete(DeleteBehavior.Restrict);
+        orders.HasOne<Technician>().WithMany()
+            .HasForeignKey(order => order.TechnicianId).OnDelete(DeleteBehavior.Restrict);
     }
 }

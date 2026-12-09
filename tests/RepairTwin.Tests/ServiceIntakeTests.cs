@@ -12,6 +12,78 @@ public sealed class ServiceIntakeTests
     private static readonly DateTimeOffset InspectedAt = ReceivedAt.AddMinutes(15);
 
     [Fact]
+    public async Task WorkOrderPersistsTechnicianPriorityAndDiagnosisInTheServiceList()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        var target = DateOnly.FromDateTime(ReceivedAt.LocalDateTime).AddDays(2);
+        int requestId;
+        int technicianId;
+        await using (var db = database.Open())
+        {
+            requestId = (await Intake(db, ReceivedAt).OpenAsync(deviceId, "Görüntü yok")).Id;
+            var workspace = new IntakeWorkspace(db);
+            Assert.Null(Assert.Single(await workspace.ListRequestsAsync()).Priority);
+            technicianId = await workspace.Workshop.AddTechnicianAsync("Demo Teknisyen", "Ekran onarımı");
+            var workOrder = await workspace.Workshop.SaveWorkOrderAsync(requestId, technicianId, WorkPriority.High,
+                target, " Ekran bağlantısı kontrol edilecek. ", expectedRevision: null);
+            Assert.Equal(1, workOrder.Revision);
+        }
+
+        await using var reopened = database.Open();
+        var workspaceAfterRestart = new IntakeWorkspace(reopened);
+        var order = Assert.IsType<WorkOrder>(await workspaceAfterRestart.Workshop.FindWorkOrderAsync(requestId));
+        var item = Assert.Single(await workspaceAfterRestart.ListRequestsAsync());
+        Assert.Equal(technicianId, order.TechnicianId);
+        Assert.Equal("Ekran bağlantısı kontrol edilecek.", order.Diagnosis);
+        Assert.Equal("Demo Teknisyen", item.TechnicianName);
+        Assert.Equal(WorkPriority.High, item.Priority);
+        Assert.Equal(target, item.TargetDate);
+    }
+
+    [Fact]
+    public async Task RejectsAnEarlyTargetAStaleUpdateAndChangesAfterRepair()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        var target = DateOnly.FromDateTime(ReceivedAt.LocalDateTime);
+        await using var db = database.Open();
+        var workspace = new IntakeWorkspace(db);
+        var technicianId = await workspace.Workshop.AddTechnicianAsync("Demo Teknisyen", null);
+        var intake = Intake(db, InspectedAt);
+        var request = await Intake(db, ReceivedAt).OpenAsync(deviceId, "Görüntü yok");
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            workspace.Workshop.SaveWorkOrderAsync(request.Id, technicianId, WorkPriority.Normal,
+                target.AddDays(-1), null, expectedRevision: null));
+        await workspace.Workshop.SaveWorkOrderAsync(request.Id, technicianId, WorkPriority.Normal,
+            target, null, expectedRevision: null);
+        await workspace.Workshop.SaveWorkOrderAsync(request.Id, technicianId, WorkPriority.Urgent,
+            target, "Kablo denenecek.", expectedRevision: 1);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            workspace.Workshop.SaveWorkOrderAsync(request.Id, technicianId, WorkPriority.High,
+                target, "Eski kayıt", expectedRevision: 1));
+        await intake.BeginInspectionAsync(request.TrackingNumber);
+        await intake.CompleteRepairAsync(request.TrackingNumber, "Kablo değişti.");
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            workspace.Workshop.SaveWorkOrderAsync(request.Id, technicianId, WorkPriority.High,
+                target, null, expectedRevision: 2));
+        var order = Assert.IsType<WorkOrder>(await workspace.Workshop.FindWorkOrderAsync(request.Id));
+        Assert.Equal(2, order.Revision);
+        Assert.Equal(WorkPriority.Urgent, order.Priority);
+    }
+
+    [Fact]
+    public void OnlyUnrepairedJobsWithAPastTargetAreOverdue()
+    {
+        var today = DateOnly.FromDateTime(ReceivedAt.LocalDateTime);
+        Assert.True(WorkOrder.IsOverdue(ServiceStatus.UnderInspection, today.AddDays(-1), today));
+        Assert.False(WorkOrder.IsOverdue(ServiceStatus.Received, today, today));
+        Assert.False(WorkOrder.IsOverdue(ServiceStatus.Received, null, today));
+        Assert.False(WorkOrder.IsOverdue(ServiceStatus.Repaired, today.AddDays(-1), today));
+        Assert.False(WorkOrder.IsOverdue(ServiceStatus.Delivered, today.AddDays(-1), today));
+    }
+
+    [Fact]
     public async Task ExistingIntakeCanBeMigratedRepairedAndDeliveredWithoutLosingItsHistory()
     {
         await using var database = new TestDatabase();

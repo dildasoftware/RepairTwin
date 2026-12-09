@@ -13,7 +13,17 @@ Bu plan, C# ile geliştirilecek masaüstü teknik servis otomasyonunu servis kab
 | **14 Aralık** | Çalışan akademik sürüm, rapor ve demo hazır. Özellik kapsamı sabitlenir. |
 | 15–16 Aralık | Yalnızca teslimi engelleyen düzeltmeler ve son kontrol. Teslim son günü 16 Aralık. |
 
-Yerel DevExpress denemesinin bitişi de 16 Aralık. Teslim ortamı kontrolünü öne al. Teklif, stok ve analiz modülleri akademik sürümden sonra ele alınır.
+Yerel DevExpress denemesinin bitişi de 16 Aralık. Teslim ortamı kontrolünü öne al. Atölye yönetimi, ders demosuna kabulden teslime kadar tek bir bağlı senaryo olarak eklenir. Sonraki modüllerin kapsamı çalışan teslim sürümü korunduktan sonra adım adım genişletilir.
+
+## Ürün genişletme sırası
+
+| Sıra | Ürün yeteneği | Bitiş ölçütü |
+| --- | --- | --- |
+| RT-008 | Atölye yönetimi | Servis kaydına sorumlu teknisyen, öncelik, hedef onarım tarihi ve teşhis bağlanır. Ekran açık, geciken ve teslim edilmiş kayıtları ayırır. Onarım tamamlanınca iş emri korunur. |
+| RT-009 | Teklif ve müşteri onayı | İş emrinden işçilik ve parça kalemleriyle teklif hazırlanır. Toplam kalemlerden hesaplanır. Onay veya ret kayda geçer. Onaylı teklif üzerinde değişiklik, yeni sürüm açmayı gerektirir. |
+| RT-010 | Yedek parça ve kalite kontrol | Parça giriş, ayırma, tüketim ve iade hareketleri kayıt altına alınır. Yetersiz stok eksiye düşmez. Değişen parça ve son test sonuçları servis kaydına bağlanır. |
+| RT-011 | Garanti, tekrar eden arıza ve raporlama | Aynı cihazın önceki onarımı ve garanti ilişkisi görülebilir. Model ve teşhis kategorisine göre tekrar eden arızalar ile açık iş, gecikme ve teslim süresi ölçümleri hesaplanır. |
+| RT-012 | Servis verisinden ürün içgörüsü | Tekrarlayan arızalar kaynak kayıtlarıyla incelenebilir. AI, seçilen kayıtların kanıtlarına dayanan özet ve öneri üretir. Personel çıktıyı değerlendirir. |
 
 ## Aşamalar ve bitiş ölçütleri
 
