@@ -23,7 +23,13 @@ Uygulama ilk açılışta `%LocalAppData%\RepairTwin\repairtwin.sqlite` dosyası
 
 İlk kayıt için **Müşteri ekle** ve **Cihaz ekle** işlemlerini yap. Arıza açıklamasını girip **Servis kaydı aç** düğmesine bas. Oluşturulan takip numarasıyla kaydı bulabilir, **İncelemeyi başlat** düğmesiyle durumunu güncelleyebilirsin.
 
+İncelenen kayıtta yapılan işlemi **Onarım notu** alanına yazıp **Onarımı tamamla** düğmesine bas. Cihaz sahibine verildiğinde **Teslim et** ile işlemi doğrula. Dört durum da tarihçede görünür.
+
 **Yeni kayıt** sekmesinde bir cihaz seçip model ve seri numarasını düzenleyebilirsin. **Cihazı sil** işlemi, servis geçmişi bulunmayan cihazlarda onay alarak uygulanır.
+
+## Yerel AI özeti
+
+Ollama çalışırken `gemma3:4b` modelini hazır bulundur. Model yoksa `ollama pull gemma3:4b` ile indirilebilir. Bir servis kaydının detayında **AI özeti** düğmesine bas. Yerel model yalnızca şikâyet ve onarım notunu alır. Rapor ve canlı demo için sentetik kayıt kullan ve modelin özetini kontrol et. [Ollama Windows belgeleri](https://docs.ollama.com/windows)
 
 | Belge | İçerik |
 | --- | --- |

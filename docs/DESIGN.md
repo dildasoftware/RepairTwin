@@ -37,7 +37,7 @@ erDiagram
 
 1. Servis kabulü bir cihaz kimliği ve temizlenmiş arıza açıklamasıyla başlar. Boş açıklama, alan sınırını aşan metin veya bulunamayan cihaz kaydı işlemi durdurur.
 2. Yerel takip numarası veritabanı kimliğinden türetilir. İlk kayıt `RT-000001` biçiminde görünür. Geçersiz veya bulunamayan numara kullanıcıya anlaşılır bir mesajla gösterilecek.
-3. İlk izinli geçiş **Alındı → İnceleniyor**. Durum, `ServiceRequest.BeginInspection` üzerinden değişir. Aynı geçiş ikinci kez veya kabul anından daha erken bir tarih ile yapılamaz.
+3. İzinli sıra **Alındı → İnceleniyor → Onarım tamamlandı → Teslim edildi**. Durum değişiklikleri `ServiceRequest` metotlarından geçer. Onarım tamamlanırken yapılan işlem yazılır. Teslim, ekrandaki onaydan sonra kaydedilir. Geçişler önceki durum kaydından daha eski bir zamanla yapılamaz.
 4. Güncel durum ve yeni tarihçe satırı aynı kaydetme işleminde yazılır. Bir başka işlem durumu değiştirmişse eski veriyi kullanan güncelleme reddedilir. Arayüz bu sonucu gösterip güncel kaydı yeniden yükleyecek.
 5. Servis geçmişine bağlı cihazın fiziksel silinmesini veritabanı engeller. Akademik CRUD demosunda bağlı kaydı bulunmayan bir cihazla silme gösterilecek. Kod ve arayüzde diğer silme davranışları dar kapsamlı testlerle doğrulanacak.
 
@@ -53,7 +53,7 @@ erDiagram
 
 ## AI, test ve teslim kuralları
 
-- Akademik AI işlevi, sentetik bir arıza açıklaması ve teknisyen notundan kısa bir özet üretir. İletişim bilgileri girdiden çıkarılır. Personel özeti inceler. Sağlayıcı hata verdiğinde servis kabulü ve kayıt görüntüleme kullanılabilir kalır. Sağlayıcı ve çalışma koşulları gerçek demo denemesiyle seçilecek.
+- Akademik AI işlevi, arıza açıklaması ve teknisyen notundan kısa bir özet üretir. Uygulama müşteri kartını ve iletişim alanlarını model isteğine eklemez. İstek aynı bilgisayardaki Ollama ve `gemma3:4b` modeline gider. Personel özeti inceler. Sağlayıcı hata verdiğinde servis kabulü ve kayıt görüntüleme kullanılabilir kalır. Demo sentetik kayıtlara dayanır.
 - Her görev ilgili föy kimliklerini, kabul ölçütünü ve çalıştırılan kontrolleri kaydeder. Bir iş kuralı ve veri katmanı değişikliği testle, ekran değişikliği Windows üzerinde uygulamalı demoyla doğrulanır.
 - Git geçmişi gerçek geliştirme adımlarını gösterir. GitHub’da öğretim elemanının erişimi ve temiz klondan kurulum teslim öncesi kontrol edilir. Örnek veriler sentetik, lisans ve gizli değerler yerel kalır.
 - Rapor, föydeki başlıklarla birlikte veri ve sınıf şemalarını, ekran görüntülerini ve AI kullanımını içerir. Öğrenci servis akışını, kapsüllemeyi ve ilişkileri canlı demoda kendi örneğiyle açıklayabilmeli.

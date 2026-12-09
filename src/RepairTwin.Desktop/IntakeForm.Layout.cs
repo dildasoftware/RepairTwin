@@ -38,8 +38,10 @@ internal sealed partial class IntakeForm
     private readonly LabelControl detailStatus = Label(string.Empty, 11, Accent, bold: true);
     private readonly LabelControl detailReceived = Label(string.Empty, 10, MutedInk);
     private readonly MemoEdit detailFault = new() { AccessibleName = "Kayıt arıza açıklaması" };
+    private readonly MemoEdit repairNoteInput = new() { AccessibleName = "Onarım notu", Dock = DockStyle.Fill };
     private readonly ListBoxControl historyList = new() { AccessibleName = "Durum geçmişi" };
-    private readonly SimpleButton inspectionButton = Button("İncelemeyi başlat", primary: true);
+    private readonly SimpleButton advanceButton = Button("İncelemeyi başlat", primary: true);
+    private readonly SimpleButton summaryButton = Button("AI özeti");
 
     private void BuildLayout()
     {
@@ -149,16 +151,20 @@ internal sealed partial class IntakeForm
 
         detailFault.Dock = DockStyle.Fill;
         detailFault.Properties.ReadOnly = true;
+        repairNoteInput.Properties.MaxLength = ServiceRequest.RepairNoteLimit;
+        repairNoteInput.Properties.NullValuePrompt = "Yapılan işlemi yazın";
         historyList.Dock = DockStyle.Fill;
-        var details = Column(Color.White, new Padding(14, 10, 14, 14), 37, 25, 24, 24, 93, 30, -1, 48);
+        var details = Column(Color.White, new Padding(14, 10, 14, 14), 37, 25, 24, 24, 69, 25, 68, 25, -1, 48);
         details.Controls.Add(detailNumber, 0, 0);
         details.Controls.Add(detailStatus, 0, 1);
         details.Controls.Add(detailReceived, 0, 2);
         details.Controls.Add(Label("Arıza açıklaması", 10, Ink, bold: true), 0, 3);
         details.Controls.Add(detailFault, 0, 4);
-        details.Controls.Add(Label("Durum geçmişi", 10, Ink, bold: true), 0, 5);
-        details.Controls.Add(historyList, 0, 6);
-        details.Controls.Add(inspectionButton, 0, 7);
+        details.Controls.Add(Label("Onarım notu", 10, Ink, bold: true), 0, 5);
+        details.Controls.Add(repairNoteInput, 0, 6);
+        details.Controls.Add(Label("Durum geçmişi", 10, Ink, bold: true), 0, 7);
+        details.Controls.Add(historyList, 0, 8);
+        details.Controls.Add(FieldAndButton(advanceButton, summaryButton, 95), 0, 9);
         detailsPage.Controls.Add(details);
         return card;
     }

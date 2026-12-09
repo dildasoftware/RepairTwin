@@ -30,7 +30,17 @@ public sealed class ServiceIntake(IServiceRequestStore store, TimeProvider clock
         return store.FindAsync(id, cancellationToken);
     }
 
-    public async Task<bool> BeginInspectionAsync(string? trackingNumber, CancellationToken cancellationToken = default)
+    public Task<bool> BeginInspectionAsync(string? trackingNumber, CancellationToken cancellationToken = default) =>
+        ChangeStatusAsync(trackingNumber, static (request, now) => request.BeginInspection(now), cancellationToken);
+
+    public Task<bool> CompleteRepairAsync(string? trackingNumber, string repairNote, CancellationToken cancellationToken = default) =>
+        ChangeStatusAsync(trackingNumber, (request, now) => request.CompleteRepair(repairNote, now), cancellationToken);
+
+    public Task<bool> DeliverAsync(string? trackingNumber, CancellationToken cancellationToken = default) =>
+        ChangeStatusAsync(trackingNumber, static (request, now) => request.Deliver(now), cancellationToken);
+
+    private async Task<bool> ChangeStatusAsync(string? trackingNumber,
+        Action<ServiceRequest, DateTimeOffset> change, CancellationToken cancellationToken)
     {
         var request = await FindAsync(trackingNumber, cancellationToken);
         if (request is null)
@@ -38,7 +48,7 @@ public sealed class ServiceIntake(IServiceRequestStore store, TimeProvider clock
             return false;
         }
 
-        request.BeginInspection(clock.GetUtcNow());
+        change(request, clock.GetUtcNow());
         await store.SaveChangesAsync(cancellationToken);
         return true;
     }

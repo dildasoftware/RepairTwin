@@ -12,6 +12,48 @@ public sealed class ServiceIntakeTests
     private static readonly DateTimeOffset InspectedAt = ReceivedAt.AddMinutes(15);
 
     [Fact]
+    public async Task ExistingIntakeCanBeMigratedRepairedAndDeliveredWithoutLosingItsHistory()
+    {
+        await using var database = new TestDatabase();
+        const string trackingNumber = "RT-000001";
+        await using (var original = database.Open())
+        {
+            await original.Database.MigrateAsync("20261209152941_InitialServiceIntake");
+            await original.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO Customers (Id, Name) VALUES (1, 'Demo');
+                INSERT INTO Devices (Id, CustomerId, Model) VALUES (1, 1, 'Demo cihaz');
+                INSERT INTO ServiceRequests (Id, DeviceId, FaultDescription, ReceivedAt, Status)
+                VALUES (1, 1, 'Görüntü yok', {ReceivedAt.UtcTicks}, 2);
+                INSERT INTO ServiceStatusChanges (ServiceRequestId, Status, ChangedAt)
+                VALUES (1, 1, {ReceivedAt.UtcTicks}), (1, 2, {InspectedAt.UtcTicks});
+                """);
+        }
+
+        var repairedAt = InspectedAt.AddMinutes(20);
+        await using (var repair = database.Open())
+        {
+            await repair.Database.MigrateAsync();
+            var intake = Intake(repair, repairedAt);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => intake.DeliverAsync(trackingNumber));
+            await Assert.ThrowsAsync<ArgumentException>(() => intake.CompleteRepairAsync(trackingNumber, " "));
+            Assert.True(await intake.CompleteRepairAsync(trackingNumber, "  Ekran kablosu değiştirildi.  "));
+        }
+
+        await using (var deliver = database.Open())
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Intake(deliver, InspectedAt).DeliverAsync(trackingNumber));
+            Assert.True(await Intake(deliver, repairedAt.AddMinutes(10)).DeliverAsync(trackingNumber));
+        }
+
+        await using var verify = database.Open();
+        var request = Assert.IsType<ServiceRequest>(await Intake(verify, repairedAt).FindAsync(trackingNumber));
+        Assert.Equal(ServiceStatus.Delivered, request.Status);
+        Assert.Equal("Ekran kablosu değiştirildi.", request.RepairNote);
+        Assert.Equal(new[] { ServiceStatus.Received, ServiceStatus.UnderInspection, ServiceStatus.Repaired, ServiceStatus.Delivered },
+            request.History.Select(change => change.Status));
+    }
+
+    [Fact]
     public async Task DeviceCanBeEditedAndDeletedWithoutDeletingItsCustomer()
     {
         await using var database = new TestDatabase();

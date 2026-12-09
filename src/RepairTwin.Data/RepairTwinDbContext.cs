@@ -41,6 +41,7 @@ public sealed class RepairTwinDbContext(DbContextOptions<RepairTwinDbContext> op
         var requests = modelBuilder.Entity<ServiceRequest>();
         requests.Ignore(request => request.TrackingNumber);
         requests.Property(request => request.FaultDescription).HasMaxLength(ServiceRequest.DescriptionLimit);
+        requests.Property(request => request.RepairNote).HasMaxLength(ServiceRequest.RepairNoteLimit);
         requests.Property(request => request.ReceivedAt).HasConversion(utcTimestamp);
         requests.Property(request => request.Status).IsConcurrencyToken();
         requests.HasOne<Device>().WithMany().HasForeignKey(request => request.DeviceId).OnDelete(DeleteBehavior.Restrict);
