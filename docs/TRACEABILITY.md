@@ -29,6 +29,8 @@ Föy maddeleri doğrulandı. Sağ sütun akademik teslimde beklenen kanıtı gö
 | NTP-06 | [C# servis akışı](../src/RepairTwin.Core/ServiceIntake.cs), [saklama arayüzü](../src/RepairTwin.Core/IServiceRequestStore.cs) ve [OOP eşlemesi](DESIGN.md#oop-ve-ders-anlatımı) | Örneklerin raporda ve canlı demoda anlatılması. |
 | NTP-07 | [Ollama özeti](../src/RepairTwin.Data/OllamaServiceSummary.cs) ve [sağlayıcı testleri](../tests/RepairTwin.Tests/OllamaServiceSummaryTests.cs). Yerel Gemma modeli ile sentetik not özetlendi. | Temiz teslim ortamında modelin hazır olması ve AI demo provası. |
 | NTP-08 ve NTP-09 | Yerel Git başlangıcı, [README](../README.md) ve [yerel dosya dışlama kuralları](../.gitignore) | Erişilebilir GitHub deposu, anlamlı commit geçmişi ve temiz klondan kurulum. |
+| NTP-10 | Yerel teslim klasöründeki beş sayfalık Word raporu ve uygulamadan iki gerçek ekran görüntüsü. | Kapaktaki öğrenci numarası ve gerçek GitHub bağlantısı. |
+| NTP-11 | [Canlı demo akışı](teslim/CANLI_DEMO.md), sentetik veriyle teslim ve AI ekranı. | Teslim bilgisayarında kesintisiz 5–6 dakikalık canlı prova. |
 
 ## Yapay zekâ maddesinin yorumu
 

@@ -1,0 +1,37 @@
+# RepairTwin AI canlı demo
+
+**Süre 5–6 dakika.** Sentetik müşteri ve cihaz bilgileriyle ilerle. Sunumu teslim bilgisayarında en az bir kez baştan sona prova et.
+
+## Prova hazırlığı
+
+1. Visual Studio 2026’da `RepairTwin.slnx` çözümünü aç. Başlangıç projesini `RepairTwin.Desktop` olarak seç. .NET 10 SDK’yı ve DevExpress 25.2 WinForms anahtarını teslim bilgisayarında doğrula.
+2. `ollama list` çıktısında `gemma3:4b` modelini gör. Demo öncesinde bir sentetik notla özet üretip modelin çalıştığını doğrula.
+3. Uygulama için yeni bir SQLite dosyası kullan. PowerShell ile proje klasöründen aşağıdaki komutları çalıştır.
+
+```powershell
+dotnet restore RepairTwin.slnx
+dotnet build RepairTwin.slnx -c Release --no-restore
+dotnet test RepairTwin.slnx -c Release --no-build
+$demoFolder = Join-Path ([IO.Path]::GetTempPath()) ('RepairTwinDemo-' + [Guid]::NewGuid())
+New-Item -ItemType Directory -Path $demoFolder | Out-Null
+$env:REPAIRTWIN_DB_PATH = Join-Path $demoFolder 'demo.sqlite'
+dotnet run --project src/RepairTwin.Desktop -c Release --no-build
+```
+
+## Gösterim sırası
+
+| Süre | Ekrandaki işlem | Kısa anlatım |
+| --- | --- | --- |
+| 0:00–0:45 | Uygulamayı aç. **Müşteri ekle** ile `Demo Müşteri` ve **Cihaz ekle** ile `Deneme Dizüstü` kaydet. | Müşteri ile cihaz arasında bire çok ilişki var. Marka ve model zorunlu, seri numarası isteğe bağlı. |
+| 0:45–1:30 | Cihazı listede seç ve seri numarasını `DEMO-001` olarak düzenle. Servis kaydı açmadan önce eklediğin ikinci bir deneme cihazını sil. | Cihaz üzerinde ekleme, okuma, güncelleme ve silme aynı senaryoda gösteriliyor. |
+| 1:30–2:20 | İlk cihazı seç. `Cihaz açılıyor, ekran görüntü vermiyor.` açıklamasıyla kayıt oluştur. Takip numarasıyla ara. **İncelemeyi başlat** düğmesini kullan. | Servis kaydı cihaz kimliğine bağlanır. Her durum değişikliği, takip edilen kaydın geçmişine eklenir. |
+| 2:20–3:10 | Boş onarım notuyla **Onarımı tamamla** düğmesini dene. `Ekran kablosu değiştirildi. Görüntü testi tamamlandı.` yazıp tekrar kullan. **Teslim et** işlemini onayla. | `ServiceRequest` izin verilen sırayı denetler. Durum doğrudan değiştirilemez. Olumsuz giriş geçmişe yazılmaz. |
+| 3:10–4:15 | **AI özeti** düğmesine bas. Çıktıyı göster. | Şikâyet ve onarım notu bu bilgisayardaki Ollama modeline gider. Özet, personele inceleme için gösterilir. |
+| 4:15–5:30 | Kayıt detayında geçmişi göster. Uygulamayı aynı SQLite yoluyla yeniden aç. GitHub deposunu, README’yi ve test sonucunu göster. | WinForms arayüzü, C# iş kuralları ve EF Core veri erişimi ayrı sorumluluklar taşır. Kayıt yeniden açılışta korunur. |
+
+## Teslimden önce son kontrol
+
+- GitHub bağlantısını ve öğretim elemanı erişimini kontrol et. README’deki kurulum adımlarını teslim bilgisayarında sınayıp doğru sürümü aç.
+- Aktif DevExpress anahtarının deneme veya lisans koşulunu doğrula. Yerel deneme bildirimi 16 Aralık 2026 tarihini gösterdi.
+- Rapor kapağındaki öğrenci alanlarını ve sonuç bölümündeki gerçek GitHub adresini tamamla.
+- Model açılmazsa uygulama servis kayıtlarını kullanmaya devam eder. Demo sırasında model hatası olursa gerçek sonucu göster ve model hazır olduktan sonra yeniden dene.
