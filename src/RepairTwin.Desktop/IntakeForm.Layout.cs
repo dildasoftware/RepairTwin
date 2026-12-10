@@ -54,6 +54,8 @@ internal sealed partial class IntakeForm
     private readonly SimpleButton deleteDeviceButton = Button("Cihazı sil");
     private readonly MemoEdit faultInput = new() { AccessibleName = "Arıza açıklaması" };
     private readonly SimpleButton openButton = Button("Servis kaydı aç", primary: true);
+    private readonly SimpleButton captureConditionButton = Button("Kabul bilgileri");
+    private readonly SimpleButton viewConditionButton = Button("Kabul bilgileri");
     private readonly LabelControl detailNumber = Label("Kayıt seçin", 19, Ink, bold: true);
     private readonly LabelControl detailStatus = Label(string.Empty, 11, Accent, bold: true);
     private readonly LabelControl detailReceived = Label(string.Empty, 10, MutedInk);
@@ -191,7 +193,7 @@ internal sealed partial class IntakeForm
         form.Controls.Add(deviceActions, 0, 4);
         form.Controls.Add(Label("Arıza açıklaması", 10, Ink, bold: true), 0, 5);
         form.Controls.Add(faultInput, 0, 6);
-        form.Controls.Add(openButton, 0, 7);
+        form.Controls.Add(FieldAndButton(openButton, captureConditionButton, 132), 0, 7);
         newRequestPage.Controls.Add(form);
 
         detailFault.Dock = DockStyle.Fill;
@@ -199,7 +201,7 @@ internal sealed partial class IntakeForm
         repairNoteInput.Properties.MaxLength = ServiceRequest.RepairNoteLimit;
         repairNoteInput.Properties.NullValuePrompt = "Yapılan işlemi yazın";
         historyList.Dock = DockStyle.Fill;
-        var details = Column(Color.White, new Padding(14, 10, 14, 14), 37, 25, 24, 24, 69, 25, 68, 25, -1, 48);
+        var details = Column(Color.White, new Padding(14, 10, 14, 14), 37, 25, 24, 24, 69, 25, 68, 34, -1, 48);
         details.Controls.Add(FieldAndButton(detailNumber, deviceHistoryButton, 116), 0, 0);
         details.Controls.Add(detailStatus, 0, 1);
         details.Controls.Add(detailReceived, 0, 2);
@@ -207,7 +209,7 @@ internal sealed partial class IntakeForm
         details.Controls.Add(detailFault, 0, 4);
         details.Controls.Add(Label("Onarım notu", 10, Ink, bold: true), 0, 5);
         details.Controls.Add(repairNoteInput, 0, 6);
-        details.Controls.Add(Label("Durum geçmişi", 10, Ink, bold: true), 0, 7);
+        details.Controls.Add(FieldAndButton(Label("Durum geçmişi", 10, Ink, bold: true), viewConditionButton, 112), 0, 7);
         details.Controls.Add(historyList, 0, 8);
         details.Controls.Add(FieldAndButton(FieldAndButton(advanceButton, summaryButton, 75), qualityButton, 100), 0, 9);
         detailsPage.Controls.Add(details);

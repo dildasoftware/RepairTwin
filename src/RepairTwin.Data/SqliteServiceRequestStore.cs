@@ -9,7 +9,7 @@ public sealed class SqliteServiceRequestStore(RepairTwinDbContext db) : IService
         db.Devices.AnyAsync(device => device.Id == deviceId, cancellationToken);
 
     public Task<ServiceRequest?> FindAsync(int id, CancellationToken cancellationToken) =>
-        db.ServiceRequests.Include(request => request.History.OrderBy(change => change.Id))
+        db.ServiceRequests.Include(request => request.History.OrderBy(change => change.Id)).Include(request => request.IntakeCondition)
             .SingleOrDefaultAsync(request => request.Id == id, cancellationToken);
 
     public void Add(ServiceRequest request) => db.ServiceRequests.Add(request);

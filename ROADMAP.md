@@ -25,6 +25,8 @@ DevExpress deneme bildirimi farklı açılışlarda 16 ve 17 Aralık tarihlerini
 | RT-011 | Garanti, tekrar eden arıza ve raporlama | Aynı cihazın önceki onarımı ve garanti ilişkisi görülebilir. Model ve teşhis kategorisine göre tekrar eden arızalar ile açık iş, gecikme ve teslim süresi ölçümleri hesaplanır. |
 | RT-012 | Servis verisinden ürün içgörüsü | Tekrarlayan arızalar kaynak kayıtlarıyla incelenebilir. AI, seçilen kayıtların kanıtlarına dayanan özet ve öneri üretir. Personel çıktıyı değerlendirir. |
 | RT-013 | Yeniden onarım ve kontrol listesi | Başarısız kontrol teslimi durdurur. Personel cihazı atölyeye geri alır. Yeni onarım ve kontrol önceki notlara dokunmadan kaydedilir. |
+| RT-014 | Cihaz kabul durumu | Fiziksel durum, hasar notu ve teslim alınan aksesuarlar ilgili kabul kaydına bağlanır. Eski kabul bilgileri kayıt detayından okunabilir. |
+| RT-015 | PDF kabul ve teslim fişi | Takip numarasıyla kabul ve teslim belgeleri hazırlanır. Kabul belgesinde cihazın fiziksel durumu ve aksesuarlar, teslim belgesinde onarım, son kalite kontrolü ve varsa garanti bilgisi görünür. |
 
 ## Teknik servis yazılımlarından geliştirme adayları
 
@@ -43,7 +45,7 @@ Karşılaştırmada Türkiye’de sunulan servis takip ürünleri, uluslararası
 | [Open Repair Manager](https://github.com/Open-Repair-Manager/) | Topluluk onarımlarının birden çok oturum boyunca takibi ve QR etiketleme. | Yeniden gelen cihazı ve bir işin önceki onarım oturumlarını takip numarasıyla ayır. |
 | [Open Repair Data Standard](https://standard.openrepair.org/standard.html) | Cihaz, onarım sonucu ve onarımı engelleyen nedenlerin yapılandırılmış kaydı. | Onarılamayan veya iptal edilen işlere gerekçe gir. Dönem raporunda nedenleri say ve toplamın dayandığı kayıtları göster. |
 
-**Uygulama sırası.** RT-013 tesliminden sonra kabulde cihazın fiziksel durumu ve teslim alınan aksesuarları kaydet. Bu kayıt sonradan hazırlanacak PDF kabul ve teslim fişlerinin kaynağı olacak. Ardından onarılamayan ve iptal edilen işlerin açık stok rezervasyonlarını çözerek kapatılması, kritik stok ve kısmi tedarik, benzer geçmiş onarımları arama aşamaları gelir. Müşteri portalı ve bildirimler birden çok kullanıcının erişim kuralları belirlendiğinde değerlendirilir.
+**Uygulama sırası.** Cihaz kabul bilgilerini PDF kabul ve teslim fişlerinde kullan. Ardından onarılamayan ve iptal edilen işlerin açık stok rezervasyonlarını çözerek kapatılması, kritik stok ve kısmi tedarik, benzer geçmiş onarımları arama aşamaları gelir. Müşteri portalı ve bildirimler birden çok kullanıcının erişim kuralları belirlendiğinde değerlendirilir.
 
 ## Aşamalar ve bitiş ölçütleri
 

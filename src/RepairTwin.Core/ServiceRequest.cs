@@ -25,12 +25,15 @@ public sealed class ServiceRequest
     public DateTimeOffset ReceivedAt { get; private set; }
     public ServiceStatus Status { get; private set; }
     public string? RepairNote { get; private set; }
+    public IntakeCondition? IntakeCondition { get; private set; }
     public string TrackingNumber => TrackingPrefix + Id.ToString("D6", CultureInfo.InvariantCulture);
     public IReadOnlyList<ServiceStatusChange> History => _history.AsReadOnly();
 
-    public static ServiceRequest Receive(int deviceId, string faultDescription, DateTimeOffset receivedAt)
+    public static ServiceRequest Receive(int deviceId, string faultDescription, DateTimeOffset receivedAt,
+        IntakeConditionInput? condition = null)
     {
         var request = new ServiceRequest(deviceId, faultDescription, receivedAt);
+        request.IntakeCondition = condition is null ? null : IntakeCondition.Capture(condition);
         request.RecordStatus(ServiceStatus.Received, request.ReceivedAt);
         return request;
     }

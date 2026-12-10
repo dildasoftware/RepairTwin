@@ -12,6 +12,41 @@ public sealed class ServiceIntakeTests
     private static readonly DateTimeOffset InspectedAt = ReceivedAt.AddMinutes(15);
 
     [Fact]
+    public async Task IntakeConditionIsValidatedAndSavedOnlyForItsOwnServiceRequest()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        string withCondition;
+        string withoutCondition;
+        await using (var db = database.Open())
+        {
+            var intake = Intake(db, ReceivedAt);
+            await Assert.ThrowsAsync<ArgumentException>(() => intake.OpenAsync(deviceId, "Açılmıyor", condition:
+                new IntakeConditionInput(DeviceAppearance.VisibleDamage, "Şarj cihazı", " ")));
+            Assert.Empty(await db.ServiceRequests.ToListAsync());
+
+            var first = await intake.OpenAsync(deviceId, "Açılmıyor", condition:
+                new IntakeConditionInput(DeviceAppearance.VisibleDamage, "  Şarj cihazı  ", "  Sol menteşede çatlak  "));
+            var later = Intake(db, InspectedAt);
+            await later.BeginInspectionAsync(first.TrackingNumber);
+            var second = await later.OpenAsync(deviceId, "Şarj kesiliyor");
+            withCondition = first.TrackingNumber;
+            withoutCondition = second.TrackingNumber;
+        }
+
+        await using var verify = database.Open();
+        var verifyIntake = Intake(verify, InspectedAt);
+        var recorded = Assert.IsType<ServiceRequest>(await verifyIntake.FindAsync(withCondition));
+        var condition = Assert.IsType<IntakeCondition>(recorded.IntakeCondition);
+        Assert.Equal(recorded.Id, condition.ServiceRequestId);
+        Assert.Equal(ServiceStatus.UnderInspection, recorded.Status);
+        Assert.Equal(DeviceAppearance.VisibleDamage, condition.Appearance);
+        Assert.Equal("Şarj cihazı", condition.Accessories);
+        Assert.Equal("Sol menteşede çatlak", condition.Note);
+        Assert.Null((await verifyIntake.FindAsync(withoutCondition))?.IntakeCondition);
+    }
+
+    [Fact]
     public async Task WarrantyReturnRequiresAnEarlierDeliveredRepairForTheSameDeviceWithinCoverage()
     {
         await using var database = new TestDatabase();

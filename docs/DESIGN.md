@@ -23,6 +23,7 @@ Uygulama `.NET 10`, `EF Core SQLite 10.0.12` ve `DevExpress WinForms Grid 25.2.1
 erDiagram
     Customer ||--o{ Device : "cihaz sahibi"
     Device ||--o{ ServiceRequest : "servis kaydı"
+    ServiceRequest ||--o| IntakeCondition : "kabul durumu"
     ServiceRequest ||--|{ ServiceStatusChange : "durum geçmişi"
     ServiceRequest ||--o| WorkOrder : "iş emri"
     Technician ||--o{ WorkOrder : "sorumlu"
@@ -45,6 +46,7 @@ erDiagram
 | Müşteri | Ad zorunlu, telefon isteğe bağlı. |
 | Cihaz | Müşteri ve marka/model alanı zorunlu. Seri numarası isteğe bağlı. Sistem cihazı veritabanı kimliğiyle ayırır. |
 | Servis kaydı | Mevcut bir cihaza bağlanır. Arıza açıklaması zorunlu. Kabul zamanı, takip numarası ve güncel durum gösterilir. |
+| Kabul durumu | Fiziksel durum, görünür hasar notu ve teslim alınan aksesuarlar servis kaydıyla birlikte saklanır. Aynı cihazın her kabulü ayrı bilgi taşır. |
 | Durum geçmişi | Durum ve UTC zamanı saklanır. Her onarım tamamlama adımı, yapılan işin notunu da saklar. |
 | Teknisyen | Ad zorunlu, uzmanlık isteğe bağlı. |
 | İş emri | Tek servis kaydına bağlanır. Sorumlu teknisyen, öncelik, isteğe bağlı hedef tarih, arıza kategorisi ve teşhis notu tutulur. Sürüm numarası eski bir ekranın yeni bilgileri ezmesini engeller. |
@@ -69,6 +71,7 @@ erDiagram
 9. Kalite kontrol, son onarım adımına bağlanır. Arıza tekrar kontrolü, dış kondisyon ve arıza kategorisinin gerektirdiği işlev testi sonuçlandırılır. Bir test kalırsa bulgu girilir. Son kontrolü başarısız cihaz atölyeye geri alınabilir. İş emri ve parça işlemleri yeniden açılır. Yeni kontrol yeni onarım tamamlandıktan sonra kaydedilir. Teslim için son onarımın en güncel kontrolü başarılı olmalıdır. Önceki onarım notları ve kontrol sonuçları korunur.
 10. Garanti kaydı, teslim edilmiş her onarıma en fazla bir kez girilir. Yeni kaydın kabul anı önceki teslimden sonra veya aynı anda olmalıdır ve garanti bitiş günü dahildir. Garanti kaydı ve bağlantı sırasında onarım veya teslim durumu otomatik değişmez.
 11. Rapor dönemi yerel takvim günlerine göre hesaplanır. Kabuller model ve kategoriye göre gruplanır. Her kabul, aynı cihaz ve kategoride kabul anından önce teslim edilmiş en yakın onarıma dayanarak en fazla bir tekrar sayılır. Kategorisiz kabuller ayrı grupta görünür. Ortalama süre, dönem içinde teslim edilen kayıtların kabul anından teslim anına kadar geçen süresidir.
+12. Fiziksel durum ve aksesuar bilgileri servis kabulüyle aynı kaydetme işleminde yazılır. Görünür hasar seçilmişse açıklama gerekir. Mevcut kayıtlar için geçmişte alınmamış kabul bilgisi üretilmez. Kabul ekranındaki taslak cihaz değiştiğinde temizlenir.
 
 ## OOP ve ders anlatımı
 
