@@ -22,6 +22,8 @@ internal sealed partial class IntakeForm : XtraForm
     private bool summarizing;
     private ServiceRequest? selectedRequest;
     private WorkOrder? selectedWorkOrder;
+    private int? conditionDeviceId;
+    private IntakeConditionInput? conditionDraft;
 
     public IntakeForm(DbContextOptions<RepairTwinDbContext> options)
     {
@@ -42,8 +44,18 @@ internal sealed partial class IntakeForm : XtraForm
         newDeviceButton.Click += async (_, _) => await AddDeviceAsync();
         editDeviceButton.Click += async (_, _) => await EditDeviceAsync();
         deleteDeviceButton.Click += async (_, _) => await DeleteDeviceAsync();
-        deviceSelect.EditValueChanged += (_, _) => UpdateActions();
+        deviceSelect.EditValueChanged += (_, _) =>
+        {
+            if (conditionDeviceId != DeviceId)
+            {
+                conditionDraft = null;
+                conditionDeviceId = null;
+            }
+            UpdateActions();
+        };
         openButton.Click += async (_, _) => await OpenRequestAsync();
+        captureConditionButton.Click += (_, _) => CaptureIntakeCondition();
+        viewConditionButton.Click += (_, _) => ShowIntakeCondition();
         advanceButton.Click += async (_, _) => await AdvanceRequestAsync();
         summaryButton.Click += async (_, _) => await SummarizeAsync();
         newTechnicianButton.Click += async (_, _) => await AddTechnicianAsync();
@@ -191,12 +203,45 @@ internal sealed partial class IntakeForm : XtraForm
 
         return RunAsync(async workspace =>
         {
-            var request = await workspace.Intake.OpenAsync(deviceId, faultInput.Text);
+            var request = await workspace.Intake.OpenAsync(deviceId, faultInput.Text, condition: conditionDraft);
             faultInput.Text = string.Empty;
+            conditionDraft = null;
+            conditionDeviceId = null;
             await ReloadRequestsAsync(workspace, request.TrackingNumber);
             await ShowDetailsAsync(workspace, request);
             SetMessage($"{request.TrackingNumber} numaralı servis kaydı açıldı.");
         });
+    }
+
+    private void CaptureIntakeCondition()
+    {
+        if (DeviceId is not int deviceId)
+        {
+            return;
+        }
+        using var dialog = new IntakeConditionDialog("Cihaz kabul bilgileri", conditionDraft);
+        if (dialog.ShowDialog(this) == DialogResult.OK)
+        {
+            conditionDraft = dialog.Result;
+            conditionDeviceId = deviceId;
+            UpdateActions();
+        }
+    }
+
+    private void ShowIntakeCondition()
+    {
+        if (selectedRequest is not { } request)
+        {
+            return;
+        }
+        if (request.IntakeCondition is not { } condition)
+        {
+            SetMessage("Bu servis kaydında kabul bilgileri girilmemiş.");
+            return;
+        }
+        using var dialog = new IntakeConditionDialog($"{request.TrackingNumber} · Kabul bilgileri",
+            new IntakeConditionInput(condition.Appearance, condition.Accessories, condition.Note), readOnly: true);
+        dialog.ShowDialog(this);
     }
 
     private Task EditDeviceAsync() => RunAsync(async workspace =>
@@ -532,6 +577,9 @@ internal sealed partial class IntakeForm : XtraForm
         deviceSelect.Enabled = CustomerId.HasValue;
         editDeviceButton.Enabled = DeviceId.HasValue;
         deleteDeviceButton.Enabled = DeviceId.HasValue;
+        captureConditionButton.Enabled = DeviceId.HasValue;
+        captureConditionButton.Text = conditionDraft is null ? "Kabul bilgileri" : "Kabulü düzenle";
+        viewConditionButton.Enabled = selectedRequest is not null;
         var status = selectedRequest?.Status;
         var canPlan = status.HasValue && WorkOrder.CanPlan(status.Value);
         technicianSelect.Properties.ReadOnly = !canPlan;

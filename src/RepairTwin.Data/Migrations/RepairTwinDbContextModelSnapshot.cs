@@ -62,6 +62,27 @@ namespace RepairTwin.Data.Migrations
                     b.ToTable("Devices");
                 });
 
+            modelBuilder.Entity("RepairTwin.Core.IntakeCondition", b =>
+                {
+                    b.Property<int>("ServiceRequestId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Accessories")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Appearance")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(700)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ServiceRequestId");
+
+                    b.ToTable("IntakeConditions", (string)null);
+                });
+
             modelBuilder.Entity("RepairTwin.Core.PartAllocation", b =>
                 {
                     b.Property<int>("WorkOrderId")
@@ -416,6 +437,15 @@ namespace RepairTwin.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RepairTwin.Core.IntakeCondition", b =>
+                {
+                    b.HasOne("RepairTwin.Core.ServiceRequest", null)
+                        .WithOne("IntakeCondition")
+                        .HasForeignKey("RepairTwin.Core.IntakeCondition", "ServiceRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RepairTwin.Core.PartAllocation", b =>
                 {
                     b.HasOne("RepairTwin.Core.StockPart", null)
@@ -556,6 +586,8 @@ namespace RepairTwin.Data.Migrations
             modelBuilder.Entity("RepairTwin.Core.ServiceRequest", b =>
                 {
                     b.Navigation("History");
+
+                    b.Navigation("IntakeCondition");
                 });
 #pragma warning restore 612, 618
         }

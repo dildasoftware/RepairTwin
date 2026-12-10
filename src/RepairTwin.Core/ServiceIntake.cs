@@ -4,9 +4,10 @@ namespace RepairTwin.Core;
 
 public sealed class ServiceIntake(IServiceRequestStore store, TimeProvider clock)
 {
-    public async Task<ServiceRequest> OpenAsync(int deviceId, string faultDescription, CancellationToken cancellationToken = default)
+    public async Task<ServiceRequest> OpenAsync(int deviceId, string faultDescription, CancellationToken cancellationToken = default,
+        IntakeConditionInput? condition = null)
     {
-        var request = ServiceRequest.Receive(deviceId, faultDescription, clock.GetUtcNow());
+        var request = ServiceRequest.Receive(deviceId, faultDescription, clock.GetUtcNow(), condition);
         if (!await store.DeviceExistsAsync(deviceId, cancellationToken))
         {
             throw new InvalidOperationException("Seçilen cihaz kaydı bulunamadı.");

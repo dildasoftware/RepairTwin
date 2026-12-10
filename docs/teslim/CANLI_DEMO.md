@@ -40,6 +40,10 @@ dotnet run --project src/RepairTwin.Desktop -c Release --no-build
 
 Onarımı tamamlamadan önce kaydedilmiş iş emrindeki **Teklifler** bölümünü aç. İki adet **Ekran kablosu** için birim fiyatı 199,90 TL, bir adet **Montaj** için birim fiyatı 120,00 TL gir. Toplamın **519,80 TL** olduğunu göster. İlk sürüme ret kaydet, ikinci sürümü aç ve ilk tutarın değişmediğini sürüm listesinden göster. Seçilen son sürüm için onayı kaydettikten sonra onarımı tamamla.
 
+## Kabul bilgileri gösterimi
+
+**Yeni kayıt** sekmesinde bir cihaz seç ve **Kabul bilgileri** bölümünü aç. **Görünür hasar var** seçiliyken notu boş bırakıp **Bilgileri kullan** düğmesine bas. Uyarıyı göster. Ardından `Sol menteşede çatlak` notunu ve `Şarj cihazı` aksesuarını kaydet. Servis kaydı açıldıktan sonra **Kayıt detayı → Kabul bilgileri** bölümünden kayıtlı bilgileri göster.
+
 ## Stok ve kalite kontrol gösterimi
 
 Genişletilmiş provada onarımdan önce **Parça stoku** ekranında `KBL-01` kodlu **Ekran kablosu** için üç adet giriş yap. Kaydedilmiş iş emrinde **Parçalar** düğmesine bas. Dört adet ayırmayı dene ve kullanılabilir stoğun aynı kaldığını göster. İki adet ayırıp birini **Kullan** ile tüket, kalan rezervasyonu çöz. Fiziksel stok iki, bu işte kullanılan adet bir görünür.

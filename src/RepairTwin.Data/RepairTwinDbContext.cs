@@ -57,6 +57,14 @@ public sealed class RepairTwinDbContext(DbContextOptions<RepairTwinDbContext> op
         requests.HasMany(request => request.History).WithOne().HasForeignKey(change => change.ServiceRequestId).OnDelete(DeleteBehavior.Restrict);
         requests.Navigation(request => request.History).HasField("_history").UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        var conditions = modelBuilder.Entity<IntakeCondition>();
+        conditions.ToTable("IntakeConditions");
+        conditions.HasKey(condition => condition.ServiceRequestId);
+        conditions.Property(condition => condition.Accessories).HasMaxLength(IntakeCondition.AccessoriesLimit);
+        conditions.Property(condition => condition.Note).HasMaxLength(IntakeCondition.NoteLimit);
+        requests.HasOne(request => request.IntakeCondition).WithOne().HasForeignKey<IntakeCondition>(condition => condition.ServiceRequestId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         var history = modelBuilder.Entity<ServiceStatusChange>();
         history.ToTable("ServiceStatusChanges");
         history.Property(change => change.ChangedAt).HasConversion(utcTimestamp);
