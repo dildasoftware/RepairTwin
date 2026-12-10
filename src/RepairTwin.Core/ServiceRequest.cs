@@ -41,14 +41,31 @@ public sealed class ServiceRequest
     public void CompleteRepair(string repairNote, DateTimeOffset changedAt)
     {
         var note = TextField.Required(repairNote, RepairNoteLimit, nameof(repairNote));
-        Advance(ServiceStatus.UnderInspection, ServiceStatus.Repaired, changedAt);
+        var required = Status == ServiceStatus.Rework ? ServiceStatus.Rework : ServiceStatus.UnderInspection;
+        Advance(required, ServiceStatus.Repaired, changedAt, note);
         RepairNote = note;
+    }
+
+    public void ReopenForRepair(QualityCheck? check, DateTimeOffset changedAt)
+    {
+        if (Status != ServiceStatus.Repaired || check is not { Passed: false } || !IsCurrentRepairCheck(check))
+        {
+            throw new InvalidOperationException("Atölyeye dönüş için son onarıma ait başarısız bir kalite kontrolü gerekir.");
+        }
+        if (changedAt < check.CheckedAt)
+        {
+            throw new ArgumentOutOfRangeException(nameof(changedAt), "Atölyeye dönüş zamanı kalite kontrolünden önce olamaz.");
+        }
+        Advance(ServiceStatus.Repaired, ServiceStatus.Rework, changedAt);
     }
 
     public void Deliver(DateTimeOffset changedAt) =>
         Advance(ServiceStatus.Repaired, ServiceStatus.Delivered, changedAt);
 
-    private void Advance(ServiceStatus requiredStatus, ServiceStatus nextStatus, DateTimeOffset changedAt)
+    public bool IsCurrentRepairCheck(QualityCheck check) => Status == ServiceStatus.Repaired &&
+        check.ServiceRequestId == Id && check.RepairStatusChangeId == _history[^1].Id;
+
+    private void Advance(ServiceStatus requiredStatus, ServiceStatus nextStatus, DateTimeOffset changedAt, string? repairNote = null)
     {
         if (Status != requiredStatus)
         {
@@ -60,12 +77,12 @@ public sealed class ServiceRequest
             throw new ArgumentOutOfRangeException(nameof(changedAt), "İşlem zamanı önceki durum kaydından eski olamaz.");
         }
 
-        RecordStatus(nextStatus, changedAt);
+        RecordStatus(nextStatus, changedAt, repairNote);
     }
 
-    private void RecordStatus(ServiceStatus status, DateTimeOffset changedAt)
+    private void RecordStatus(ServiceStatus status, DateTimeOffset changedAt, string? repairNote = null)
     {
         Status = status;
-        _history.Add(new ServiceStatusChange(status, changedAt));
+        _history.Add(new ServiceStatusChange(status, changedAt, repairNote));
     }
 }

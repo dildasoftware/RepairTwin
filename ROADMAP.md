@@ -24,6 +24,26 @@ DevExpress deneme bildirimi farklı açılışlarda 16 ve 17 Aralık tarihlerini
 | RT-010 | Yedek parça ve kalite kontrol | Parça giriş, ayırma, tüketim ve iade hareketleri kayıt altına alınır. Yetersiz stok eksiye düşmez. Değişen parça ve son test sonuçları servis kaydına bağlanır. |
 | RT-011 | Garanti, tekrar eden arıza ve raporlama | Aynı cihazın önceki onarımı ve garanti ilişkisi görülebilir. Model ve teşhis kategorisine göre tekrar eden arızalar ile açık iş, gecikme ve teslim süresi ölçümleri hesaplanır. |
 | RT-012 | Servis verisinden ürün içgörüsü | Tekrarlayan arızalar kaynak kayıtlarıyla incelenebilir. AI, seçilen kayıtların kanıtlarına dayanan özet ve öneri üretir. Personel çıktıyı değerlendirir. |
+| RT-013 | Yeniden onarım ve kontrol listesi | Başarısız kontrol teslimi durdurur. Personel cihazı atölyeye geri alır. Yeni onarım ve kontrol önceki notlara dokunmadan kaydedilir. |
+
+## Teknik servis yazılımlarından geliştirme adayları
+
+Karşılaştırmada Türkiye’de sunulan servis takip ürünleri, uluslararası atölye ve saha hizmeti yazılımları, açık kaynak topluluk projesi ve ortak onarım veri standardı incelendi. Gözlemler üreticilerin yayımladığı ürün veya kullanım belgelerine dayanır. RepairTwin için önerilen kararlar son sütundadır.
+
+| Kaynak | Belgelenen yaklaşım | RepairTwin AI’a uyarlama |
+| --- | --- | --- |
+| [RepairDesk](https://help.repairdesk.co/portal/en/kb/articles/how-does-the-pos-section-work) | Kabul sırasında cihaz durumu listesi, parça seçimi ve servis fişi. | Onarım öncesi fiziksel durumu ve teslim alınan aksesuarı servis kaydında sakla. |
+| [Orderry](https://help.orderry.com/en/articles/9278180-how-to-create-work-orders-on-the-workflows-page) | İş emri tipine göre alanlar, sorumlu atama ve iş emrine eklenen dosyalar. | Ücretli ve garanti kapsamındaki işlerin belge alanlarını tanımla. Fotoğrafları vaka bazında ekle. |
+| [Odoo Repairs](https://www.odoo.com/documentation/master/applications/inventory_and_mrp/repairs/repair_orders.html) | Onarımda eklenen, sökülen ve geri dönüşüme ayrılan parçalar ile rezervasyon. | Değiştirilen eski parçanın müşteriye iade, hurda veya tedarikçi iadesi durumunu sakla. |
+| [Dynamics 365 Field Service](https://learn.microsoft.com/en-us/dynamics365/field-service/inspections) | İş emri görevine bağlanan ve zorunlu sorular içerebilen kontrol şablonları. | Arıza kategorisine göre zorunlu adımlar seç. Uygulanan adların ve sonuçların bir kopyasını geçmişte sakla. |
+| [ERPNext Non Conformance](https://docs.frappe.io/erpnext/non-conformance) | Uygunsuzluk, bulgu ve düzeltici işlem ilişkisi. | Başarısız testi, atölyeye dönüşü ve takip eden onarımı aynı kayıtta izlet. |
+| [RepairShopr](https://www.repairshopr.com/features) | Parça siparişi, stok, servis raporu ve müşteri portalı. | İş emrinin beklediği parçayı satın alma satırına bağla. Kısmi teslimi ve kalan miktarı ayrı izle. |
+| [ADK Teknik Servis](https://adkyazilim.com/urunler/teknik-servis-takip-sistemi) | Kabulde aksesuar ve fotoğraf, QR kodlu fiş ve aşama sorgulama. | Önce kabul bilgilerini ve yerel çıktı almayı tamamla. Dış erişimi bağımsız ürün aşamasında ele al. |
+| [Irensoft Servis Takip](https://servistakip.irensoft.com/) | Fiziksel durum, gelen aksesuar ve imzaya hazır kabul ve teslim formları. | Aynı servis kaydından kabul anındaki bilgiler ve teslimde doğrulanan işlemler için iki ayrı belge çıkar. |
+| [Open Repair Manager](https://github.com/Open-Repair-Manager/) | Topluluk onarımlarının birden çok oturum boyunca takibi ve QR etiketleme. | Yeniden gelen cihazı ve bir işin önceki onarım oturumlarını takip numarasıyla ayır. |
+| [Open Repair Data Standard](https://standard.openrepair.org/standard.html) | Cihaz, onarım sonucu ve onarımı engelleyen nedenlerin yapılandırılmış kaydı. | Onarılamayan veya iptal edilen işlere gerekçe gir. Dönem raporunda nedenleri say ve toplamın dayandığı kayıtları göster. |
+
+**Uygulama sırası.** RT-013 tesliminden sonra kabulde cihazın fiziksel durumu ve teslim alınan aksesuarları kaydet. Bu kayıt sonradan hazırlanacak PDF kabul ve teslim fişlerinin kaynağı olacak. Ardından onarılamayan ve iptal edilen işlerin açık stok rezervasyonlarını çözerek kapatılması, kritik stok ve kısmi tedarik, benzer geçmiş onarımları arama aşamaları gelir. Müşteri portalı ve bildirimler birden çok kullanıcının erişim kuralları belirlendiğinde değerlendirilir.
 
 ## Aşamalar ve bitiş ölçütleri
 

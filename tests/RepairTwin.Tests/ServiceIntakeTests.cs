@@ -29,7 +29,7 @@ public sealed class ServiceIntakeTests
             await Assert.ThrowsAsync<InvalidOperationException>(() => histories.IssueWarrantyAsync(originalId, lastDay));
             await Intake(db, InspectedAt).BeginInspectionAsync(original.TrackingNumber);
             await Intake(db, InspectedAt.AddHours(1)).CompleteRepairAsync(original.TrackingNumber, "Kablo değişti.");
-            await new QualityWorkspace(db, new FixedClock(deliveredAt)).RecordAsync(originalId, true, null);
+            await new QualityWorkspace(db, new FixedClock(deliveredAt)).RecordAsync(originalId, TestResults(), null);
             await Intake(db, deliveredAt).DeliverAsync(original.TrackingNumber);
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => histories.IssueWarrantyAsync(originalId, lastDay.AddDays(-3)));
             await histories.IssueWarrantyAsync(originalId, lastDay);
@@ -75,7 +75,7 @@ public sealed class ServiceIntakeTests
         await workshop.SaveWorkOrderAsync(original.Id, technician, WorkPriority.Normal, null, "Kablo arızası", null, FaultCategory.Display);
         await Intake(db, InspectedAt).BeginInspectionAsync(original.TrackingNumber);
         await Intake(db, ReceivedAt.AddHours(2)).CompleteRepairAsync(original.TrackingNumber, "Kablo değişti.");
-        await new QualityWorkspace(db, new FixedClock(ReceivedAt.AddHours(3))).RecordAsync(original.Id, true, null);
+        await new QualityWorkspace(db, new FixedClock(ReceivedAt.AddHours(3))).RecordAsync(original.Id, TestResults(FaultCategory.Display), null);
         await Intake(db, ReceivedAt.AddHours(4)).DeliverAsync(original.TrackingNumber);
 
         var reopened = await Intake(db, ReceivedAt.AddDays(1)).OpenAsync(deviceId, "Aynı cihazda görüntü kesiliyor.");
@@ -165,7 +165,7 @@ public sealed class ServiceIntakeTests
     }
 
     [Fact]
-    public async Task DeliveryUsesTheLatestQualityCheckAndKeepsEarlierFindings()
+    public async Task FailedChecklistReopensTheWorkshopAndRequiresASeparateRepairBeforeDelivery()
     {
         await using var database = new TestDatabase();
         var deviceId = await database.SeedDeviceAsync();
@@ -176,30 +176,52 @@ public sealed class ServiceIntakeTests
         {
             var request = await Intake(db, ReceivedAt).OpenAsync(deviceId, "Görüntü yok");
             requestId = request.Id;
+            var workshop = new WorkshopWorkspace(db);
+            var technician = await workshop.AddTechnicianAsync("Demo Teknisyen", null);
+            await workshop.SaveWorkOrderAsync(requestId, technician, WorkPriority.High, null, "Görüntü yolu", null, FaultCategory.Display);
+            var passed = TestResults(FaultCategory.Display);
+            var failed = TestResults(FaultCategory.Display, QualityTestKind.DisplayStability);
             var quality = new QualityWorkspace(db, new FixedClock(checkedAt));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => quality.RecordAsync(request.Id, true, null));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => quality.RecordAsync(request.Id, passed, null));
             await Intake(db, InspectedAt).BeginInspectionAsync(request.TrackingNumber);
             var intake = Intake(db, repairedAt);
             Assert.True(await intake.CompleteRepairAsync(request.TrackingNumber, "Kablo değişti."));
             await Assert.ThrowsAsync<InvalidOperationException>(() => intake.DeliverAsync(request.TrackingNumber));
-            await Assert.ThrowsAsync<ArgumentException>(() => quality.RecordAsync(request.Id, false, " "));
-            await quality.RecordAsync(request.Id, true, "Ekran açıldı.");
-            await quality.RecordAsync(request.Id, false, "Uzun testte titreme görüldü.");
+            await Assert.ThrowsAsync<ArgumentException>(() => quality.RecordAsync(request.Id, passed[..2], null));
+            await Assert.ThrowsAsync<ArgumentException>(() => quality.RecordAsync(request.Id, TestResults(FaultCategory.Power), null));
+            await Assert.ThrowsAsync<ArgumentException>(() => quality.RecordAsync(request.Id, failed, " "));
+            await quality.RecordAsync(request.Id, passed, "Ekran açıldı.");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => quality.ReopenForRepairAsync(request.Id));
+            await quality.RecordAsync(request.Id, failed, "Uzun testte titreme görüldü.");
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 Intake(db, checkedAt).DeliverAsync(request.TrackingNumber));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => quality.RecordAsync(request.Id, passed, null));
             Assert.Equal(3, request.History.Count);
 
-            await new QualityWorkspace(db, new FixedClock(checkedAt.AddMinutes(1))).RecordAsync(request.Id, true, "Görüntü sabit.");
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+                new QualityWorkspace(db, new FixedClock(checkedAt.AddMinutes(-1))).ReopenForRepairAsync(request.Id));
+            await quality.ReopenForRepairAsync(request.Id);
+            Assert.True(await workshop.IsWorkOrderOpenAsync(request.Id));
+            Assert.Equal(ServiceStatus.Rework, request.Status);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => quality.ReopenForRepairAsync(request.Id));
+            Assert.True(await Intake(db, checkedAt).CompleteRepairAsync(request.TrackingNumber, "Bağlantı sabitlendi."));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Intake(db, checkedAt).DeliverAsync(request.TrackingNumber));
+            await new QualityWorkspace(db, new FixedClock(checkedAt.AddMinutes(1))).RecordAsync(request.Id, passed, "Görüntü sabit.");
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
                 Intake(db, checkedAt).DeliverAsync(request.TrackingNumber));
             Assert.True(await Intake(db, checkedAt.AddMinutes(2)).DeliverAsync(request.TrackingNumber));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => quality.RecordAsync(request.Id, false, "Teslim sonrası."));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => quality.RecordAsync(request.Id, failed, "Teslim sonrası."));
         }
 
         await using var read = database.Open();
         var checks = await new QualityWorkspace(read, new FixedClock(checkedAt)).ListAsync(requestId);
         Assert.Equal(new[] { true, false, true }, checks.Select(check => check.Passed));
         Assert.Equal("Uzun testte titreme görüldü.", checks[1].Note);
+        Assert.Equal(QualityTestKind.DisplayStability, Assert.Single(checks[1].Items, item => !item.Passed).Kind);
+        var history = await new QualityWorkspace(read, new FixedClock(checkedAt)).LoadAsync(requestId);
+        Assert.Equal(new[] { "Kablo değişti.", "Bağlantı sabitlendi." }, history.Repairs.Select(repair => repair.RepairNote));
+        Assert.Equal(history.Repairs[0].Id, checks[1].RepairStatusChangeId);
+        Assert.Equal(history.Repairs[1].Id, checks[0].RepairStatusChangeId);
     }
 
     [Fact]
@@ -402,7 +424,7 @@ public sealed class ServiceIntakeTests
         await using (var deliver = database.Open())
         {
             await new QualityWorkspace(deliver, new FixedClock(repairedAt.AddMinutes(5)))
-                .RecordAsync(1, true, "Demo kalite kontrolü.");
+                .RecordAsync(1, TestResults(), "Demo kalite kontrolü.");
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Intake(deliver, InspectedAt).DeliverAsync(trackingNumber));
             Assert.True(await Intake(deliver, repairedAt.AddMinutes(10)).DeliverAsync(trackingNumber));
         }
@@ -413,6 +435,46 @@ public sealed class ServiceIntakeTests
         Assert.Equal("Ekran kablosu değiştirildi.", request.RepairNote);
         Assert.Equal(new[] { ServiceStatus.Received, ServiceStatus.UnderInspection, ServiceStatus.Repaired, ServiceStatus.Delivered },
             request.History.Select(change => change.Status));
+    }
+
+    [Fact]
+    public async Task ExistingQualityResultsStayAttachedToTheOriginalRepairAfterMigration()
+    {
+        await using var database = new TestDatabase();
+        var repairedAt = InspectedAt.AddMinutes(10);
+        var checkedAt = repairedAt.AddMinutes(5);
+        await using (var old = database.Open())
+        {
+            await old.Database.MigrateAsync("20261209223007_AddWarrantiesAndFaultCategories");
+            await old.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO Customers (Id, Name) VALUES (1, 'Demo');
+                INSERT INTO Devices (Id, CustomerId, Model) VALUES (1, 1, 'Demo cihaz');
+                INSERT INTO ServiceRequests (Id, DeviceId, FaultDescription, ReceivedAt, Status, RepairNote)
+                VALUES (1, 1, 'Görüntü yok', {ReceivedAt.UtcTicks}, 3, 'Kablo takıldı'),
+                       (2, 1, 'Görüntü kesilmesi', {ReceivedAt.UtcTicks}, 3, 'Bağlantı düzeltildi');
+                INSERT INTO ServiceStatusChanges (Id, ServiceRequestId, Status, ChangedAt)
+                VALUES (1, 1, 1, {ReceivedAt.UtcTicks}), (2, 1, 2, {InspectedAt.UtcTicks}), (3, 1, 3, {repairedAt.UtcTicks}),
+                       (4, 2, 1, {ReceivedAt.UtcTicks}), (5, 2, 2, {InspectedAt.UtcTicks}), (6, 2, 3, {repairedAt.UtcTicks});
+                INSERT INTO QualityChecks (ServiceRequestId, Passed, Note, CheckedAt)
+                VALUES (1, 1, 'Görüntü testi geçti', {checkedAt.UtcTicks}), (2, 0, 'Kesinti tekrarlandı', {checkedAt.UtcTicks});
+                """);
+        }
+
+        await using var upgraded = database.Open();
+        await upgraded.Database.MigrateAsync();
+        var workspace = new QualityWorkspace(upgraded, new FixedClock(checkedAt));
+        var ready = await workspace.LoadAsync(1);
+        Assert.Equal("Kablo takıldı", Assert.Single(ready.Repairs).RepairNote);
+        var check = Assert.Single(ready.Checks);
+        Assert.Equal(3, check.RepairStatusChangeId);
+        Assert.Empty(check.Items);
+        Assert.True(await Intake(upgraded, checkedAt).DeliverAsync("RT-000001"));
+
+        var failed = await workspace.LoadAsync(2);
+        Assert.True(failed.CanReopen);
+        Assert.Equal(6, Assert.Single(failed.Checks).RepairStatusChangeId);
+        await workspace.ReopenForRepairAsync(2);
+        Assert.Equal(ServiceStatus.Rework, (await Intake(upgraded, checkedAt).FindAsync("RT-000002"))?.Status);
     }
 
     [Fact]
@@ -620,6 +682,9 @@ public sealed class ServiceIntakeTests
 
     private static ServiceIntake Intake(RepairTwinDbContext db, DateTimeOffset now) =>
         new(new SqliteServiceRequestStore(db), new FixedClock(now));
+
+    private static QualityTestInput[] TestResults(FaultCategory? category = null, QualityTestKind? failed = null) =>
+        QualityChecklist.For(category).Select(test => new QualityTestInput(test.Kind, test.Kind != failed)).ToArray();
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {

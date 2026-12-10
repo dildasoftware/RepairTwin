@@ -129,14 +129,40 @@ namespace RepairTwin.Data.Migrations
                     b.Property<bool>("Passed")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("RepairStatusChangeId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("ServiceRequestId")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("RepairStatusChangeId");
+
                     b.HasIndex("ServiceRequestId");
 
                     b.ToTable("QualityChecks");
+                });
+
+            modelBuilder.Entity("RepairTwin.Core.QualityCheckItem", b =>
+                {
+                    b.Property<int>("QualityCheckId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Passed")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("QualityCheckId", "Kind");
+
+                    b.ToTable("QualityCheckItems", (string)null);
                 });
 
             modelBuilder.Entity("RepairTwin.Core.QuoteLine", b =>
@@ -243,6 +269,10 @@ namespace RepairTwin.Data.Migrations
 
                     b.Property<long>("ChangedAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("RepairNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("ServiceRequestId")
                         .HasColumnType("INTEGER");
@@ -417,9 +447,23 @@ namespace RepairTwin.Data.Migrations
 
             modelBuilder.Entity("RepairTwin.Core.QualityCheck", b =>
                 {
+                    b.HasOne("RepairTwin.Core.ServiceStatusChange", null)
+                        .WithMany()
+                        .HasForeignKey("RepairStatusChangeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("RepairTwin.Core.ServiceRequest", null)
                         .WithMany()
                         .HasForeignKey("ServiceRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RepairTwin.Core.QualityCheckItem", b =>
+                {
+                    b.HasOne("RepairTwin.Core.QualityCheck", null)
+                        .WithMany("Items")
+                        .HasForeignKey("QualityCheckId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -497,6 +541,11 @@ namespace RepairTwin.Data.Migrations
                         .HasForeignKey("TechnicianId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("RepairTwin.Core.QualityCheck", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("RepairTwin.Core.ServiceQuote", b =>

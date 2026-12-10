@@ -60,6 +60,7 @@ public sealed class RepairTwinDbContext(DbContextOptions<RepairTwinDbContext> op
         var history = modelBuilder.Entity<ServiceStatusChange>();
         history.ToTable("ServiceStatusChanges");
         history.Property(change => change.ChangedAt).HasConversion(utcTimestamp);
+        history.Property(change => change.RepairNote).HasMaxLength(ServiceRequest.RepairNoteLimit);
 
         var technicians = modelBuilder.Entity<Technician>();
         technicians.Property(technician => technician.Name).HasMaxLength(Technician.NameLimit);
@@ -112,6 +113,14 @@ public sealed class RepairTwinDbContext(DbContextOptions<RepairTwinDbContext> op
         checks.Property(check => check.Note).HasMaxLength(QualityCheck.NoteLimit);
         checks.Property(check => check.CheckedAt).HasConversion(utcTimestamp);
         checks.HasOne<ServiceRequest>().WithMany().HasForeignKey(check => check.ServiceRequestId).OnDelete(DeleteBehavior.Restrict);
+        checks.HasOne<ServiceStatusChange>().WithMany().HasForeignKey(check => check.RepairStatusChangeId).OnDelete(DeleteBehavior.Restrict);
+        checks.HasMany(check => check.Items).WithOne().HasForeignKey(item => item.QualityCheckId).OnDelete(DeleteBehavior.Restrict);
+        checks.Navigation(check => check.Items).HasField("_items").UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        var checkItems = modelBuilder.Entity<QualityCheckItem>();
+        checkItems.ToTable("QualityCheckItems");
+        checkItems.HasKey(item => new { item.QualityCheckId, item.Kind });
+        checkItems.Property(item => item.Label).HasMaxLength(120);
 
         var warranties = modelBuilder.Entity<ServiceWarranty>();
         warranties.HasKey(warranty => warranty.ServiceRequestId);

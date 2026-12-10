@@ -73,7 +73,7 @@ public sealed class WorkOrder
         Revision++;
     }
 
-    public static bool CanPlan(ServiceStatus status) => status is ServiceStatus.Received or ServiceStatus.UnderInspection;
+    public static bool CanPlan(ServiceStatus status) => status is ServiceStatus.Received or ServiceStatus.UnderInspection or ServiceStatus.Rework;
 
     public static bool IsOverdue(ServiceStatus status, DateOnly? targetDate, DateOnly today) =>
         CanPlan(status) && targetDate < today;
