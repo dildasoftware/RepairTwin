@@ -32,7 +32,7 @@ public sealed class WorkshopReports(RepairTwinDbContext db, TimeProvider clock)
         var overdueCount = await (from order in db.WorkOrders
                                   join request in db.ServiceRequests on order.ServiceRequestId equals request.Id
                                   where order.TargetDate < today &&
-                                      (request.Status == ServiceStatus.Received || request.Status == ServiceStatus.UnderInspection)
+                                      (request.Status == ServiceStatus.Received || request.Status == ServiceStatus.UnderInspection || request.Status == ServiceStatus.Rework)
                                   select request.Id).CountAsync(cancellationToken);
         var completed = await (from delivery in deliveries
                                where delivery.ChangedAt >= start && delivery.ChangedAt < end

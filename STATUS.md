@@ -1,6 +1,6 @@
 # RepairTwin AI — Güncel durum
 
-**10 Aralık 2026 · RT-012’ye kadar ürün kapsamı uygulandı**
+**10 Aralık 2026 · Yeniden onarım ve kontrol listesi eklendi**
 
 - Beş fiziksel sayfalık orijinal föy okundu. Kaynak `C:\Users\hp\Downloads\Donem_Projesi_Foyu.pdf`. Zorunlu koşullar ve beklenen kanıtlar [föy eşlemesinde](docs/TRACEABILITY.md), ilk mimari ve iş kuralları [akademik sürüm tasarımında](docs/DESIGN.md) kayıtlı.
 - **RT-002 tamamlandı.** [C# iş kuralları](src/RepairTwin.Core/ServiceIntake.cs), [EF Core SQLite veri katmanı](src/RepairTwin.Data/RepairTwinDbContext.cs) ve ilk migration eklendi. Müşteri ve cihaza bağlı servis kaydı takip numarasıyla açılıp bulunabiliyor. `Alındı → İnceleniyor` geçişi tarihçeyle birlikte kaydediliyor.
@@ -14,6 +14,7 @@
 - **RT-010 uygulandı.** [Parça kataloğu](src/RepairTwin.Desktop/InventoryForm.cs), stok girişi, iş emrine ayırma, çözme, tüketim ve iade hareketleri eklendi. Açık rezervasyon onarımın tamamlanmasını engeller. [Kalite kontrol](src/RepairTwin.Desktop/QualityForm.cs) geçmişi saklanır. Son kontrol başarılı olduğunda teslim edilebilir. `AddInventoryAndQualityChecks` migration’ı önceki servis kayıtlarını korur.
 - **RT-011 uygulandı.** [Cihaz geçmişi](src/RepairTwin.Desktop/ServiceHistoryForm.cs) önceki kayıtları ve onarım notlarını listeler. Teslim edilmiş onarımın garanti bitişi ile sonraki açık kabulün gerekçeli garanti bağlantısı saklanır. [Atölye raporları](src/RepairTwin.Desktop/WorkshopReportForm.cs) model ve arıza kategorisine göre kabulleri ve önceki onarımı gösterir. Açık iş, gecikme, dönem teslimi ve ortalama teslim süresi hesaplanır.
 - **RT-012 uygulandı.** Rapordaki tekrar satırından [iki kaynak kaydı karşılaştıran AI incelemesi](src/RepairTwin.Data/OllamaServiceSummary.cs) açılabiliyor. Kayıt ilişkisi sorguda tekrar doğrulanıyor. Yerel modelin girdisi takip numarası ve kısa teknik alıntılarla sınırlı. İnceleme sonucu veritabanına yazılmıyor.
+- **RT-013 uygulandı.** [Arıza kategorisine bağlı kontrol listesi](src/RepairTwin.Core/QualityChecklist.cs) her adımın sonucunu saklar. Başarısız testten sonra cihaz atölyeye alınır. Her yeni onarım, önceki onarım notu ve kontrol geçmişiyle birlikte görünür. Teslim yalnızca son onarımın başarılı kontrolüyle yapılır.
 
 ## Son doğrulama
 
@@ -28,6 +29,8 @@
 - Son `dotnet build -c Release --no-restore` sıfır hata ve `DX1000` ile `DX1001` uyarılarıyla tamamlandı. `dotnet test -c Release --no-restore --no-build` ile **30 test geçti**. `dotnet ef migrations has-pending-model-changes --no-build` bekleyen model değişikliği bulmadı. Yerel `gemma3:4b`, sentetik `RT-000002` ve `RT-000001` kayıtları için iki kaynak numarasını içeren tamamlanmış Türkçe inceleme üretti. Metin sınırında kesilen yanıtın reddi otomatik teste eklendi.
 - `git clone --local --no-hardlinks` ile `8230821` temiz bir yerel klasöre alındı. Yerel NuGet önbelleğiyle `dotnet restore`, Release derlemesi ve **30 test** başarılı oldu. Klonda başta ve sonda takip edilen dosyalarda değişiklik görülmedi.
 - Yeni formlar için sentetik SQLite dosyası hazırlayan ayrı Windows denemesi `About DevExpress` lisans penceresinde bekledi. Bu formlarda canlı tıklama provasının ve güncel ekran görüntülerinin alınması teslim ortamına kaldı.
+- RT-013 öncesi `395e242` temiz klonda sıfır hata ve iki lisans uyarısıyla derlendi. `dotnet test -c Release --no-build --no-restore` ile 30 test geçti. Ayrı sentetik SQLite dosyasında Windows’tan kalite kontrolü ve teslim kaydedildi. Teslim durumu ve yerel Gemma özeti canlı görüldü.
+- RT-013 için `dotnet ef migrations add TrackRepairAttemptsAndQualityChecklist`, Release derlemesi ve `dotnet test -c Release --no-build --no-restore` çalıştırıldı. Derleme sıfır hata ve iki lisans uyarısıyla tamamlandı. **31 test geçti.** Önceki şemadan başarılı ve başarısız kontrollerin geçişi, aynı zaman damgalı farklı onarımlarda eski kontrolün teslimi açmaması ve önceki notların korunması doğrulandı. Windows’ta yeni kontrol listesi ve eksik adımların reddi görüldü.
 
 ## Araç zinciri
 
@@ -35,8 +38,8 @@
 - DevExpress deneme bildirimi önce 16 Aralık, 10 Aralık’taki açılışta 17 Aralık 2026 tarihini gösterdi. Akademik teslim son günü 16 Aralık. Teslim ortamında geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu doğrulanacak. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
 - Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. Yerel depoya GitHub uzak deposu eklenmemiş.
 
-## Sıradaki görev — teslim provası
+## Sıradaki görev — cihaz kabul koşulu
 
-Teslim bilgisayarında Visual Studio 2026 ve geçerli DevExpress anahtarıyla temiz klondan açılış ile Designer kontrolünü yap ve canlı demo kılavuzunu baştan sona uygula. Bu prova yeni formlarda kullanıcı etkileşimini de kapsar.
+Kabulde fiziksel durumu ve teslim alınan aksesuarları kaydet. Bu kayıt cihazın servise giriş anındaki bilgiyi saklayacak ve sonraki kabul fişine temel olacak. [Ürün incelemesi](ROADMAP.md#teknik-servis-yazılımlarından-geliştirme-adayları)
 
-Teslim raporunda öğrenci numarası ve GitHub adresi, GitHub’da öğretim elemanı erişimi ve konu kotası teyidi açık.
+Teslim bilgisayarında Visual Studio 2026, geçerli DevExpress anahtarı, Designer ve tam akış provası ile GitHub erişimi, öğrenci numarası ve konu kotası teyidi açık.

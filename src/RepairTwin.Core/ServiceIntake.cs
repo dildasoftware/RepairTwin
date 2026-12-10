@@ -67,7 +67,7 @@ public sealed class ServiceIntake(IServiceRequestStore store, TimeProvider clock
             if (request.Status == ServiceStatus.Repaired)
             {
                 var check = await store.FindLatestQualityCheckAsync(request.Id, cancellationToken);
-                if (check is not { Passed: true })
+                if (check is not { Passed: true } || !request.IsCurrentRepairCheck(check))
                 {
                     throw new InvalidOperationException("Teslimden önce başarılı bir kalite kontrolü kaydedin.");
                 }

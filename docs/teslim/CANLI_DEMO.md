@@ -25,7 +25,7 @@ dotnet run --project src/RepairTwin.Desktop -c Release --no-build
 | 0:00–0:45 | Uygulamayı aç. **Müşteri ekle** ile `Demo Müşteri` ve **Cihaz ekle** ile `Deneme Dizüstü` kaydet. | Müşteri ile cihaz arasında bire çok ilişki var. Marka ve model zorunlu, seri numarası isteğe bağlı. |
 | 0:45–1:30 | Cihazı listede seç ve seri numarasını `DEMO-001` olarak düzenle. Servis kaydı açmadan önce eklediğin ikinci bir deneme cihazını sil. | Cihaz üzerinde ekleme, okuma, güncelleme ve silme aynı senaryoda gösteriliyor. |
 | 1:30–2:20 | İlk cihazı seç. `Cihaz açılıyor, ekran görüntü vermiyor.` açıklamasıyla kayıt oluştur. Takip numarasıyla ara. **İş emri** sekmesinde bir deneme teknisyeni seç, önceliği belirle ve `Ekran bağlantısı kontrol edilecek.` teşhisini kaydet. Kayıt detayına dönüp **İncelemeyi başlat** düğmesini kullan. | İş emri servis kaydına, atama teknisyen tablosuna bağlanır. Her durum değişikliği kayıt geçmişine eklenir. |
-| 2:20–3:10 | Boş onarım notuyla **Onarımı tamamla** düğmesini dene. `Ekran kablosu değiştirildi. Görüntü testi tamamlandı.` yazıp tekrar kullan. **Kalite kontrol** ekranında başarılı sonucu kaydet. **Teslim et** işlemini onayla. | `ServiceRequest` izin verilen sırayı denetler. Teslim için son kalite kontrol başarılı olmalıdır. Olumsuz giriş geçmişe yazılmaz. |
+| 2:20–3:10 | Boş onarım notuyla **Onarımı tamamla** düğmesini dene. `Ekran kablosu değiştirildi.` yazıp tekrar kullan. **Kalite kontrol** listesindeki tüm adımlar için **Geçti** seç ve **Kontrolü kaydet**. **Teslim et** işlemini onayla. | `ServiceRequest` izin verilen sırayı denetler. Teslim için son onarıma ait kontroldeki tüm adımlar başarılı olmalıdır. |
 | 3:10–4:15 | **AI özeti** düğmesine bas. Çıktıyı göster. | Şikâyet ve onarım notu bu bilgisayardaki Ollama modeline gider. Özet, personele inceleme için gösterilir. |
 | 4:15–5:30 | Kayıt detayında geçmişi, sol bölümde açık ve teslim edilen iş sayılarını göster. **Teslim edilenler** filtresini seç. Uygulamayı aynı SQLite yoluyla yeniden aç. GitHub deposunu, README’yi ve test sonucunu göster. | WinForms arayüzü, C# iş kuralları ve EF Core veri erişimi ayrı sorumluluklar taşır. Kayıt yeniden açılışta korunur. |
 
@@ -42,7 +42,9 @@ Onarımı tamamlamadan önce kaydedilmiş iş emrindeki **Teklifler** bölümün
 
 ## Stok ve kalite kontrol gösterimi
 
-Genişletilmiş provada onarımdan önce **Parça stoku** ekranında `KBL-01` kodlu **Ekran kablosu** için üç adet giriş yap. Kaydedilmiş iş emrinde **Parçalar** düğmesine bas. Dört adet ayırmayı dene ve kullanılabilir stoğun aynı kaldığını göster. İki adet ayırıp birini **Kullan** ile tüket, kalan rezervasyonu çöz. Fiziksel stok iki, bu işte kullanılan adet bir görünür. Onarımı tamamlayıp kalite kontrolünde `Görüntü kesintisi sürüyor.` bulgusuyla başarısız sonucu kaydet. Teslimin reddedildiğini göster. `Görüntü ve bağlantı testi geçti.` bulgusuyla başarılı kontrol kaydet ve teslimi onayla.
+Genişletilmiş provada onarımdan önce **Parça stoku** ekranında `KBL-01` kodlu **Ekran kablosu** için üç adet giriş yap. Kaydedilmiş iş emrinde **Parçalar** düğmesine bas. Dört adet ayırmayı dene ve kullanılabilir stoğun aynı kaldığını göster. İki adet ayırıp birini **Kullan** ile tüket, kalan rezervasyonu çöz. Fiziksel stok iki, bu işte kullanılan adet bir görünür.
+
+İş emrinin kategorisini onarım öncesinde **Görüntü** olarak seç. İlk onarımdan sonra **Görüntü kararlılığı** satırında **Kaldı** seç ve `Görüntü kesintisi sürüyor.` bulgusunu kaydet. Diğer adımları da sonuçlandır. Teslimin reddedildiğini göster. Kalite penceresinde **Atölyeye geri al** düğmesine bas. Kayıt detayında `Konnektör sabitlendi.` notuyla yeni onarımı tamamla. Başarılı ikinci kontrolü kaydet ve geçmişte ilk onarım ile başarısız testin durduğunu göster. Teslimi onayla.
 
 ## Garanti ve tekrar eden arıza gösterimi
 

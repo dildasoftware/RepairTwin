@@ -9,7 +9,7 @@ public sealed class WorkshopWorkspace(RepairTwinDbContext db)
         (from order in db.WorkOrders
          join request in db.ServiceRequests on order.ServiceRequestId equals request.Id
          where order.ServiceRequestId == workOrderId &&
-            (request.Status == ServiceStatus.Received || request.Status == ServiceStatus.UnderInspection)
+            (request.Status == ServiceStatus.Received || request.Status == ServiceStatus.UnderInspection || request.Status == ServiceStatus.Rework)
          select order.ServiceRequestId).AnyAsync(cancellationToken);
 
     public Task<List<Technician>> ListTechniciansAsync(CancellationToken cancellationToken = default) =>

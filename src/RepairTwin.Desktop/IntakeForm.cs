@@ -74,12 +74,21 @@ internal sealed partial class IntakeForm : XtraForm
                 form.ShowDialog(this);
             }
         };
-        qualityButton.Click += (_, _) =>
+        qualityButton.Click += async (_, _) =>
         {
             if (selectedRequest is { } request)
             {
                 using var form = new QualityForm(options, request.Id, request.TrackingNumber);
                 form.ShowDialog(this);
+                if (form.ServiceChanged)
+                {
+                    await RunAsync(async workspace =>
+                    {
+                        await ReloadRequestsAsync(workspace, request.TrackingNumber);
+                        await ShowDetailsAsync(workspace, await workspace.Intake.FindAsync(request.TrackingNumber));
+                        SetMessage($"{request.TrackingNumber} yeniden onarım için atölyeye alındı.");
+                    });
+                }
             }
         };
         deviceHistoryButton.Click += (_, _) =>
@@ -273,7 +282,7 @@ internal sealed partial class IntakeForm : XtraForm
             return Task.CompletedTask;
         }
 
-        if (current.Status == ServiceStatus.UnderInspection && string.IsNullOrWhiteSpace(repairNoteInput.Text))
+        if (current.Status is (ServiceStatus.UnderInspection or ServiceStatus.Rework) && string.IsNullOrWhiteSpace(repairNoteInput.Text))
         {
             SetMessage("Onarım notunu girin.", isError: true);
             repairNoteInput.Focus();
@@ -294,7 +303,7 @@ internal sealed partial class IntakeForm : XtraForm
             var updated = current.Status switch
             {
                 ServiceStatus.Received => await workspace.Intake.BeginInspectionAsync(trackingNumber),
-                ServiceStatus.UnderInspection => await workspace.Intake.CompleteRepairAsync(trackingNumber, repairNoteInput.Text),
+                ServiceStatus.UnderInspection or ServiceStatus.Rework => await workspace.Intake.CompleteRepairAsync(trackingNumber, repairNoteInput.Text),
                 ServiceStatus.Repaired => await workspace.Intake.DeliverAsync(trackingNumber),
                 _ => false
             };
@@ -406,7 +415,7 @@ internal sealed partial class IntakeForm : XtraForm
         detailStatus.Text = request is null ? string.Empty : StatusText(request.Status);
         detailReceived.Text = request is null ? string.Empty : $"Kabul  {LocalTime(request.ReceivedAt)}";
         detailFault.Text = request?.FaultDescription ?? string.Empty;
-        repairNoteInput.Text = request?.RepairNote ?? string.Empty;
+        repairNoteInput.Text = request?.Status == ServiceStatus.Rework ? string.Empty : request?.RepairNote ?? string.Empty;
         workOrderNumber.Text = request?.TrackingNumber ?? "Servis kaydı seçin";
         ApplyWorkOrder();
         historyList.Items.Clear();
@@ -533,14 +542,14 @@ internal sealed partial class IntakeForm : XtraForm
         saveWorkOrderButton.Enabled = canPlan;
         quoteButton.Enabled = selectedWorkOrder is not null;
         workPartsButton.Enabled = selectedWorkOrder is not null;
-        qualityButton.Enabled = status is ServiceStatus.Repaired or ServiceStatus.Delivered;
+        qualityButton.Enabled = status is ServiceStatus.Repaired or ServiceStatus.Delivered or ServiceStatus.Rework;
         deviceHistoryButton.Enabled = selectedRequest is not null;
-        repairNoteInput.Properties.ReadOnly = status != ServiceStatus.UnderInspection;
-        advanceButton.Enabled = status is ServiceStatus.Received or ServiceStatus.UnderInspection or ServiceStatus.Repaired;
+        repairNoteInput.Properties.ReadOnly = status is not (ServiceStatus.UnderInspection or ServiceStatus.Rework);
+        advanceButton.Enabled = status is ServiceStatus.Received or ServiceStatus.UnderInspection or ServiceStatus.Repaired or ServiceStatus.Rework;
         summaryButton.Enabled = selectedRequest is not null && !summarizing;
         advanceButton.Text = status switch
         {
-            ServiceStatus.UnderInspection => "Onarımı tamamla",
+            ServiceStatus.UnderInspection or ServiceStatus.Rework => "Onarımı tamamla",
             ServiceStatus.Repaired => "Teslim et",
             ServiceStatus.Delivered => "Teslim edildi",
             _ => "İncelemeyi başlat"
@@ -560,6 +569,7 @@ internal sealed partial class IntakeForm : XtraForm
     {
         ServiceStatus.Received => "Alındı",
         ServiceStatus.UnderInspection => "İnceleniyor",
+        ServiceStatus.Rework => "Yeniden onarım",
         ServiceStatus.Repaired => "Onarım tamamlandı",
         ServiceStatus.Delivered => "Teslim edildi",
         _ => status.ToString()
