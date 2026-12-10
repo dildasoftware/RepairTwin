@@ -7,6 +7,16 @@ public enum WorkPriority
     Urgent = 3
 }
 
+public enum FaultCategory
+{
+    Display = 1,
+    Power = 2,
+    Connectivity = 3,
+    Mechanical = 4,
+    Software = 5,
+    Other = 6
+}
+
 public sealed class WorkOrder
 {
     public const int DiagnosisLimit = 2000;
@@ -18,16 +28,19 @@ public sealed class WorkOrder
     public WorkPriority Priority { get; private set; }
     public DateOnly? TargetDate { get; private set; }
     public string? Diagnosis { get; private set; }
+    public FaultCategory? Category { get; private set; }
     public int Revision { get; private set; }
 
-    public static WorkOrder Plan(ServiceRequest request, int technicianId, WorkPriority priority, DateOnly? targetDate, string? diagnosis)
+    public static WorkOrder Plan(ServiceRequest request, int technicianId, WorkPriority priority, DateOnly? targetDate,
+        string? diagnosis, FaultCategory? category = null)
     {
         var order = new WorkOrder(request.Id);
-        order.Update(request, technicianId, priority, targetDate, diagnosis);
+        order.Update(request, technicianId, priority, targetDate, diagnosis, category);
         return order;
     }
 
-    public void Update(ServiceRequest request, int technicianId, WorkPriority priority, DateOnly? targetDate, string? diagnosis)
+    public void Update(ServiceRequest request, int technicianId, WorkPriority priority, DateOnly? targetDate,
+        string? diagnosis, FaultCategory? category = null)
     {
         if (request.Id <= 0 || request.Id != ServiceRequestId)
         {
@@ -46,12 +59,17 @@ public sealed class WorkOrder
         {
             throw new ArgumentOutOfRangeException(nameof(targetDate), "Hedef tarih kabul gününden önce olamaz.");
         }
+        if (category is { } value && !Enum.IsDefined(value))
+        {
+            throw new ArgumentOutOfRangeException(nameof(category), "Geçerli bir arıza kategorisi seçin.");
+        }
 
         var note = TextField.Optional(diagnosis, DiagnosisLimit, nameof(diagnosis));
         TechnicianId = technicianId;
         Priority = priority;
         TargetDate = targetDate;
         Diagnosis = note;
+        Category = category;
         Revision++;
     }
 

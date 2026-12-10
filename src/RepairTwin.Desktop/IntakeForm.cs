@@ -61,6 +61,11 @@ internal sealed partial class IntakeForm : XtraForm
             using var form = new InventoryForm(options);
             form.ShowDialog(this);
         };
+        reportButton.Click += (_, _) =>
+        {
+            using var form = new WorkshopReportForm(options);
+            form.ShowDialog(this);
+        };
         workPartsButton.Click += (_, _) =>
         {
             if (selectedRequest is { } request && selectedWorkOrder is not null)
@@ -74,6 +79,14 @@ internal sealed partial class IntakeForm : XtraForm
             if (selectedRequest is { } request)
             {
                 using var form = new QualityForm(options, request.Id, request.TrackingNumber);
+                form.ShowDialog(this);
+            }
+        };
+        deviceHistoryButton.Click += (_, _) =>
+        {
+            if (selectedRequest is { } request)
+            {
+                using var form = new ServiceHistoryForm(options, request.Id, request.TrackingNumber);
                 form.ShowDialog(this);
             }
         };
@@ -412,6 +425,7 @@ internal sealed partial class IntakeForm : XtraForm
     {
         technicianSelect.EditValue = selectedWorkOrder?.TechnicianId;
         workPrioritySelect.SelectedIndex = (int)(selectedWorkOrder?.Priority ?? WorkPriority.Normal) - 1;
+        categorySelect.SelectedIndex = selectedWorkOrder?.Category is { } category ? (int)category : 0;
         targetDateInput.EditValue = selectedWorkOrder?.TargetDate?.ToDateTime(TimeOnly.MinValue);
         diagnosisInput.Text = selectedWorkOrder?.Diagnosis ?? string.Empty;
     }
@@ -455,10 +469,11 @@ internal sealed partial class IntakeForm : XtraForm
 
         var targetDate = targetDateInput.EditValue is DateTime date ? DateOnly.FromDateTime(date) : (DateOnly?)null;
         var priority = (WorkPriority)(workPrioritySelect.SelectedIndex + 1);
+        var category = categorySelect.SelectedIndex > 0 ? (FaultCategory?)categorySelect.SelectedIndex : null;
         return RunAsync(async workspace =>
         {
             selectedWorkOrder = await workspace.Workshop.SaveWorkOrderAsync(request.Id, technicianId, priority,
-                targetDate, diagnosisInput.Text, selectedWorkOrder?.Revision);
+                targetDate, diagnosisInput.Text, selectedWorkOrder?.Revision, category);
             ApplyWorkOrder();
             await ReloadRequestsAsync(workspace, request.TrackingNumber);
             SetMessage($"{request.TrackingNumber} iş emri kaydedildi.");
@@ -503,6 +518,7 @@ internal sealed partial class IntakeForm : XtraForm
         UseWaitCursor = busy;
         workspaceLayout.Enabled = ready && !busy;
         inventoryButton.Enabled = ready && !busy;
+        reportButton.Enabled = ready && !busy;
         newDeviceButton.Enabled = CustomerId.HasValue;
         deviceSelect.Enabled = CustomerId.HasValue;
         editDeviceButton.Enabled = DeviceId.HasValue;
@@ -511,12 +527,14 @@ internal sealed partial class IntakeForm : XtraForm
         var canPlan = status.HasValue && WorkOrder.CanPlan(status.Value);
         technicianSelect.Properties.ReadOnly = !canPlan;
         workPrioritySelect.Properties.ReadOnly = !canPlan;
+        categorySelect.Properties.ReadOnly = !canPlan;
         targetDateInput.Properties.ReadOnly = !canPlan;
         diagnosisInput.Properties.ReadOnly = !canPlan;
         saveWorkOrderButton.Enabled = canPlan;
         quoteButton.Enabled = selectedWorkOrder is not null;
         workPartsButton.Enabled = selectedWorkOrder is not null;
         qualityButton.Enabled = status is ServiceStatus.Repaired or ServiceStatus.Delivered;
+        deviceHistoryButton.Enabled = selectedRequest is not null;
         repairNoteInput.Properties.ReadOnly = status != ServiceStatus.UnderInspection;
         advanceButton.Enabled = status is ServiceStatus.Received or ServiceStatus.UnderInspection or ServiceStatus.Repaired;
         summaryButton.Enabled = selectedRequest is not null && !summarizing;

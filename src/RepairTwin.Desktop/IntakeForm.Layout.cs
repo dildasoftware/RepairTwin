@@ -34,6 +34,8 @@ internal sealed partial class IntakeForm
     private readonly LabelControl workOrderNumber = Label("Servis kaydı seçin", 17, Ink, bold: true);
     private readonly LookUpEdit technicianSelect = Lookup("Teknisyen", nameof(TechnicianOption.DisplayName), nameof(TechnicianOption.Id));
     private readonly ComboBoxEdit workPrioritySelect = Choice("Öncelik", "Normal", "Yüksek", "Acil");
+    private readonly ComboBoxEdit categorySelect = Choice("Arıza kategorisi",
+        [WorkshopReportForm.CategoryText(null), .. Enum.GetValues<FaultCategory>().Select(category => WorkshopReportForm.CategoryText(category))]);
     private readonly DateEdit targetDateInput = new() { AccessibleName = "Hedef onarım tarihi", Dock = DockStyle.Fill };
     private readonly MemoEdit diagnosisInput = new() { AccessibleName = "Teşhis notu", Dock = DockStyle.Fill };
     private readonly SimpleButton newTechnicianButton = Button("Teknisyen ekle");
@@ -41,7 +43,9 @@ internal sealed partial class IntakeForm
     private readonly SimpleButton quoteButton = Button("Teklifler");
     private readonly SimpleButton workPartsButton = Button("Parçalar");
     private readonly SimpleButton inventoryButton = Button("Parça stoku");
+    private readonly SimpleButton reportButton = Button("Raporlar");
     private readonly SimpleButton qualityButton = Button("Kalite kontrol");
+    private readonly SimpleButton deviceHistoryButton = Button("Cihaz geçmişi");
     private readonly LookUpEdit customerSelect = Lookup("Müşteri", nameof(Customer.Name), nameof(Customer.Id));
     private readonly LookUpEdit deviceSelect = Lookup("Cihaz", nameof(DeviceOption.DisplayName), nameof(DeviceOption.Id));
     private readonly SimpleButton newCustomerButton = Button("Müşteri ekle");
@@ -72,10 +76,13 @@ internal sealed partial class IntakeForm
         var heading = Column(Canvas, Padding.Empty, 23, 42);
         heading.Controls.Add(Label("RepairTwin AI", 10, Accent, bold: true), 0, 0);
         heading.Controls.Add(Label("Atölye yönetimi", 24, Ink, bold: true), 0, 1);
-        var header = FieldAndButton(heading, inventoryButton, 122);
-        inventoryButton.Dock = DockStyle.None;
-        inventoryButton.Anchor = AnchorStyles.Right;
-        inventoryButton.Size = new Size(112, 34);
+        var header = FieldAndButton(FieldAndButton(heading, inventoryButton, 122), reportButton, 102);
+        foreach (var button in new[] { inventoryButton, reportButton })
+        {
+            button.Dock = DockStyle.None;
+            button.Anchor = AnchorStyles.Right;
+            button.Size = new Size(button == inventoryButton ? 112 : 92, 34);
+        }
         root.Controls.Add(header, 0, 0);
 
         workspaceLayout.Dock = DockStyle.Fill;
@@ -193,7 +200,7 @@ internal sealed partial class IntakeForm
         repairNoteInput.Properties.NullValuePrompt = "Yapılan işlemi yazın";
         historyList.Dock = DockStyle.Fill;
         var details = Column(Color.White, new Padding(14, 10, 14, 14), 37, 25, 24, 24, 69, 25, 68, 25, -1, 48);
-        details.Controls.Add(detailNumber, 0, 0);
+        details.Controls.Add(FieldAndButton(detailNumber, deviceHistoryButton, 116), 0, 0);
         details.Controls.Add(detailStatus, 0, 1);
         details.Controls.Add(detailReceived, 0, 2);
         details.Controls.Add(Label("Arıza açıklaması", 10, Ink, bold: true), 0, 3);
@@ -214,7 +221,7 @@ internal sealed partial class IntakeForm
         targetDateInput.Properties.NullText = "Hedef tarih seçin";
         diagnosisInput.Properties.MaxLength = WorkOrder.DiagnosisLimit;
         diagnosisInput.Properties.NullValuePrompt = "İnceleme bulgusunu ve yapılacak işlemi yazın";
-        var form = Column(Color.White, new Padding(14, 10, 14, 14), 42, 25, 37, 25, 37, 25, 37, 25, -1, 48);
+        var form = Column(Color.White, new Padding(14, 10, 14, 14), 42, 25, 37, 25, 37, 25, 37, 25, 37, 25, -1, 48);
         form.Controls.Add(workOrderNumber, 0, 0);
         form.Controls.Add(Label("Sorumlu teknisyen", 10, Ink, bold: true), 0, 1);
         form.Controls.Add(FieldAndButton(technicianSelect, newTechnicianButton, 110), 0, 2);
@@ -222,9 +229,11 @@ internal sealed partial class IntakeForm
         form.Controls.Add(workPrioritySelect, 0, 4);
         form.Controls.Add(Label("Hedef onarım tarihi (isteğe bağlı)", 10, Ink, bold: true), 0, 5);
         form.Controls.Add(targetDateInput, 0, 6);
-        form.Controls.Add(Label("Teşhis notu", 10, Ink, bold: true), 0, 7);
-        form.Controls.Add(diagnosisInput, 0, 8);
-        form.Controls.Add(FieldAndButton(FieldAndButton(saveWorkOrderButton, quoteButton, 82), workPartsButton, 84), 0, 9);
+        form.Controls.Add(Label("Arıza kategorisi (isteğe bağlı)", 10, Ink, bold: true), 0, 7);
+        form.Controls.Add(categorySelect, 0, 8);
+        form.Controls.Add(Label("Teşhis notu", 10, Ink, bold: true), 0, 9);
+        form.Controls.Add(diagnosisInput, 0, 10);
+        form.Controls.Add(FieldAndButton(FieldAndButton(saveWorkOrderButton, quoteButton, 82), workPartsButton, 84), 0, 11);
         return form;
     }
 

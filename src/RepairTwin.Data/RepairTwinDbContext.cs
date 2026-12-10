@@ -17,6 +17,8 @@ public sealed class RepairTwinDbContext(DbContextOptions<RepairTwinDbContext> op
     public DbSet<PartAllocation> PartAllocations => Set<PartAllocation>();
     public DbSet<PartStockMovement> PartStockMovements => Set<PartStockMovement>();
     public DbSet<QualityCheck> QualityChecks => Set<QualityCheck>();
+    public DbSet<ServiceWarranty> ServiceWarranties => Set<ServiceWarranty>();
+    public DbSet<WarrantyReturn> WarrantyReturns => Set<WarrantyReturn>();
 
     public static DbContextOptions<RepairTwinDbContext> CreateOptions(string databasePath)
     {
@@ -110,5 +112,18 @@ public sealed class RepairTwinDbContext(DbContextOptions<RepairTwinDbContext> op
         checks.Property(check => check.Note).HasMaxLength(QualityCheck.NoteLimit);
         checks.Property(check => check.CheckedAt).HasConversion(utcTimestamp);
         checks.HasOne<ServiceRequest>().WithMany().HasForeignKey(check => check.ServiceRequestId).OnDelete(DeleteBehavior.Restrict);
+
+        var warranties = modelBuilder.Entity<ServiceWarranty>();
+        warranties.HasKey(warranty => warranty.ServiceRequestId);
+        warranties.HasOne<ServiceRequest>().WithOne().HasForeignKey<ServiceWarranty>(warranty => warranty.ServiceRequestId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        var returns = modelBuilder.Entity<WarrantyReturn>();
+        returns.HasKey(item => item.ServiceRequestId);
+        returns.Property(item => item.Note).HasMaxLength(WarrantyReturn.NoteLimit);
+        returns.HasOne<ServiceRequest>().WithOne().HasForeignKey<WarrantyReturn>(item => item.ServiceRequestId)
+            .OnDelete(DeleteBehavior.Restrict);
+        returns.HasOne<ServiceWarranty>().WithMany().HasForeignKey(item => item.OriginalServiceRequestId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

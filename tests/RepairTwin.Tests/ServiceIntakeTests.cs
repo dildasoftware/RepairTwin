@@ -12,6 +12,99 @@ public sealed class ServiceIntakeTests
     private static readonly DateTimeOffset InspectedAt = ReceivedAt.AddMinutes(15);
 
     [Fact]
+    public async Task WarrantyReturnRequiresAnEarlierDeliveredRepairForTheSameDeviceWithinCoverage()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        var otherDeviceId = await database.SeedDeviceAsync();
+        var deliveredAt = ReceivedAt.AddHours(2);
+        var lastDay = DateOnly.FromDateTime(deliveredAt.AddDays(2).LocalDateTime);
+        int originalId;
+        int returnId;
+        await using (var db = database.Open())
+        {
+            var original = await Intake(db, ReceivedAt).OpenAsync(deviceId, "Görüntü yok.");
+            originalId = original.Id;
+            var histories = new ServiceHistoryWorkspace(db);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => histories.IssueWarrantyAsync(originalId, lastDay));
+            await Intake(db, InspectedAt).BeginInspectionAsync(original.TrackingNumber);
+            await Intake(db, InspectedAt.AddHours(1)).CompleteRepairAsync(original.TrackingNumber, "Kablo değişti.");
+            await new QualityWorkspace(db, new FixedClock(deliveredAt)).RecordAsync(originalId, true, null);
+            await Intake(db, deliveredAt).DeliverAsync(original.TrackingNumber);
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => histories.IssueWarrantyAsync(originalId, lastDay.AddDays(-3)));
+            await histories.IssueWarrantyAsync(originalId, lastDay);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => histories.IssueWarrantyAsync(originalId, lastDay));
+
+            var beforeDelivery = await Intake(db, deliveredAt.AddMinutes(-1)).OpenAsync(deviceId, "Teslimden önce açılan kayıt.");
+            var other = await Intake(db, deliveredAt.AddDays(2)).OpenAsync(otherDeviceId, "Başka cihaz.");
+            var expired = await Intake(db, deliveredAt.AddDays(3)).OpenAsync(deviceId, "Süre dışı kayıt.");
+            var returned = await Intake(db, deliveredAt.AddDays(2)).OpenAsync(deviceId, "Görüntü tekrar kesiliyor.");
+            returnId = returned.Id;
+            foreach (var invalidId in new[] { beforeDelivery.Id, other.Id, expired.Id, originalId })
+            {
+                await Assert.ThrowsAsync<InvalidOperationException>(() => histories.LinkReturnAsync(invalidId, originalId, "Deneme"));
+            }
+            await Assert.ThrowsAsync<ArgumentException>(() => histories.LinkReturnAsync(returnId, originalId, " "));
+            var beforeLink = await histories.LoadAsync(returnId);
+            var eligible = Assert.Single(beforeLink.EarlierServices, item => item.CanLink);
+            Assert.Equal(originalId, eligible.Request.Id);
+            Assert.DoesNotContain(beforeLink.EarlierServices, item => item.Request.Id == other.Id || item.Request.Id == expired.Id);
+            await histories.LinkReturnAsync(returnId, originalId, "Bağlantı arızası doğrulandı.");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => histories.LinkReturnAsync(returnId, originalId, "İkinci bağlantı"));
+        }
+
+        await using var verify = database.Open();
+        var history = await new ServiceHistoryWorkspace(verify).LoadAsync(returnId);
+        var persisted = Assert.IsType<WarrantyReturn>(history.Return);
+        Assert.Equal(originalId, persisted.OriginalServiceRequestId);
+        Assert.Equal("Bağlantı arızası doğrulandı.", persisted.Note);
+        Assert.Equal(lastDay, history.EarlierServices.Single(row => row.Request.Id == originalId).Warranty?.EndsOn);
+        Assert.All(history.EarlierServices, item => Assert.False(item.CanLink));
+    }
+
+    [Fact]
+    public async Task WorkshopReportCountsOnlyCompletedSameDeviceAndCategoryRepairsAsRepeats()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        var otherDeviceId = await database.SeedDeviceAsync();
+        await using var db = database.Open();
+        var workshop = new WorkshopWorkspace(db);
+        var technician = await workshop.AddTechnicianAsync("Demo Teknisyen", null);
+        var original = await Intake(db, ReceivedAt).OpenAsync(deviceId, "Görüntü yok.");
+        await workshop.SaveWorkOrderAsync(original.Id, technician, WorkPriority.Normal, null, "Kablo arızası", null, FaultCategory.Display);
+        await Intake(db, InspectedAt).BeginInspectionAsync(original.TrackingNumber);
+        await Intake(db, ReceivedAt.AddHours(2)).CompleteRepairAsync(original.TrackingNumber, "Kablo değişti.");
+        await new QualityWorkspace(db, new FixedClock(ReceivedAt.AddHours(3))).RecordAsync(original.Id, true, null);
+        await Intake(db, ReceivedAt.AddHours(4)).DeliverAsync(original.TrackingNumber);
+
+        var reopened = await Intake(db, ReceivedAt.AddDays(1)).OpenAsync(deviceId, "Aynı cihazda görüntü kesiliyor.");
+        var otherCategory = await Intake(db, ReceivedAt.AddDays(1)).OpenAsync(deviceId, "Cihaz şarj almıyor.");
+        var otherDevice = await Intake(db, ReceivedAt.AddDays(1)).OpenAsync(otherDeviceId, "Diğer cihazda görüntü yok.");
+        var unclassified = await Intake(db, ReceivedAt.AddDays(1)).OpenAsync(deviceId, "Sınıflandırılmamış arıza.");
+        var target = DateOnly.FromDateTime(reopened.ReceivedAt.LocalDateTime);
+        await workshop.SaveWorkOrderAsync(reopened.Id, technician, WorkPriority.High, target, "Görüntü yolu", null, FaultCategory.Display);
+        await workshop.SaveWorkOrderAsync(otherCategory.Id, technician, WorkPriority.Normal, null, null, null, FaultCategory.Power);
+        await workshop.SaveWorkOrderAsync(otherDevice.Id, technician, WorkPriority.Normal, null, null, null, FaultCategory.Display);
+
+        var reports = new WorkshopReports(db, new FixedClock(ReceivedAt.AddDays(2)));
+        var range = await reports.BuildAsync(target.AddDays(-1), target);
+        Assert.Equal((4, 1, 1), (range.OpenCount, range.OverdueCount, range.DeliveredCount));
+        Assert.Equal(4, range.AverageDeliveryHours);
+        Assert.Equal(5, range.Cases.Count);
+        var repeat = Assert.Single(range.Cases, item => item.PreviousTrackingNumber is not null);
+        Assert.Equal((reopened.TrackingNumber, original.TrackingNumber, FaultCategory.Display, "Görüntü yolu"),
+            (repeat.TrackingNumber, repeat.PreviousTrackingNumber, repeat.Category, repeat.Diagnosis));
+        Assert.Null(range.Cases.Single(item => item.TrackingNumber == unclassified.TrackingNumber).Category);
+        var onTarget = await reports.BuildAsync(target, target);
+        Assert.Equal(4, onTarget.Cases.Count);
+        Assert.Equal(original.TrackingNumber, onTarget.Cases.Single(item => item.TrackingNumber == reopened.TrackingNumber).PreviousTrackingNumber);
+        Assert.Equal(0, onTarget.DeliveredCount);
+        Assert.Null(onTarget.AverageDeliveryHours);
+        await Assert.ThrowsAsync<ArgumentException>(() => reports.BuildAsync(target, target.AddDays(-1)));
+    }
+
+    [Fact]
     public async Task StockMovementsKeepBalancesAndPreventUsingAnotherOrdersReservation()
     {
         await using var database = new TestDatabase();

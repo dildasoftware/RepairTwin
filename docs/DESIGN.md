@@ -33,6 +33,9 @@ erDiagram
     StockPart ||--o{ PartStockMovement : "stok hareketleri"
     WorkOrder o|--o{ PartStockMovement : "hareketin iş emri"
     ServiceRequest ||--o{ QualityCheck : "kontrol geçmişi"
+    ServiceRequest ||--o| ServiceWarranty : "teslim edilen onarımın kapsamı"
+    ServiceRequest ||--o| WarrantyReturn : "garanti bağlantısı"
+    ServiceWarranty ||--o{ WarrantyReturn : "önceki onarım"
 ```
 
 | Kayıt | İlk alanlar ve kurallar |
@@ -42,12 +45,13 @@ erDiagram
 | Servis kaydı | Mevcut bir cihaza bağlanır. Arıza açıklaması zorunlu. Kabul zamanı, takip numarası ve güncel durum gösterilir. |
 | Durum geçmişi | Durum ve UTC zaman damgası saklanır. İlk tarihçe girdisi servis kabulüyle birlikte oluşturulur. |
 | Teknisyen | Ad zorunlu, uzmanlık isteğe bağlı. |
-| İş emri | Tek servis kaydına bağlanır. Sorumlu teknisyen, öncelik, isteğe bağlı hedef tarih ve teşhis notu tutulur. Sürüm numarası eski bir ekranın yeni bilgileri ezmesini engeller. |
+| İş emri | Tek servis kaydına bağlanır. Sorumlu teknisyen, öncelik, isteğe bağlı hedef tarih, arıza kategorisi ve teşhis notu tutulur. Sürüm numarası eski bir ekranın yeni bilgileri ezmesini engeller. |
 | Teklif | İş emrine bağlı sürüm, oluşturma zamanı, müşteri kararı, karar zamanı ve isteğe bağlı karar notu tutulur. Sürüm numarası iş emri içinde benzersizdir. |
 | Teklif kalemi | Parça veya işçilik, açıklama, adet ve kuruş cinsinden birim fiyat. Teklif toplamı kaydedilen kalemlerden hesaplanır. |
 | Stok parçası ve tahsis | Parça kodu benzersizdir. Fiziksel miktardan ayrılan adet çıkarılarak kullanılabilir stok bulunur. İş emri ile parça çiftinde tek tahsis saklanır. |
 | Stok hareketi | İşlem türü, adet, UTC zamanı, parça ve varsa iş emri saklanır. Fiziksel stok ve tahsis, hareketle aynı SQLite işleminde yazılır. |
 | Kalite kontrol | Onarılmış servis kaydına bağlı başarılı veya başarısız sonuç, UTC zamanı ve bulgu. Başarısız kontrolde bulgu zorunludur. |
+| Garanti ve garanti bağlantısı | Başlangıç teslim günüdür. Bitiş günü personel tarafından belirlenir. Açık servis kaydı, gerekçeyle aynı cihazın daha önce teslim edilmiş ve kabul gününde kapsamda olan bir onarımına bağlanabilir. |
 
 ### Servis kabulü ve durum kuralları
 
@@ -60,6 +64,8 @@ erDiagram
 7. Kaydedilen teklif kalemleri sabit kalır. Yeni sürüm, son teklifin kararı kaydedildikten sonra açılabilir. Bir teklifin müşteri kararı bir kez kaydedilir. Son teklif onaylıysa onarım tamamlanabilir. Teklif bulunmayan iş emirlerinde mevcut servis akışı sürer.
 8. Yalnızca kullanılabilir miktar ayrılabilir. Tüketim, ayrılan miktardan ve fiziksel stoktan düşer. Varsa son teklif kullanım öncesinde onaylanmalıdır. Kullanılan adet sınırına kadar iade, açık iş emrinde fiziksel stoğu geri ekler. Rezervasyon bırakılmışsa onarım tamamlanamaz.
 9. Onarımı tamamlanan kayıt birden fazla kalite kontrolden geçebilir. En son kontrol başarılıysa ondan önceye tarihlenmeyen teslim işlemi kaydedilir. Önceki başarısız kontroller geçmişte kalır. Yükseltme, daha önce teslim edilmiş kayıtların durumunu korur.
+10. Garanti kaydı, teslim edilmiş her onarıma en fazla bir kez girilir. Yeni kaydın kabul anı önceki teslimden sonra veya aynı anda olmalıdır ve garanti bitiş günü dahildir. Garanti kaydı ve bağlantı sırasında onarım veya teslim durumu otomatik değişmez.
+11. Rapor dönemi yerel takvim günlerine göre hesaplanır. Kabuller model ve kategoriye göre gruplanır. Her kabul, aynı cihaz ve kategoride kabul anından önce teslim edilmiş en yakın onarıma dayanarak en fazla bir tekrar sayılır. Kategorisiz kabuller ayrı grupta görünür. Ortalama süre, dönem içinde teslim edilen kayıtların kabul anından teslim anına kadar geçen süresidir.
 
 ## OOP ve ders anlatımı
 
