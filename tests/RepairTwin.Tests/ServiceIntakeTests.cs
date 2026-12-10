@@ -102,6 +102,12 @@ public sealed class ServiceIntakeTests
         Assert.Equal(0, onTarget.DeliveredCount);
         Assert.Null(onTarget.AverageDeliveryHours);
         await Assert.ThrowsAsync<ArgumentException>(() => reports.BuildAsync(target, target.AddDays(-1)));
+
+        var evidence = await reports.LoadEvidenceAsync(repeat.Id, original.Id);
+        Assert.Equal("Görüntü yolu", evidence.Current.Diagnosis);
+        Assert.Equal("Kablo değişti.", evidence.Previous.RepairNote);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => reports.LoadEvidenceAsync(otherCategory.Id, original.Id));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => reports.LoadEvidenceAsync(otherDevice.Id, original.Id));
     }
 
     [Fact]

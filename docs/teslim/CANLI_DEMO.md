@@ -47,3 +47,5 @@ Genişletilmiş provada onarımdan önce **Parça stoku** ekranında `KBL-01` ko
 ## Garanti ve tekrar eden arıza gösterimi
 
 İlk kaydın iş emrinde onarımdan önce **Görüntü** kategorisini seç. Teslimden sonra **Cihaz geçmişi** bölümünde ileri bir garanti bitiş günü kaydet. Aynı cihaz için yeni kabul aç ve iş emrine yine **Görüntü** kategorisini ver. Yeni kaydın **Cihaz geçmişi** ekranında önceki onarımı seçip sentetik bir gerekçeyle bağla. **Raporlar** ekranında iki kabul ve bir tekrar gösterildiğini, tekrar kaydının önceki onarım numarasını taşıdığını kontrol et.
+
+Tekrar satırını seç ve **Tekrarı AI ile incele** düğmesine bas. Kaynak numaralarını ve modelin önerdiği kontrolü göster. Gözlemi kayıtlarla karşılaştır, doğrulanması gereken öneriyi personelin değerlendirdiğini açıkla.

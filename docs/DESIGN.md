@@ -31,7 +31,7 @@ erDiagram
     WorkOrder ||--o{ PartAllocation : "ayrılan ve kullanılan"
     StockPart ||--o{ PartAllocation : "iş bazında miktar"
     StockPart ||--o{ PartStockMovement : "stok hareketleri"
-    WorkOrder o|--o{ PartStockMovement : "hareketin iş emri"
+    WorkOrder |o--o{ PartStockMovement : "hareketin iş emri"
     ServiceRequest ||--o{ QualityCheck : "kontrol geçmişi"
     ServiceRequest ||--o| ServiceWarranty : "teslim edilen onarımın kapsamı"
     ServiceRequest ||--o| WarrantyReturn : "garanti bağlantısı"
@@ -80,6 +80,7 @@ erDiagram
 ## AI, test ve teslim kuralları
 
 - Akademik AI işlevi, arıza açıklaması ve teknisyen notundan kısa bir özet üretir. Uygulama müşteri kartını ve iletişim alanlarını model isteğine eklemez. İstek aynı bilgisayardaki Ollama ve `gemma3:4b` modeline gider. Personel özeti inceler. Sağlayıcı hata verdiğinde servis kabulü ve kayıt görüntüleme kullanılabilir kalır. Demo sentetik kayıtlara dayanır.
+- Tekrar incelemesi seçilen kabulü ve rapordaki önceki onarımı yeniden sorgular. Aynı cihaz, kategori ve önceki teslim doğrulandığında model iki takip numarasıyla birlikte şikâyet, teşhis ve onarım notunun en fazla 240 karakterlik bölümlerini alır. Çıktı gözlem ve kontrol önerisi olarak ekranda sunulur. İnceleme işlemi veritabanına yazmaz.
 - Her görev ilgili föy kimliklerini, kabul ölçütünü ve çalıştırılan kontrolleri kaydeder. Bir iş kuralı ve veri katmanı değişikliği testle, ekran değişikliği Windows üzerinde uygulamalı demoyla doğrulanır.
 - Git geçmişi gerçek geliştirme adımlarını gösterir. GitHub’da öğretim elemanının erişimi ve temiz klondan kurulum teslim öncesi kontrol edilir. Örnek veriler sentetik, lisans ve gizli değerler yerel kalır.
 - Rapor, föydeki başlıklarla birlikte veri ve sınıf şemalarını, ekran görüntülerini ve AI kullanımını içerir. Öğrenci servis akışını, kapsüllemeyi ve ilişkileri canlı demoda kendi örneğiyle açıklayabilmeli.

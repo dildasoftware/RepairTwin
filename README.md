@@ -41,6 +41,8 @@ Kayıt detayındaki **Cihaz geçmişi** bölümünde önceki servis kayıtların
 
 Ollama çalışırken `gemma3:4b` modelini hazır bulundur. Model yoksa `ollama pull gemma3:4b` ile indirilebilir. Bir servis kaydının detayında **AI özeti** düğmesine bas. Yerel model yalnızca şikâyet ve onarım notunu alır. Rapor ve canlı demo için sentetik kayıt kullan ve modelin özetini kontrol et. [Ollama Windows belgeleri](https://docs.ollama.com/windows)
 
+**Raporlar** ekranında önceki onarım numarası bulunan bir kayıt seçip **Tekrarı AI ile incele** düğmesine bas. Yerel model seçili iki kaydın teknik notlarını karşılaştırır ve doğrulanabilecek kontroller önerir. Ekran kaynak takip numaralarını gösterir. Rapor, model çalışmadığında da görüntülenebilir.
+
 | Belge | İçerik |
 | --- | --- |
 | [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | Önceki görüşmeler, ürün kapsamı ve teknik karar adayları |

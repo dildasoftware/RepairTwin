@@ -3,8 +3,12 @@ using RepairTwin.Core;
 
 namespace RepairTwin.Data;
 
-public sealed record ReportCase(string TrackingNumber, string DeviceModel, FaultCategory? Category,
-    string? PreviousTrackingNumber, string? Diagnosis, DateTimeOffset ReceivedAt);
+public sealed record ReportCase(int Id, string TrackingNumber, string DeviceModel, FaultCategory? Category,
+    int? PreviousId, string? PreviousTrackingNumber, string? Diagnosis, DateTimeOffset ReceivedAt);
+
+public sealed record RepairEvidence(string TrackingNumber, string Description, string? Diagnosis, string? RepairNote);
+
+public sealed record RecurrenceEvidence(RepairEvidence Current, RepairEvidence Previous);
 
 public sealed record WorkshopReport(int OpenCount, int OverdueCount, int DeliveredCount,
     double? AverageDeliveryHours, List<ReportCase> Cases);
@@ -56,9 +60,32 @@ public sealed class WorkshopReports(RepairTwinDbContext db, TimeProvider clock)
 
         return new WorkshopReport(openCount, overdueCount, completed.Count,
             completed.Count == 0 ? null : completed.Average(item => (item.ChangedAt - item.ReceivedAt).TotalHours),
-            cases.ConvertAll(item => new ReportCase(item.Request.TrackingNumber, item.Model, item.Category,
+            cases.ConvertAll(item => new ReportCase(item.Request.Id, item.Request.TrackingNumber, item.Model, item.Category, item.PreviousRequestId,
                 item.PreviousRequestId is int id ? FormattableString.Invariant($"RT-{id:D6}") : null,
                 item.Diagnosis, item.Request.ReceivedAt)));
+    }
+
+    public async Task<RecurrenceEvidence> LoadEvidenceAsync(int requestId, int previousId, CancellationToken cancellationToken = default)
+    {
+        var entries = await (from request in db.ServiceRequests.AsNoTracking()
+                             join order in db.WorkOrders on request.Id equals order.ServiceRequestId
+                             where (request.Id == requestId || request.Id == previousId) && order.Category != null
+                             select new { Request = request, order.Category, order.Diagnosis }).ToListAsync(cancellationToken);
+        var current = entries.SingleOrDefault(entry => entry.Request.Id == requestId);
+        var previous = entries.SingleOrDefault(entry => entry.Request.Id == previousId);
+        if (requestId == previousId || current is null || previous is null || current.Category != previous.Category ||
+            current.Request.DeviceId != previous.Request.DeviceId ||
+            (current.Request.ReceivedAt == previous.Request.ReceivedAt && previousId >= requestId) ||
+            !await db.Set<ServiceStatusChange>().AnyAsync(change =>
+                change.ServiceRequestId == previousId && change.Status == ServiceStatus.Delivered &&
+                change.ChangedAt <= current.Request.ReceivedAt, cancellationToken))
+        {
+            throw new InvalidOperationException("Tekrar kaydı değişti. Raporu yenileyip kaynakları kontrol edin.");
+        }
+
+        return new RecurrenceEvidence(
+            new RepairEvidence(current.Request.TrackingNumber, current.Request.FaultDescription, current.Diagnosis, current.Request.RepairNote),
+            new RepairEvidence(previous.Request.TrackingNumber, previous.Request.FaultDescription, previous.Diagnosis, previous.Request.RepairNote));
     }
 
     private static DateTimeOffset ToUtc(DateOnly day, TimeZoneInfo zone) =>

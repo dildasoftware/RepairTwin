@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
@@ -12,9 +13,11 @@ namespace RepairTwin.Desktop;
 internal sealed class WorkshopReportForm : XtraForm
 {
     private readonly DbContextOptions<RepairTwinDbContext> options;
+    private readonly OllamaServiceSummary summaries;
     private readonly DateEdit from = new() { Width = 118, AccessibleName = "Rapor başlangıç günü" };
     private readonly DateEdit through = new() { Width = 118, AccessibleName = "Rapor bitiş günü" };
     private readonly SimpleButton refresh = new() { Text = "Raporu göster", Width = 116, Height = 32 };
+    private readonly SimpleButton review = new() { Text = "Tekrarı AI ile incele", Dock = DockStyle.Right, Width = 155 };
     private readonly LabelControl snapshot = new() { Dock = DockStyle.Fill };
     private readonly LabelControl period = new() { Dock = DockStyle.Fill };
     private readonly LabelControl message = new() { Dock = DockStyle.Fill };
@@ -23,10 +26,12 @@ internal sealed class WorkshopReportForm : XtraForm
     private readonly GridControl sources = new() { Dock = DockStyle.Fill, AccessibleName = "Raporun dayandığı servis kayıtları" };
     private readonly GridView sourcesView = new();
     private bool busy;
+    private CancellationTokenSource? activeReview;
 
-    public WorkshopReportForm(DbContextOptions<RepairTwinDbContext> options)
+    public WorkshopReportForm(DbContextOptions<RepairTwinDbContext> options, OllamaServiceSummary summaries)
     {
         this.options = options;
+        this.summaries = summaries;
         Text = "Atölye raporları";
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -40,8 +45,17 @@ internal sealed class WorkshopReportForm : XtraForm
         Shown += async (_, _) => await RefreshAsync();
         refresh.Click += async (_, _) => await RefreshAsync();
         groupsView.FocusedRowChanged += (_, _) => ShowSources();
-        FormClosing += (_, args) => args.Cancel = busy;
+        sourcesView.FocusedRowChanged += (_, _) => UpdateActions();
+        review.Click += async (_, _) => await ReviewAsync();
+        FormClosing += (_, args) =>
+        {
+            args.Cancel = busy && activeReview is null;
+            activeReview?.Cancel();
+        };
+        UpdateActions();
     }
+
+    private SourceRow? SelectedSource => sourcesView.GetFocusedRow() as SourceRow;
 
     private void BuildLayout()
     {
@@ -50,7 +64,7 @@ internal sealed class WorkshopReportForm : XtraForm
             Dock = DockStyle.Fill, Padding = new Padding(18, 12, 18, 10), ColumnCount = 1, RowCount = 9,
             BackColor = Color.FromArgb(245, 248, 250)
         };
-        foreach (var row in new[] { 42, 45, 27, 29, 25, -46, 25, -54, 30 })
+        foreach (var row in new[] { 42, 45, 27, 29, 25, -46, 34, -54, 30 })
         {
             layout.RowStyles.Add(row < 0 ? new RowStyle(SizeType.Percent, -row) : new RowStyle(SizeType.Absolute, row));
         }
@@ -70,7 +84,10 @@ internal sealed class WorkshopReportForm : XtraForm
         groupsView.Columns.AddVisible(nameof(GroupRow.Count), "Kabul adedi").Width = 96;
         groupsView.Columns.AddVisible(nameof(GroupRow.RepeatCount), "Tekrar adedi").Width = 96;
         layout.Controls.Add(groups, 0, 5);
-        layout.Controls.Add(new LabelControl { Text = "Seçili grubun servis kayıtları" }, 0, 6);
+        var sourcesHeader = new Panel { Dock = DockStyle.Fill };
+        sourcesHeader.Controls.Add(new LabelControl { Text = "Seçili grubun servis kayıtları", Dock = DockStyle.Fill });
+        sourcesHeader.Controls.Add(review);
+        layout.Controls.Add(sourcesHeader, 0, 6);
         BindGrid(sources, sourcesView);
         sourcesView.Columns.AddVisible(nameof(SourceRow.TrackingNumber), "Takip no").Width = 110;
         sourcesView.Columns.AddVisible(nameof(SourceRow.Received), "Kabul günü").Width = 108;
@@ -88,7 +105,7 @@ internal sealed class WorkshopReportForm : XtraForm
             return;
         }
         busy = true;
-        refresh.Enabled = false;
+        UpdateActions();
         message.Text = string.Empty;
         try
         {
@@ -115,14 +132,68 @@ internal sealed class WorkshopReportForm : XtraForm
         }
         finally
         {
-            refresh.Enabled = true;
             busy = false;
+            UpdateActions();
         }
     }
 
-    private void ShowSources() => sources.DataSource = (groupsView.GetFocusedRow() as GroupRow)?.Cases.ConvertAll(item =>
-        new SourceRow(item.TrackingNumber, item.ReceivedAt.LocalDateTime.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
-            item.PreviousTrackingNumber ?? "—", item.Diagnosis ?? "—"));
+    private async Task ReviewAsync()
+    {
+        if (busy || SelectedSource is not { Case.PreviousId: int previousId } source)
+        {
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        activeReview = cancellation;
+        busy = true;
+        UpdateActions();
+        message.ForeColor = Color.FromArgb(0, 111, 101);
+        message.Text = $"{source.TrackingNumber} ve {source.PreviousTrackingNumber} yerel modelle inceleniyor.";
+        try
+        {
+            await using var db = new RepairTwinDbContext(options);
+            var evidence = await new WorkshopReports(db, TimeProvider.System).LoadEvidenceAsync(source.Case.Id, previousId, cancellation.Token);
+            var reviewText = await summaries.ReviewRecurrenceAsync(evidence, cancellation.Token);
+            if (!IsDisposed)
+            {
+                message.Text = "İnceleme hazır.";
+                MessageBox.Show(this, $"Kaynak kayıtlar {source.TrackingNumber} ve {source.PreviousTrackingNumber}\n\n{reviewText}",
+                    "Tekrar eden arıza · AI incelemesi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException or SqliteException)
+        {
+            if (!IsDisposed)
+            {
+                message.ForeColor = Color.DarkRed;
+                message.Text = "İnceleme alınamadı. Raporu yenileyin ve Ollama’nın çalıştığını kontrol edin.";
+            }
+        }
+        finally
+        {
+            activeReview = null;
+            busy = false;
+            if (!IsDisposed)
+            {
+                UpdateActions();
+            }
+        }
+    }
+
+    private void ShowSources()
+    {
+        sources.DataSource = (groupsView.GetFocusedRow() as GroupRow)?.Cases.ConvertAll(item =>
+            new SourceRow(item, item.TrackingNumber, item.ReceivedAt.LocalDateTime.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
+                item.PreviousTrackingNumber ?? "—", item.Diagnosis ?? "—"));
+        UpdateActions();
+    }
+
+    private void UpdateActions()
+    {
+        refresh.Enabled = !busy;
+        review.Enabled = !busy && SelectedSource?.Case.PreviousId is not null;
+    }
 
     private static void BindGrid(GridControl grid, GridView view)
     {
@@ -147,5 +218,5 @@ internal sealed class WorkshopReportForm : XtraForm
     };
 
     private sealed record GroupRow(string Model, string Category, int Count, int RepeatCount, List<ReportCase> Cases);
-    private sealed record SourceRow(string TrackingNumber, string Received, string PreviousTrackingNumber, string Diagnosis);
+    private sealed record SourceRow(ReportCase Case, string TrackingNumber, string Received, string PreviousTrackingNumber, string Diagnosis);
 }

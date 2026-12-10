@@ -63,7 +63,7 @@ internal sealed partial class IntakeForm : XtraForm
         };
         reportButton.Click += (_, _) =>
         {
-            using var form = new WorkshopReportForm(options);
+            using var form = new WorkshopReportForm(options, summaries);
             form.ShowDialog(this);
         };
         workPartsButton.Click += (_, _) =>
