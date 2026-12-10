@@ -257,6 +257,22 @@ namespace RepairTwin.Data.Migrations
                     b.ToTable("ServiceStatusChanges", (string)null);
                 });
 
+            modelBuilder.Entity("RepairTwin.Core.ServiceWarranty", b =>
+                {
+                    b.Property<int>("ServiceRequestId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("EndsOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ServiceRequestId");
+
+                    b.ToTable("ServiceWarranties");
+                });
+
             modelBuilder.Entity("RepairTwin.Core.StockPart", b =>
                 {
                     b.Property<int>("Id")
@@ -309,9 +325,32 @@ namespace RepairTwin.Data.Migrations
                     b.ToTable("Technicians");
                 });
 
+            modelBuilder.Entity("RepairTwin.Core.WarrantyReturn", b =>
+                {
+                    b.Property<int>("ServiceRequestId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("OriginalServiceRequestId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ServiceRequestId");
+
+                    b.HasIndex("OriginalServiceRequestId");
+
+                    b.ToTable("WarrantyReturns");
+                });
+
             modelBuilder.Entity("RepairTwin.Core.WorkOrder", b =>
                 {
                     b.Property<int>("ServiceRequestId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("Category")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Diagnosis")
@@ -417,6 +456,30 @@ namespace RepairTwin.Data.Migrations
                     b.HasOne("RepairTwin.Core.ServiceRequest", null)
                         .WithMany("History")
                         .HasForeignKey("ServiceRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RepairTwin.Core.ServiceWarranty", b =>
+                {
+                    b.HasOne("RepairTwin.Core.ServiceRequest", null)
+                        .WithOne()
+                        .HasForeignKey("RepairTwin.Core.ServiceWarranty", "ServiceRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RepairTwin.Core.WarrantyReturn", b =>
+                {
+                    b.HasOne("RepairTwin.Core.ServiceWarranty", null)
+                        .WithMany()
+                        .HasForeignKey("OriginalServiceRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RepairTwin.Core.ServiceRequest", null)
+                        .WithOne()
+                        .HasForeignKey("RepairTwin.Core.WarrantyReturn", "ServiceRequestId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

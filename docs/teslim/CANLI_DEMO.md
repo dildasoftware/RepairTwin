@@ -43,3 +43,7 @@ Onarımı tamamlamadan önce kaydedilmiş iş emrindeki **Teklifler** bölümün
 ## Stok ve kalite kontrol gösterimi
 
 Genişletilmiş provada onarımdan önce **Parça stoku** ekranında `KBL-01` kodlu **Ekran kablosu** için üç adet giriş yap. Kaydedilmiş iş emrinde **Parçalar** düğmesine bas. Dört adet ayırmayı dene ve kullanılabilir stoğun aynı kaldığını göster. İki adet ayırıp birini **Kullan** ile tüket, kalan rezervasyonu çöz. Fiziksel stok iki, bu işte kullanılan adet bir görünür. Onarımı tamamlayıp kalite kontrolünde `Görüntü kesintisi sürüyor.` bulgusuyla başarısız sonucu kaydet. Teslimin reddedildiğini göster. `Görüntü ve bağlantı testi geçti.` bulgusuyla başarılı kontrol kaydet ve teslimi onayla.
+
+## Garanti ve tekrar eden arıza gösterimi
+
+İlk kaydın iş emrinde onarımdan önce **Görüntü** kategorisini seç. Teslimden sonra **Cihaz geçmişi** bölümünde ileri bir garanti bitiş günü kaydet. Aynı cihaz için yeni kabul aç ve iş emrine yine **Görüntü** kategorisini ver. Yeni kaydın **Cihaz geçmişi** ekranında önceki onarımı seçip sentetik bir gerekçeyle bağla. **Raporlar** ekranında iki kabul ve bir tekrar gösterildiğini, tekrar kaydının önceki onarım numarasını taşıdığını kontrol et.

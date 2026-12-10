@@ -33,6 +33,10 @@ Kaydedilmiş iş emrinde **Teklifler** bölümünü aç. Parça ve işçilik kal
 
 **Parça stoku** ekranında benzersiz kodla parça ekle ve stok girişi yap. Kaydedilmiş iş emrindeki **Parçalar** ekranında kullanılabilir stoktan parça ayır, ayrılan parçayı kullan veya rezervasyonu çöz. İş emri açıkken kullanılan parça stoğa iade edilebilir. Onarımı tamamlamadan önce kalan rezervasyonları çöz veya kullan. Bir parça seçildiğinde son 100 hareketi, iş emri ekranında ise o işe ayrılan ve kullanılan adetleri görebilirsin.
 
+Kayıt detayındaki **Cihaz geçmişi** bölümünde önceki servis kayıtlarını ve onarım notlarını incele. Teslim edilmiş bir onarım için garanti bitiş gününü kaydet. Daha sonraki bir kabulde uygun önceki onarımı seçip gerekçesiyle garanti bağlantısı kur.
+
+İş emrinde arıza kategorisi seçersen **Raporlar** ekranı kabulleri cihaz modeli ve kategoriye göre gruplar. Tekrar sayısı, aynı cihaz ve kategoride kabulden önce teslim edilmiş bir onarım bulunan kayıtları içerir. Alt liste önceki onarımın takip numarasını gösterir. Açık ve geciken işler güncel duruma, teslim sayısı ve ortalama teslim süresi seçili dönemdeki teslimlere göre hesaplanır.
+
 ## Yerel AI özeti
 
 Ollama çalışırken `gemma3:4b` modelini hazır bulundur. Model yoksa `ollama pull gemma3:4b` ile indirilebilir. Bir servis kaydının detayında **AI özeti** düğmesine bas. Yerel model yalnızca şikâyet ve onarım notunu alır. Rapor ve canlı demo için sentetik kayıt kullan ve modelin özetini kontrol et. [Ollama Windows belgeleri](https://docs.ollama.com/windows)

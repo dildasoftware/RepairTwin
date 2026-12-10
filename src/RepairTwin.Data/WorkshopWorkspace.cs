@@ -29,7 +29,8 @@ public sealed class WorkshopWorkspace(RepairTwinDbContext db)
             .SingleOrDefaultAsync(order => order.ServiceRequestId == requestId, cancellationToken);
 
     public async Task<WorkOrder> SaveWorkOrderAsync(int requestId, int technicianId, WorkPriority priority,
-        DateOnly? targetDate, string? diagnosis, int? expectedRevision, CancellationToken cancellationToken = default)
+        DateOnly? targetDate, string? diagnosis, int? expectedRevision, FaultCategory? category = null,
+        CancellationToken cancellationToken = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var request = await db.ServiceRequests.AsNoTracking().SingleOrDefaultAsync(item => item.Id == requestId, cancellationToken)
@@ -46,12 +47,12 @@ public sealed class WorkshopWorkspace(RepairTwinDbContext db)
         }
         if (order is null)
         {
-            order = WorkOrder.Plan(request, technicianId, priority, targetDate, diagnosis);
+            order = WorkOrder.Plan(request, technicianId, priority, targetDate, diagnosis, category);
             db.WorkOrders.Add(order);
         }
         else
         {
-            order.Update(request, technicianId, priority, targetDate, diagnosis);
+            order.Update(request, technicianId, priority, targetDate, diagnosis, category);
         }
 
         await db.SaveChangesAsync(cancellationToken);
