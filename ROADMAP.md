@@ -2,6 +2,8 @@
 
 Bu plan, C# ile geliştirilecek masaüstü teknik servis otomasyonunu servis kabulünden onarım verilerinin analizine doğru aşamalara böler. Akademik kapsamın kaynağı orijinal NTP dönem projesi föyüdür. Aşamaların sırası, ilk kod görevi ve ürün kabul ölçütleri çalışma önerisidir. Föy maddeleri ve doğrulama kanıtları [gereksinim izleme tablosunda](docs/TRACEABILITY.md) takip edilir.
 
+[Kurumsal yol haritası](#kurumsal-yol-haritası), mevcut akademik sürümden güvenli çok kullanıcılı pilota geçişi planlar. [Toplu kararlar](docs/DESIGN.md#toplu-onay-paketi) onay bekler. Akademik teslim takvimi aşağıda ayrı tutulur.
+
 ## Akademik teslim takvimi · Aralık 2026
 
 | Hedef | Bitiş ölçütü |
@@ -107,3 +109,38 @@ Araç zinciri doğrulaması ve ilk servis kabulünün iş kuralları bağımsız
 - Git deposu oluşturulduğunda anlamlı işleri issue veya yerel görev kaydıyla izle, gerektiğinde kısa ömürlü dal aç ve küçük commit’ler kullan. GitHub bağlandığında PR açıklamasına kabul ölçütleri, test sonucu ve ilgili görev bağlantısı eklenir. Uzak depoya gönderme, birleştirme ve sürüm yayımlama proje sahibinin yetkisindedir.
 - Geliştirme boyunca `STATUS.md` son doğrulamayı ve bir sonraki görevi, karar kayıtları önemli tercihlerin gerekçesini taşır. Böylece başka bir Codex oturumu veya geliştirici ilgili dosyalardan devam edebilir.
 - Her aşama bir çalışan demo ile biter. Codex demodan sonra bir sonraki işi belirler. Proje sahibi kapsamı, önemli teknoloji seçimlerini ve gerçek servis iş kurallarını değerlendirir.
+
+## Kurumsal yol haritası
+
+Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütünlüğü ve yetki, sonra kabulden teslime operasyon değeri, ardından güvenilir işlem verisine dayanan analitik ve otomasyon gelir. Her aşamada yeni özellik uçtan uca, adlandırılmış bir işletme rolünün işini tamamlar. Akademik sürüm WinForms, DevExpress, yerel veri, cihaz CRUD ve gerçek yerel AI ile ayrıca doğrulanır. Gereksinim kimlikleri ve kabul senaryoları [kurumsal matriste](docs/TRACEABILITY.md#kurumsal-gereksinim-matrisi) tutulur.
+
+| Aşama | Yatırım önceliği ve kapsam | Çıkış kabulü |
+| --- | --- | --- |
+| **E0 · Güvenli başlangıç** | K1–K6 onayı. Çalışan kaynak sürümünü sabitle. Sentetik ve tekrar üretilebilir prova, build ve geçiş kontrol listesi. İlk kullanım senaryosu olarak servis kabulü için UI–uygulama sınırını tasarla. Uyumlu araç zinciri ve lisans yolu belirlenir. | Koruma testi, eski şema yükseltmesi ve temiz kurulumdan temel akış geçer. Akademik yerel profil çalışır. Tasarım ve sağlayıcı spike’ı için kabul kararı belgelenir. |
+| **E1 · Kurumsal temel** | Uygulama sınırı, API spike’ı, şirket-şube-depo kapsamı, kullanıcı/izin/audit, PostgreSQL staging, aktarım ve yedekten dönüş. Önce bir okuma ve bir yazma senaryosu. | İki şube, iki rol ve en az iki eşzamanlı kullanıcıyla izinsiz işlem, geçersiz kapsam, eski sürüm ve tekrar istekleri test edilir. Staging uzlaştırması ve geri dönüş tatbikatı başarılı. |
+| **E2 · Atölye pilotu** | Ortak WinForms kabuğu, operasyon merkezi, Customer 360 ve Device DNA çekirdeği, kabul sihirbazı, iş emri, Grid/Kanban, teklif, rezervasyon, kalite, garanti ve **RT-015 PDF kabul/teslim fişi**. Yetkiye bağlanan yerel belge ve kanıt alanı. | Bir şube sentetik kabulden teslime tüm zinciri uygular. Ret/iptal, stok yok, başarısız test ve yeniden onarım adımları tutarlı durum ve geçmiş bırakır. Diğer şubenin verisi görünmez. |
+| **E3 · Çok şubeli operasyon** | Vardiya/kapasite, depolar arası transfer ve lot, uyumluluk, tedarik, SLA ve periyodik bakım. Garanti karar kapsamı ve servis fiyatına bağlı onay. | İki şubede kısmi alım, lot takibi, iade ve kapasite/SLA senaryosu mutabakatı sağlanır. İnsan tarafından seçilen yeniden atama ve takvim değişikliği audit’te izlenir. |
+| **E4 · Finans ve ölçüm** | Tahsilat, iade, gerçekleşmiş parça/işçilik maliyeti, kârlılık ve yetkili gelişmiş raporlar. | Sipariş, stok hareketi, teklif, tahsilat, iade ve maliyet toplamları örnek finans veri setinde uzlaşır. Ölçü tanımları ve dönem sınırları testlidir. |
+| **E5 · Karar desteği** | Fault Intelligence ve Repair Memory ile başla. Veriler yeterliyse RepeatGuard, Smart Dispatch, Repair or Replace, Profit Intelligence, Service Simulator ve Repair Copilot’u sırayla ekle. | Etiketli örneklerde mevcut temel yöntemle karşılaştırma yapılır. Kaynak izlenebilirliği, düşük güven davranışı, yetki, insan onayı ve model arızasında operasyonun sürmesi doğrulanır. |
+| **E6 · Dış kanallar** | Erişim ve işletim olgunlaştığında müşteri portalı, dış teklif onayı, SMS/e-posta adaptörleri, olay teslimi ve entegrasyon sözleşmeleri. | Müşteri ve şube izolasyonu, süreli bağlantılar, dış kanal teslim hataları, yeniden gönderim sınırı, dış güvenlik incelemesi ve destek prosedürü test edilir. |
+
+**Onaydan sonraki tek ilk adım.** E0’da yerel çalışan sürümü koruma noktası olarak kaydet ve servis kabulünü örnek kullanım senaryosu seç. Mevcut doğrulama, işlem ve tarihçeyi aynı kapsamda tutan yerel uygulama sınırı için küçük bir tasarım/uyumluluk dalı aç. Bu adımda kullanıcı verisi taşınmaz. API ve PostgreSQL’e yönelik karşılaştırma denemesi sentetik veriyle E1’e girdi üretir.
+
+### Aşama kapılarında doğrulama
+
+- **Sürekli regresyon.** Core kuralları, SQLite entegrasyonu, sağlayıcıya özgü PostgreSQL entegrasyonu, API yetki ve idempotensi testleri ile Windows kiosk/masaüstü manuel senaryoları ayrı sonuç gösterir. Temel test koşulları geçmeden aynı aşamaya yeni özellik eklenmez.
+- **Pilot öncesi.** Şube izolasyonu ve kaynak yetkileri, yarıda kesilen işlemin yeniden denenmesi, belge erişimi ve yedekten dönüş kanıtlanır. Deneme lisansı, kurulum ve geri alma başarıları ayrıca kayıtlıdır. Yük adayları pilot iş hacmine ve zaman dilimine göre belirlenir.
+- **AI yayın kapısı.** Aynı etiketli örneklerle yanlış öneri, kaynak doğruluğu, arama kalitesi, öneri kabulü ve model hata oranı ölçülür. Yanıt yoksa kullanıcı normal iş akışını sürdürebilir. AI işlemlerinin pilot veri yetkileri diğer API işlemleri gibi sınanır.
+- **Ticari pilot kararı.** Yetkili pilot sahibi, test verisi/kullanım izni, geri dönüş penceresi, izleme ve destek sorumlusu belirlenir. Üretim veri transferi ve dış yayın ayrı karar adımlarıdır.
+
+### Mevcut belgeleri güncelleme planı
+
+| Belge | Tek sahibi olduğu bilgi | Ne zaman değişir |
+| --- | --- | --- |
+| [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | Kullanıcı vizyonu, değişmez sınırlar ve eski kararların bağlamı. | Ürün vizyonu veya yetki sınırı değiştiğinde. |
+| [docs/DESIGN.md](docs/DESIGN.md) | Mevcut durum kanıtı, hedef mimari, UI/UX, güvenli geçiş ve karar durumu. | Önemli bir karar verildiğinde veya ölçülen davranış öneriyi değiştirdiğinde. |
+| [docs/TRACEABILITY.md](docs/TRACEABILITY.md) | Föy maddeleri ve 29 kurumsal gereksinimin bağımlılık, kabul ve kanıtı. | Bir gereksinim uygulandığında ilgili doğrulama sonucu burada güncellenir. |
+| Bu yol haritası | İş sırası, bağımlılık ve aşama kapıları. | Pilot ihtiyacı, risk veya tamamlanma koşulu değiştiğinde. |
+| [STATUS.md](STATUS.md) | Son doğrulama, açık karar ve tek sıradaki iş. | Her geliştirme oturumunun sonunda. |
+| [README.md](README.md) | Çalışan sürümün kurulum ve kullanım adımları. | Gerçek çalışma profili veya kurulum değiştiğinde. |
+| [Canlı demo](docs/teslim/CANLI_DEMO.md) ve yerel Word raporu | Akademik teslim senaryosu, son ekranlar ve kullanılan AI desteği. | Akademik kapsam dondurulduğunda güncel uygulamayla tek seferde. |

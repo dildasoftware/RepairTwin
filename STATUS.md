@@ -1,6 +1,10 @@
 # RepairTwin AI — Güncel durum
 
-**10 Aralık 2026 · Yeniden onarım, kontrol listesi ve cihaz kabul durumu eklendi**
+**10 Aralık 2026 · Kurumsal ürün denetimi ve onay paketi hazır**
+
+- Kurumsal kapsamın [mevcut durum denetimi, mimarisi, UI/UX ve geçiş planı](docs/DESIGN.md#kurumsal-dönüşüm), [29 maddelik izleme matrisi](docs/TRACEABILITY.md#kurumsal-gereksinim-matrisi) ve [aşamalı yol haritası](ROADMAP.md#kurumsal-yol-haritası) mevcut Markdown belgelerine işlendi. Ürün kodu, migration dosyaları, orijinal föy ve Word raporu değişmedi.
+- `62022c5` temiz klonda .NET SDK 10.0.401 ile yerel paket kaynağından geri yüklendi. Release derlemesi 0 hata ve iki DevExpress lisans uyarısı verdi. `dotnet test -c Release --no-build --no-restore` ile 32 test geçti. `dotnet ef migrations has-pending-model-changes --configuration Release --no-build` model farkı bulmadı.
+- Sentetik prova SQLite veritabanında sekiz migration, 16 iş tablosu, `PRAGMA integrity_check` sonucunda `ok` ve `PRAGMA foreign_key_check` sonucunda sıfır ihlal görüldü. Salt okunur kaynaktan alınan ayrı kopya kullanılarak atölye, kalite, rapor ve stok ekranları açıldı. Orijinal föyün beş fiziksel sayfası yeniden incelendi. Akademik rapor son görsel kontroldeki sürümle aynı ve nihai akademik kapsamda güncellenecek.
 
 - Beş fiziksel sayfalık orijinal föy okundu. Kaynak `C:\Users\hp\Downloads\Donem_Projesi_Foyu.pdf`. Zorunlu koşullar ve beklenen kanıtlar [föy eşlemesinde](docs/TRACEABILITY.md), ilk mimari ve iş kuralları [akademik sürüm tasarımında](docs/DESIGN.md) kayıtlı.
 - **RT-002 tamamlandı.** [C# iş kuralları](src/RepairTwin.Core/ServiceIntake.cs), [EF Core SQLite veri katmanı](src/RepairTwin.Data/RepairTwinDbContext.cs) ve ilk migration eklendi. Müşteri ve cihaza bağlı servis kaydı takip numarasıyla açılıp bulunabiliyor. `Alındı → İnceleniyor` geçişi tarihçeyle birlikte kaydediliyor.
@@ -41,8 +45,8 @@
 - DevExpress deneme bildirimi önce 16 Aralık, 10 Aralık’taki açılışta 17 Aralık 2026 tarihini gösterdi. Akademik teslim son günü 16 Aralık. Teslim ortamında geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu doğrulanacak. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
 - Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. Yerel depoya GitHub uzak deposu eklenmemiş.
 
-## Sıradaki görev — kabul ve teslim fişi
+## Sıradaki görev — kurumsal temel için toplu onay
 
-Kabul bilgilerini ve teslim edilen onarımın sonuçlarını ayrı PDF fişlerinde göster. Kabul belgesi servis kaydı açıldıktan sonra, teslim belgesi yalnızca teslim durumu kaydedildikten sonra oluşturulabilsin. [Ürün incelemesi](ROADMAP.md#teknik-servis-yazılımlarından-geliştirme-adayları)
+[K1–K6 kararları](docs/DESIGN.md#toplu-onay-paketi) kullanıcı onayında. Onay sonrasında E0’da mevcut çalışan sürüm koruma noktası olarak sabitlenir ve servis kabulü için UI ile uygulama sınırının küçük bir örneği hazırlanır. PDF kabul ve teslim fişi E2 atölye pilotu sırasında uygulanacak RT-015 işidir.
 
 Teslim bilgisayarında Visual Studio 2026, geçerli DevExpress anahtarı, Designer ve tam akış provası ile GitHub erişimi, öğrenci numarası ve konu kotası teyidi açık.

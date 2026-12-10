@@ -2,6 +2,12 @@
 
 Bu bireysel Nesne Tabanlı Programlama projesi, teknik servis personelinin bir cihazı teslim alıp şikâyeti kaydetmesini, onarım durumunu takip etmesini ve cihazın önceki servis kayıtlarına ulaşmasını amaçlar. İleride biriken verilerden tekrarlayan arızaları görmek ve ürün geliştirme ekibine geri bildirim vermek mümkün olacak.
 
+## Kurumsal ürün vizyonu
+
+10 Aralık 2026 kullanıcı talebi, çalışan akademik sürümden çok kullanıcılı teknik servis yönetim platformuna geçişi tanımlar. WinForms ve DevExpress ana istemci teknolojileridir. Mevcut iş kuralları, testler ve akademik çalışma profili korunur. Zaman takvimi akademik teslimi yönetir. Kurumsal özellik sırası iş değeri, bağımlılık, veri ve güvenlik riski ile ticari kullanım üzerinden belirlenir.
+
+İlk aşama kaynak ve veri denetimi ile tasarım önerisidir. Mimari, kapsam ve üretim verisini etkileyen geçişler kullanıcı kararına bağlıdır. Akademik Word raporu her modülde yenilenmez. Föy, geliştirme kanıtı ve ekranlar nihai akademik sürümde tek rapora alınır. [Denetim ve toplu onay](docs/DESIGN.md#kurumsal-dönüşüm) · [29 alanın kapsamı](docs/TRACEABILITY.md#kurumsal-gereksinim-matrisi)
+
 ## Konuşulanlar ve kaynakları
 
 | Görüşme | Projeye etkisi |
