@@ -126,7 +126,7 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E0 sonucu.** Yerel akademik sürüm etiketlendi. WinForms servis kabulü, ortak uygulama servisine bağlandı. [Uygulama servisi](src/RepairTwin.Application/ServiceIntake.cs)
 
-**E1 kabul, yetki, sahiplik ve denetim dilimleri.** İki şubeli kabul ve takip sorgusu, sentetik SQLite ve PostgreSQL profillerinde geçti. PostgreSQL, kapsamı uyuşmayan ilişkileri reddetti ve API yeniden başladığında kabul kaydını korudu. Kabul ile denetim kaydı birlikte yazılır. Yazma veya commit hatasında iki satır da geri alınır. Denetim sorgusu şirket ve şube kapsamına bağlıdır. Sonraki dilimler rol yönetimi, veri uzlaştırma ve geri dönüş provasıdır. [HTTP testleri](tests/RepairTwin.Tests/ServiceIntakeApiTests.cs) · [Denetim testleri](tests/RepairTwin.Tests/PostgreSqlAcceptanceAuditTests.cs)
+**E1 kabul, yetki, sahiplik, denetim ve rol dilimleri.** İki şubeli kabul ve takip sorgusu, sentetik SQLite ve PostgreSQL profillerinde geçti. PostgreSQL, kapsamı uyuşmayan ilişkileri reddetti ve API yeniden başladığında kabul kaydını korudu. Kabul ile denetim kaydı birlikte yazılır. Yazma veya commit hatasında iki satır da geri alınır. Aynı şubede kabul açma ve denetim okuma ayrı rollere bağlıdır. Sonraki dilim sentetik kabul aktarımı, veri uzlaştırma ve geri dönüş provasıdır. [HTTP testleri](tests/RepairTwin.Tests/ServiceIntakeApiTests.cs) · [Rol ve denetim testleri](tests/RepairTwin.Tests/PostgreSqlAcceptanceAuditTests.cs)
 
 ### Aşama kapılarında doğrulama
 

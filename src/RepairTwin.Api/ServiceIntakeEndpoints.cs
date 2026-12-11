@@ -8,14 +8,15 @@ internal static class ServiceIntakeEndpoints
 {
     private const string RequestsRoute = "/api/companies/{companyId:int}/branches/{branchId:int}/service-requests";
 
-    public static void Map(WebApplication app, bool includeAcceptanceAudit)
+    public static void Map(WebApplication app, bool usePostgres)
     {
-        var requests = app.MapGroup(RequestsRoute).RequireAuthorization(DemoBranchAccess.PolicyName);
-        requests.MapPost("", RegisterAsync);
-        requests.MapGet("/{trackingNumber}", FindAsync);
-        if (includeAcceptanceAudit)
+        var requests = app.MapGroup(RequestsRoute);
+        requests.MapPost("", RegisterAsync)
+            .RequireAuthorization(usePostgres ? DemoBranchAccess.CreateIntake : DemoBranchAccess.PolicyName);
+        requests.MapGet("/{trackingNumber}", FindAsync).RequireAuthorization(DemoBranchAccess.PolicyName);
+        if (usePostgres)
         {
-            requests.MapGet("/{trackingNumber}/audit", FindAuditAsync);
+            requests.MapGet("/{trackingNumber}/audit", FindAuditAsync).RequireAuthorization(DemoBranchAccess.ReadAcceptanceAudit);
         }
     }
 

@@ -25,8 +25,8 @@ public static class ServiceIntakeDemo
         builder.Services.AddProblemDetails();
         builder.Services.AddAuthentication(DemoBranchAuthentication.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, DemoBranchAuthentication>(DemoBranchAuthentication.SchemeName, _ => { });
-        builder.Services.AddAuthorizationBuilder().AddPolicy(DemoBranchAccess.PolicyName, policy => policy
-            .RequireAuthenticatedUser().RequireAssertion(DemoBranchAccess.MatchesRouteAsync));
+        var authorization = builder.Services.AddAuthorizationBuilder().AddPolicy(DemoBranchAccess.PolicyName, policy => policy
+            .RequireAuthenticatedUser().RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context)));
         builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
         builder.Services.ConfigureHttpJsonOptions(options =>
         {
@@ -37,6 +37,10 @@ public static class ServiceIntakeDemo
         var usePostgres = !string.IsNullOrWhiteSpace(postgres);
         if (usePostgres)
         {
+            authorization.AddPolicy(DemoBranchAccess.CreateIntake, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.CreateIntake)));
+            authorization.AddPolicy(DemoBranchAccess.ReadAcceptanceAudit, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadAcceptanceAudit)));
             builder.Services.AddSingleton(_ => PostgreSqlDemo.CreateDataSource(postgres!));
             builder.Services.AddScoped<PostgreSqlDemoBranchIntake>();
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
@@ -53,7 +57,7 @@ public static class ServiceIntakeDemo
         app.UseStatusCodePages();
         app.UseAuthentication();
         app.UseAuthorization();
-        ServiceIntakeEndpoints.Map(app, includeAcceptanceAudit: usePostgres);
+        ServiceIntakeEndpoints.Map(app, usePostgres);
 
         try
         {

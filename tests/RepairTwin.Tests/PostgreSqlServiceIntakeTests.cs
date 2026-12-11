@@ -21,7 +21,7 @@ public sealed class PostgreSqlServiceIntakeTests
         await using (firstApp)
         {
             await firstApp.StartAsync();
-            var login = firstLogins.Single(login => login.BranchId == 2);
+            var login = firstLogins.Single(login => login.StaffId == "e1-staff-1-2");
             using var staff = Client(Assert.Single(firstApp.Urls), login.Token);
             using var created = await staff.PostAsJsonAsync(BranchTwo, new
             {
@@ -37,7 +37,7 @@ public sealed class PostgreSqlServiceIntakeTests
         var (reopened, logins) = await ServiceIntakeDemo.CreateAsync(database.ConnectionString);
         await using var restarted = reopened;
         await restarted.StartAsync();
-        var restartedLogin = logins.Single(login => login.BranchId == 2);
+        var restartedLogin = logins.Single(login => login.StaffId == "e1-staff-1-2");
         using var restartedStaff = Client(Assert.Single(restarted.Urls), restartedLogin.Token);
         using var found = await restartedStaff.GetAsync(location);
         Assert.Equal(HttpStatusCode.OK, found.StatusCode);
