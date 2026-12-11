@@ -86,9 +86,18 @@ public sealed class ServiceIntakeApiTests
     }
 
     [Fact]
-    public async Task StaffCanOnlyRegisterAndReadInTheirAssignedCompanyAndBranch()
+    public Task StaffCanOnlyRegisterAndReadInTheirAssignedCompanyAndBranch() => AssertBranchAccessAsync(null);
+
+    [PostgreSqlFact]
+    public async Task StaffCanOnlyRegisterAndReadInTheirAssignedPostgreSqlCompanyAndBranch()
     {
-        var (application, logins) = await ServiceIntakeDemo.CreateAsync();
+        await using var database = await PostgreSqlTestDatabase.CreateAsync();
+        await AssertBranchAccessAsync(database.ConnectionString);
+    }
+
+    private static async Task AssertBranchAccessAsync(string? postgres)
+    {
+        var (application, logins) = await ServiceIntakeDemo.CreateAsync(postgres);
         await using var app = application;
         await app.StartAsync();
         Assert.Equal(2, logins.Count);

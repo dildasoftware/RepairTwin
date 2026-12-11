@@ -8,4 +8,8 @@
     <ProjectReference Include="../RepairTwin.Application/RepairTwin.Application.csproj" />
     <ProjectReference Include="../RepairTwin.Data/RepairTwin.Data.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql" Version="10.0.4" />
+    <EmbeddedResource Include="PostgreSql/001_branch_intake.sql" />
+  </ItemGroup>
 </Project>

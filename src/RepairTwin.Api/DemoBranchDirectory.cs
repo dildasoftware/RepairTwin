@@ -10,6 +10,8 @@ internal sealed class DemoBranchDirectory
 
     public IReadOnlyList<DemoBranchLogin> Logins { get; private set; } = [];
 
+    public void LoadLogins(IEnumerable<DemoBranchLogin> logins) => Logins = Array.AsReadOnly(logins.ToArray());
+
     public async Task SeedAsync(IntakeWorkspace workspace)
     {
         const int companyId = 1;
@@ -39,7 +41,9 @@ internal sealed class DemoBranchDirectory
     {
         var customerId = await workspace.AddCustomerAsync($"E1 Demo Müşteri {branchId}", null);
         var deviceId = await workspace.AddDeviceAsync(customerId, $"E1 Demo Cihaz {branchId}", $"E1-DEMO-{branchId:D3}");
-        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(TokenBytes));
-        return new DemoBranchLogin(companyId, branchId, deviceId, token);
+        return CreateLogin(companyId, branchId, deviceId, FormattableString.Invariant($"e1-staff-{companyId}-{branchId}"));
     }
+
+    public static DemoBranchLogin CreateLogin(int companyId, int branchId, int deviceId, string staffId) =>
+        new(companyId, branchId, deviceId, staffId, Convert.ToHexString(RandomNumberGenerator.GetBytes(TokenBytes)));
 }

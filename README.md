@@ -43,7 +43,7 @@ Kayıt detayındaki **Cihaz geçmişi** bölümünde önceki servis kayıtların
 
 ## E1 sentetik servis kabulü API’si
 
-Masaüstü uygulamasından bağımsız bir terminalde aşağıdaki komutla .NET 10 API denemesini başlat. API her açılışta şirket `1` için iki sentetik şube oluşturur. Her şubeye bir personel, bir müşteri ve bir cihaz atanır. Konsol `http://127.0.0.1:<port>` adresini ve her sentetik personelin şube, cihaz ve oturuma özel Bearer anahtarını gösterir. Bellek içi SQLite kayıtları ve anahtarlar oturum sona erdiğinde kaybolur.
+Masaüstü uygulamasından bağımsız bir terminalde aşağıdaki komutla .NET 10 API denemesini başlat. Varsayılan SQLite profili her açılışta şirket `1` için iki sentetik şube oluşturur. Her şubeye bir personel, bir müşteri ve bir cihaz atanır. Konsol `http://127.0.0.1:<port>` adresini ve her sentetik personelin şube, cihaz ve oturuma özel Bearer anahtarını gösterir. Bellek içi SQLite kayıtları ve anahtarlar oturum sona erdiğinde kaybolur.
 
 ```powershell
 dotnet run --project src/RepairTwin.Api
@@ -69,7 +69,25 @@ Invoke-RestMethod "$base$path/$($created.trackingNumber)" -Headers $headers
 | Personelin atanmadığı bir şirket veya şube adresi | `403 Forbidden` |
 | Yetkili şube adresinde kapsam dışı ya da bulunamayan cihaz veya takip numarası | `404 Not Found` |
 
-Doğrulama ve takip kuralları masaüstü uygulamasıyla aynı `ServiceIntake` servisini kullanır. İsteğe bağlı `condition` alanı `appearance`, `accessories` ve `note` içerir. `appearance` için `NotInspected`, `NoVisibleDamage`, `VisibleWear` ve `VisibleDamage` değerleri kullanılır. `VisibleDamage` için not zorunludur. [Yerel HTTP testleri](tests/RepairTwin.Tests/ServiceIntakeApiTests.cs)
+İsteğe bağlı `condition` alanı `appearance`, `accessories` ve `note` içerir. `appearance` için `NotInspected`, `NoVisibleDamage`, `VisibleWear` ve `VisibleDamage` değerleri kullanılır. `VisibleDamage` için not zorunludur. [Yerel HTTP testleri](tests/RepairTwin.Tests/ServiceIntakeApiTests.cs)
+
+### Kalıcı sentetik PostgreSQL profili
+
+Yerel PostgreSQL’de `repairtwin_e1_demo` gibi `repairtwin_e1_` önekli boş bir veritabanı oluştur. PowerShell 7’de o veritabanının bağlantı dizesini gir ve API’yi başlat. API ilk açılışta `repairtwin_e1` şemasını, iki şubeyi ve sentetik üyelikleri oluşturur. Yukarıdaki HTTP komutları aynı şekilde çalışır. API yeniden başlatıldığında kayıtlar ve üyelikler korunur. Personel oturum anahtarları yeniden üretilir.
+
+```powershell
+$env:REPAIRTWIN_E1_POSTGRES = Read-Host -MaskInput 'Yerel sentetik veritabanı bağlantı dizesi'
+dotnet run --project src/RepairTwin.Api
+Remove-Item Env:REPAIRTWIN_E1_POSTGRES
+```
+
+PostgreSQL testleri için ayrı, yerel bir sentetik kümenin `postgres` veritabanına bağlan. Test kullanıcısına veritabanı oluşturma yetkisi ver. Her test kendi `repairtwin_e1_` önekli veritabanını oluşturup kaldırır. Bağlantı değişkeni verilmediğinde PostgreSQL testleri atlanır ve varsayılan çözüm testleri çalışır. [Şema](src/RepairTwin.Api/PostgreSql/001_branch_intake.sql) · [PostgreSQL testleri](tests/RepairTwin.Tests/PostgreSqlServiceIntakeTests.cs)
+
+```powershell
+$env:REPAIRTWIN_E1_POSTGRES_TEST = Read-Host -MaskInput 'Yerel sentetik kümenin postgres bağlantısı'
+dotnet test RepairTwin.slnx -c Release
+Remove-Item Env:REPAIRTWIN_E1_POSTGRES_TEST
+```
 
 ## Yerel AI özeti
 

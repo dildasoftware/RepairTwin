@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using RepairTwin.Application;
 
 namespace RepairTwin.Api;
@@ -14,11 +15,11 @@ internal static class ServiceIntakeEndpoints
     }
 
     private static async Task<IResult> RegisterAsync(int companyId, int branchId, RegisterServiceRequest command,
-        DemoBranchIntake intakes, CancellationToken cancellationToken)
+        ClaimsPrincipal user, IDemoBranchIntake intake, CancellationToken cancellationToken)
     {
         try
         {
-            var trackingNumber = await intakes.ForBranch(companyId, branchId).RegisterAsync(command, cancellationToken);
+            var trackingNumber = await intake.RegisterAsync(DemoBranchAccess.Actor(user, companyId, branchId), command, cancellationToken);
             var location = FormattableString.Invariant($"/api/companies/{companyId}/branches/{branchId}/service-requests/{trackingNumber}");
             return Results.Created(location, new { trackingNumber });
         }
@@ -35,25 +36,14 @@ internal static class ServiceIntakeEndpoints
     }
 
     private static async Task<IResult> FindAsync(int companyId, int branchId, string trackingNumber,
-        DemoBranchIntake intakes, CancellationToken cancellationToken)
+        ClaimsPrincipal user, IDemoBranchIntake intake, CancellationToken cancellationToken)
     {
-        var request = await intakes.ForBranch(companyId, branchId).FindAsync(trackingNumber, cancellationToken);
+        var request = await intake.FindAsync(DemoBranchAccess.Actor(user, companyId, branchId), trackingNumber, cancellationToken);
         if (request is null)
         {
             return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Servis kaydı bulunamadı");
         }
 
-        return Results.Ok(new
-        {
-            request.TrackingNumber,
-            request.DeviceId,
-            request.FaultDescription,
-            request.ReceivedAt,
-            request.Status,
-            Condition = request.IntakeCondition is { } condition
-                ? new { condition.Appearance, condition.Accessories, condition.Note }
-                : null,
-            History = request.History.Select(change => new { change.Status, change.ChangedAt })
-        });
+        return Results.Ok(request);
     }
 }
