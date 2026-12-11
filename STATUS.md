@@ -1,13 +1,16 @@
 # RepairTwin AI — Güncel durum
 
-**10 Aralık 2026 · Kurumsal ürün denetimi ve onay paketi hazır**
+**11 Aralık 2026 · E0 servis kabulü sınırı doğrulandı**
+
+- **K1–K6 onaylandı.** `62022c5` akademik kaynak sürümü yerel `academic-baseline` etiketiyle korundu. E0 kodu `codex/e0-service-intake` dalında. [Onaylar ve teknik karar](docs/DESIGN.md#toplu-onay-paketi)
+- **E0 ilk dilim uygulandı.** [Servis kabulü](src/RepairTwin.Application/ServiceIntake.cs) ayrı uygulama projesinden bir kayıt komutuyla çağrılıyor. WinForms takip numarasıyla kaydedilen kaydı tekrar açıyor. Core model ve SQLite veri ilişkileri mevcut davranışı taşır.
 
 - Kurumsal kapsamın [mevcut durum denetimi, mimarisi, UI/UX ve geçiş planı](docs/DESIGN.md#kurumsal-dönüşüm), [29 maddelik izleme matrisi](docs/TRACEABILITY.md#kurumsal-gereksinim-matrisi) ve [aşamalı yol haritası](ROADMAP.md#kurumsal-yol-haritası) mevcut Markdown belgelerine işlendi. Ürün kodu, migration dosyaları, orijinal föy ve Word raporu değişmedi.
 - `62022c5` temiz klonda .NET SDK 10.0.401 ile yerel paket kaynağından geri yüklendi. Release derlemesi 0 hata ve iki DevExpress lisans uyarısı verdi. `dotnet test -c Release --no-build --no-restore` ile 32 test geçti. `dotnet ef migrations has-pending-model-changes --configuration Release --no-build` model farkı bulmadı.
 - Sentetik prova SQLite veritabanında sekiz migration, 16 iş tablosu, `PRAGMA integrity_check` sonucunda `ok` ve `PRAGMA foreign_key_check` sonucunda sıfır ihlal görüldü. Salt okunur kaynaktan alınan ayrı kopya kullanılarak atölye, kalite, rapor ve stok ekranları açıldı. Orijinal föyün beş fiziksel sayfası yeniden incelendi. Akademik rapor son görsel kontroldeki sürümle aynı ve nihai akademik kapsamda güncellenecek.
 
 - Beş fiziksel sayfalık orijinal föy okundu. Kaynak `C:\Users\hp\Downloads\Donem_Projesi_Foyu.pdf`. Zorunlu koşullar ve beklenen kanıtlar [föy eşlemesinde](docs/TRACEABILITY.md), ilk mimari ve iş kuralları [akademik sürüm tasarımında](docs/DESIGN.md) kayıtlı.
-- **RT-002 tamamlandı.** [C# iş kuralları](src/RepairTwin.Core/ServiceIntake.cs), [EF Core SQLite veri katmanı](src/RepairTwin.Data/RepairTwinDbContext.cs) ve ilk migration eklendi. Müşteri ve cihaza bağlı servis kaydı takip numarasıyla açılıp bulunabiliyor. `Alındı → İnceleniyor` geçişi tarihçeyle birlikte kaydediliyor.
+- **RT-002 tamamlandı.** [C# servis akışı](src/RepairTwin.Application/ServiceIntake.cs), [EF Core SQLite veri katmanı](src/RepairTwin.Data/RepairTwinDbContext.cs) ve ilk migration ile müşteri ve cihaza bağlı servis kaydı takip numarasıyla açılıp bulunabiliyor. `Alındı → İnceleniyor` geçişi tarihçeyle birlikte kaydediliyor.
 - **RT-003 tamamlandı.** [DevExpress servis ekranı](src/RepairTwin.Desktop/IntakeForm.cs) müşteri ve cihaz ekleme, kayıt açma, takip numarasıyla arama, incelemeyi başlatma ve durum geçmişini gösterme işlemlerini sunuyor.
 - **RT-004 uygulandı.** Cihaz bilgileri güncellenebiliyor ve servis kaydı olmayan cihazlar silinebiliyor. Geçmişi olan cihazlar korunuyor. Teslim hedefi **14 Aralık 2026**, son gün **16 Aralık 2026**. [Teslim takvimi](ROADMAP.md#akademik-teslim-takvimi--aralık-2026)
 - **RT-005 uygulandı.** Servis kaydı onarım notuyla tamamlanabiliyor ve onayla teslim edilebiliyor. İlk SQLite şemasıyla açılmış kayıt, yükseltmeden sonra eski durum geçmişiyle kullanılabiliyor.
@@ -23,6 +26,8 @@
 
 ## Son doğrulama
 
+- E0 için ayrı geçici çıktı dizininde önbellekten `dotnet restore`, `dotnet build -c Release --no-restore` ve `dotnet test -c Release --no-build --no-restore` çalıştırıldı. **33 test geçti**, derleme sıfır hata ve iki DevExpress lisans uyarısı verdi. Yeni test, bilinmeyen cihaz reddedildikten sonra geçerli kabul komutunun numarayı, kabul bilgisini ve ilk durum geçmişini birlikte sakladığını doğruladı.
+- `dotnet ef migrations has-pending-model-changes --configuration Release --no-build` EF model farkı bulmadı. Windows Release provasının ayrı sentetik SQLite kopyasında boş açıklama reddedildi. Geçerli giriş `RT-000002` numarasını döndürdü ve kayıt ayrıntısı **Alındı** durumuyla açıldı. SQLite kopyasında iki servis kaydı, yeni kaydın tek ilk durum satırı, sekiz migration ve sıfır yabancı anahtar ihlali doğrulandı.
 - DevExpress WinForms Grid `25.2.12` resmi NuGet kaynağından geri yüklendi. .NET SDK `10.0.401` ile çözüm sıfır hatayla derlendi. Derlemede DevExpress’in `DX1000` ve `DX1001` lisans uyarıları çıktı.
 - Release derlemesi sıfır hatayla tamamlandı ve **16 test geçti**. Cihaz düzenleme ve silme, kayıt geçmişinin korunması, eski SQLite sürümünden geçiş, onarım, teslim, AI istek içeriği ve boş model yanıtı doğrulandı.
 - `2864c91` kod sürümü temiz bir yerel Git klonuna alındı. Yerel önbellekten paket geri yükleme, Release derleme ve 16 test başarılı oldu. Derlemede iki DevExpress lisans uyarısı çıktı.
@@ -45,8 +50,8 @@
 - DevExpress deneme bildirimi önce 16 Aralık, 10 Aralık’taki açılışta 17 Aralık 2026 tarihini gösterdi. Akademik teslim son günü 16 Aralık. Teslim ortamında geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu doğrulanacak. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
 - Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. Yerel depoya GitHub uzak deposu eklenmemiş.
 
-## Sıradaki görev — kurumsal temel için toplu onay
+## Sıradaki görev — E1 sentetik API denemesi
 
-[K1–K6 kararları](docs/DESIGN.md#toplu-onay-paketi) kullanıcı onayında. Onay sonrasında E0’da mevcut çalışan sürüm koruma noktası olarak sabitlenir ve servis kabulü için UI ile uygulama sınırının küçük bir örneği hazırlanır. PDF kabul ve teslim fişi E2 atölye pilotu sırasında uygulanacak RT-015 işidir.
+Yalıtılmış yerel ASP.NET Core denemesinde servis kabulü komutunu ve takip numarasıyla okuma işlemini sentetik veride sınamak. Yerel WinForms/SQLite akışını bağımsız koruma kontrolü olarak çalıştır. PDF kabul ve teslim fişi E2 için RT-015 işidir.
 
 Teslim bilgisayarında Visual Studio 2026, geçerli DevExpress anahtarı, Designer ve tam akış provası ile GitHub erişimi, öğrenci numarası ve konu kotası teyidi açık.

@@ -6,7 +6,7 @@ public sealed class ServiceRequest
 {
     public const int DescriptionLimit = 2000;
     public const int RepairNoteLimit = 2000;
-    internal const string TrackingPrefix = "RT-";
+    private const string TrackingPrefix = "RT-";
 
     private readonly List<ServiceStatusChange> _history = [];
 
@@ -28,6 +28,15 @@ public sealed class ServiceRequest
     public IntakeCondition? IntakeCondition { get; private set; }
     public string TrackingNumber => TrackingPrefix + Id.ToString("D6", CultureInfo.InvariantCulture);
     public IReadOnlyList<ServiceStatusChange> History => _history.AsReadOnly();
+
+    public static bool TryParseTrackingNumber(string? value, out int id)
+    {
+        id = 0;
+        var number = value.AsSpan().Trim();
+        return number.StartsWith(TrackingPrefix, StringComparison.OrdinalIgnoreCase) &&
+            int.TryParse(number[TrackingPrefix.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out id) &&
+            id > 0;
+    }
 
     public static ServiceRequest Receive(int deviceId, string faultDescription, DateTimeOffset receivedAt,
         IntakeConditionInput? condition = null)

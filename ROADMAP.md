@@ -2,7 +2,7 @@
 
 Bu plan, C# ile geliştirilecek masaüstü teknik servis otomasyonunu servis kabulünden onarım verilerinin analizine doğru aşamalara böler. Akademik kapsamın kaynağı orijinal NTP dönem projesi föyüdür. Aşamaların sırası, ilk kod görevi ve ürün kabul ölçütleri çalışma önerisidir. Föy maddeleri ve doğrulama kanıtları [gereksinim izleme tablosunda](docs/TRACEABILITY.md) takip edilir.
 
-[Kurumsal yol haritası](#kurumsal-yol-haritası), mevcut akademik sürümden güvenli çok kullanıcılı pilota geçişi planlar. [Toplu kararlar](docs/DESIGN.md#toplu-onay-paketi) onay bekler. Akademik teslim takvimi aşağıda ayrı tutulur.
+[Kurumsal yol haritası](#kurumsal-yol-haritası), mevcut akademik sürümden güvenli çok kullanıcılı pilota geçişi planlar. K1–K6 için [toplu onay](docs/DESIGN.md#toplu-onay-paketi) kaydedildi. Akademik teslim takvimi aşağıda ayrı tutulur.
 
 ## Akademik teslim takvimi · Aralık 2026
 
@@ -124,7 +124,7 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 | **E5 · Karar desteği** | Fault Intelligence ve Repair Memory ile başla. Veriler yeterliyse RepeatGuard, Smart Dispatch, Repair or Replace, Profit Intelligence, Service Simulator ve Repair Copilot’u sırayla ekle. | Etiketli örneklerde mevcut temel yöntemle karşılaştırma yapılır. Kaynak izlenebilirliği, düşük güven davranışı, yetki, insan onayı ve model arızasında operasyonun sürmesi doğrulanır. |
 | **E6 · Dış kanallar** | Erişim ve işletim olgunlaştığında müşteri portalı, dış teklif onayı, SMS/e-posta adaptörleri, olay teslimi ve entegrasyon sözleşmeleri. | Müşteri ve şube izolasyonu, süreli bağlantılar, dış kanal teslim hataları, yeniden gönderim sınırı, dış güvenlik incelemesi ve destek prosedürü test edilir. |
 
-**Onaydan sonraki tek ilk adım.** E0’da yerel çalışan sürümü koruma noktası olarak kaydet ve servis kabulünü örnek kullanım senaryosu seç. Mevcut doğrulama, işlem ve tarihçeyi aynı kapsamda tutan yerel uygulama sınırı için küçük bir tasarım/uyumluluk dalı aç. Bu adımda kullanıcı verisi taşınmaz. API ve PostgreSQL’e yönelik karşılaştırma denemesi sentetik veriyle E1’e girdi üretir.
+**E0 başlangıç sonucu.** Yerel akademik sürüm etiketlendi. Servis kabul komutu [uygulama servisine](src/RepairTwin.Application/ServiceIntake.cs) bağlandı. Aynı doğrulama, kayıt ve tarihçe akışı SQLite üzerinde korunur. E1’in ilk denemesinde bu komut sentetik bir kayıtla API üzerinden sınanır. PostgreSQL ve kapsam kuralları kendi aşama testleriyle doğrulanır.
 
 ### Aşama kapılarında doğrulama
 

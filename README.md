@@ -6,7 +6,7 @@ RepairTwin AI, teknik serviste cihaz kabulünü, iş emrini ve onarımdan teslim
 
 Atölye ekranı müşteri ve cihaz kaydını, iş emrini ve kabulden teslime durum geçmişini birlikte gösterir. Açık işler, geciken onarımlar ve teslim edilmiş kayıtlar filtrelenebilir. Güncel doğrulamalar ve sıradaki işler [STATUS.md](STATUS.md) içinde.
 
-Kurumsal ürün dönüşümü için [mevcut durum denetimi ve onay bekleyen tasarım](docs/DESIGN.md#kurumsal-dönüşüm), [29 gereksinimin kabul ölçütleri](docs/TRACEABILITY.md#kurumsal-gereksinim-matrisi) ve [aşamalı yol haritası](ROADMAP.md#kurumsal-yol-haritası) bulunur. Aşağıdaki komutlar çalışan yerel sürüme aittir.
+Kurumsal ürün dönüşümü için [mevcut durum denetimi ve onaylanan tasarım](docs/DESIGN.md#kurumsal-dönüşüm), [29 gereksinimin kabul ölçütleri](docs/TRACEABILITY.md#kurumsal-gereksinim-matrisi) ve [aşamalı yol haritası](ROADMAP.md#kurumsal-yol-haritası) bulunur. Aşağıdaki komutlar çalışan yerel sürüme aittir.
 
 ## Derleme ve ilk senaryoyu doğrulama
 
