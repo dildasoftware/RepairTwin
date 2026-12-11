@@ -152,9 +152,11 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
         }
 
         await using var sql = WithActor(source.CreateCommand("""
-            SELECT r.device_id, r.fault_description, r.received_at, r.appearance, r.accessories, r.condition_note
+            SELECT r.device_id, r.fault_description, r.received_at, r.appearance, r.accessories, r.condition_note,
+                   r.version, i.started_at
             FROM repairtwin_e1.service_requests r
             JOIN repairtwin_e1.staff_memberships m USING (company_id, branch_id)
+            LEFT JOIN repairtwin_e1.service_request_inspections i USING (company_id, branch_id, request_id)
             WHERE r.company_id = $1 AND r.branch_id = $2 AND m.staff_id = $3 AND m.active AND r.request_id = $4
             """), actor);
         sql.Parameters.Add(new NpgsqlParameter { Value = id });
@@ -167,8 +169,60 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
         var receivedAt = row.GetFieldValue<DateTimeOffset>(2);
         var condition = row.IsDBNull(3) ? null : new IntakeConditionInput((DeviceAppearance)row.GetInt32(3),
             row.IsDBNull(4) ? null : row.GetString(4), row.IsDBNull(5) ? null : row.GetString(5));
+        var history = new List<DemoIntakeStatus> { new(ServiceStatus.Received, receivedAt) };
+        if (!row.IsDBNull(7))
+        {
+            history.Add(new DemoIntakeStatus(ServiceStatus.UnderInspection, row.GetFieldValue<DateTimeOffset>(7)));
+        }
+
         return new DemoIntakeDetails(ServiceRequest.FormatTrackingNumber(id), row.GetInt32(0), row.GetString(1),
-            receivedAt, ServiceStatus.Received, condition, [new DemoIntakeStatus(ServiceStatus.Received, receivedAt)]);
+            receivedAt, history[^1].Status, condition, history, row.GetInt32(6));
+    }
+
+    public async Task<InspectionResult> StartInspectionAsync(DemoIntakeActor actor, int id, int version,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await source.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        // The compare-and-update and history insert succeed or fail as one SQL statement.
+        await using var update = WithActor(new NpgsqlCommand("""
+            WITH advanced AS (
+                UPDATE repairtwin_e1.service_requests
+                SET version = version + 1
+                WHERE company_id = $1 AND branch_id = $2 AND request_id = $4
+                    AND version = $5 AND received_at <= $6
+                    AND NOT EXISTS (SELECT 1 FROM repairtwin_e1.service_request_inspections i WHERE i.request_id = $4)
+                    AND repairtwin_e1.has_branch_permission($1, $2, $3, $7)
+                RETURNING request_id, company_id, branch_id
+            )
+            INSERT INTO repairtwin_e1.service_request_inspections (request_id, company_id, branch_id, started_by_staff_id, started_at)
+            SELECT request_id, company_id, branch_id, $3, $6 FROM advanced
+            RETURNING request_id
+            """, connection, transaction), actor);
+        update.Parameters.Add(new NpgsqlParameter { Value = id });
+        update.Parameters.Add(new NpgsqlParameter { Value = version });
+        update.Parameters.Add(new NpgsqlParameter { Value = clock.GetUtcNow() });
+        update.Parameters.Add(new NpgsqlParameter { Value = DemoBranchAccess.StartInspection });
+        if (await update.ExecuteScalarAsync(cancellationToken) is int)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            return InspectionResult.Started;
+        }
+
+        // A new statement observes the committed version after a racing update.
+        await using var current = WithActor(new NpgsqlCommand("""
+            SELECT version FROM repairtwin_e1.service_requests
+            WHERE company_id = $1 AND branch_id = $2 AND request_id = $4
+                AND repairtwin_e1.has_branch_permission($1, $2, $3, $5)
+            """, connection, transaction), actor);
+        current.Parameters.Add(new NpgsqlParameter { Value = id });
+        current.Parameters.Add(new NpgsqlParameter { Value = DemoBranchAccess.StartInspection });
+        return await current.ExecuteScalarAsync(cancellationToken) switch
+        {
+            int currentVersion when currentVersion != version => InspectionResult.Stale,
+            int => InspectionResult.InvalidTransition,
+            _ => InspectionResult.NotFound
+        };
     }
 
     public async Task<AcceptanceAudit?> FindAuditAsync(DemoIntakeActor actor, string trackingNumber, CancellationToken cancellationToken)
@@ -211,3 +265,11 @@ internal sealed record AcceptanceAudit(int CompanyId, int BranchId, string Track
 }
 
 internal sealed class IntakeKeyConflictException() : Exception("Bu Idempotency-Key farklı bir servis kabul isteği için kullanıldı.");
+
+internal enum InspectionResult
+{
+    Started,
+    Stale,
+    InvalidTransition,
+    NotFound
+}

@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Security.Claims;
 using RepairTwin.Application;
 using RepairTwin.Api.PostgreSql;
+using RepairTwin.Core;
 
 namespace RepairTwin.Api;
 
@@ -16,6 +18,7 @@ internal static class ServiceIntakeEndpoints
         requests.MapGet("/{trackingNumber}", FindAsync).RequireAuthorization(DemoBranchAccess.PolicyName);
         if (usePostgres)
         {
+            requests.MapPatch("/{trackingNumber}", StartInspectionAsync).RequireAuthorization(DemoBranchAccess.StartInspection);
             requests.MapGet("/{trackingNumber}/audit", FindAuditAsync).RequireAuthorization(DemoBranchAccess.ReadAcceptanceAudit);
         }
     }
@@ -65,7 +68,7 @@ internal static class ServiceIntakeEndpoints
     }
 
     private static async Task<IResult> FindAsync(int companyId, int branchId, string trackingNumber,
-        ClaimsPrincipal user, IDemoBranchIntake intake, CancellationToken cancellationToken)
+        ClaimsPrincipal user, HttpResponse response, IDemoBranchIntake intake, CancellationToken cancellationToken)
     {
         var request = await intake.FindAsync(DemoBranchAccess.Actor(user, companyId, branchId), trackingNumber, cancellationToken);
         if (request is null)
@@ -73,7 +76,69 @@ internal static class ServiceIntakeEndpoints
             return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Servis kaydı bulunamadı");
         }
 
+        if (request.Version is int version && ServiceRequest.TryParseTrackingNumber(request.TrackingNumber, out var id))
+        {
+            response.Headers.ETag = VersionTag(id, version);
+        }
+
         return Results.Ok(request);
+    }
+
+    private static async Task<IResult> StartInspectionAsync(int companyId, int branchId, string trackingNumber,
+        InspectionCommand command, ClaimsPrincipal user, HttpContext http, PostgreSqlDemoBranchIntake intake,
+        CancellationToken cancellationToken)
+    {
+        if (!http.Request.Headers.TryGetValue("If-Match", out var values))
+        {
+            return Results.Problem(statusCode: StatusCodes.Status428PreconditionRequired,
+                title: "İnceleme için If-Match başlığı gerekir");
+        }
+
+        if (values.Count != 1 || !TryParseVersionTag(values[0], out var taggedId, out var expectedVersion) ||
+            command.Status != ServiceStatus.UnderInspection)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest,
+                title: "İnceleme için geçerli kayıt etiketi ve UnderInspection durumu gerekir");
+        }
+
+        if (!ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id))
+        {
+            return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Servis kaydı bulunamadı");
+        }
+
+        var actor = DemoBranchAccess.Actor(user, companyId, branchId);
+        var result = await intake.StartInspectionAsync(actor, id, id == taggedId ? expectedVersion : 0, cancellationToken);
+        switch (result)
+        {
+            case InspectionResult.Started:
+                http.Response.Headers.ETag = VersionTag(id, expectedVersion + 1);
+                return Results.NoContent();
+            case InspectionResult.Stale:
+                return Results.Problem(statusCode: StatusCodes.Status412PreconditionFailed, title: "Servis kaydı sürümü değişti");
+            case InspectionResult.InvalidTransition:
+                return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Servis kaydı incelemeye alınamaz");
+            default:
+                return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Servis kaydı bulunamadı");
+        }
+    }
+
+    private static string VersionTag(int id, int version) => FormattableString.Invariant($"\"rt-{id}-v{version}\"");
+
+    private static bool TryParseVersionTag(string? header, out int id, out int version)
+    {
+        id = 0;
+        version = 0;
+        var tag = header.AsSpan().Trim();
+        if (tag.Length < 9 || !tag.StartsWith("\"rt-", StringComparison.Ordinal) || tag[^1] != '"')
+        {
+            return false;
+        }
+
+        var separator = tag.IndexOf("-v", StringComparison.Ordinal);
+        return separator > 4 && separator < tag.Length - 3 &&
+            int.TryParse(tag[4..separator], NumberStyles.None, CultureInfo.InvariantCulture, out id) && id > 0 &&
+            int.TryParse(tag[(separator + 2)..^1], NumberStyles.None, CultureInfo.InvariantCulture, out version) && version > 0 &&
+            tag.SequenceEqual(VersionTag(id, version));
     }
 
     private static async Task<IResult> FindAuditAsync(int companyId, int branchId, string trackingNumber,
@@ -84,4 +149,6 @@ internal static class ServiceIntakeEndpoints
             ? Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Kabul denetim kaydı bulunamadı")
             : Results.Ok(audit);
     }
+
+    private sealed record InspectionCommand(ServiceStatus Status);
 }

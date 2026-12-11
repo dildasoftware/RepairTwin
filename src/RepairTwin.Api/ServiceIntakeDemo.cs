@@ -39,6 +39,8 @@ public static class ServiceIntakeDemo
         {
             authorization.AddPolicy(DemoBranchAccess.CreateIntake, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.CreateIntake)));
+            authorization.AddPolicy(DemoBranchAccess.StartInspection, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.StartInspection)));
             authorization.AddPolicy(DemoBranchAccess.ReadAcceptanceAudit, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadAcceptanceAudit)));
             builder.Services.AddSingleton(_ => PostgreSqlDemo.CreateDataSource(postgres!));

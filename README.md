@@ -95,6 +95,15 @@ $headers['Idempotency-Key'] = [guid]::NewGuid().ToString('N')
 $created = Invoke-RestMethod "$base$path" -Method Post -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $body
 ```
 
+PostgreSQL profilinde `intake.inspect` izni olan personel, kabulü incelemeye almak için takip adresini önce `GET` ile okur. Dönen güçlü `ETag` değeri aynı adresteki `PATCH` isteğinin `If-Match` başlığına eklenir. Başarılı istek `204` ve yeni `ETag` döndürür. Eski etiket `412`, eksik başlık `428`, geçerli etiketle tekrarlanan geçersiz durum geçişi `409` döndürür. [İnceleme testleri](tests/RepairTwin.Tests/PostgreSqlInspectionVersionTests.cs)
+
+```powershell
+$intakeUrl = "$base$path/$($created.trackingNumber)"
+$current = Invoke-WebRequest $intakeUrl -Headers $headers
+$inspectionHeaders = @{ Authorization = $headers.Authorization; 'If-Match' = [string]$current.Headers.ETag }
+Invoke-WebRequest $intakeUrl -Method Patch -Headers $inspectionHeaders -ContentType 'application/json' -Body '{"status":"UnderInspection"}'
+```
+
 PostgreSQL testleri için ayrı, yerel bir sentetik kümenin `postgres` veritabanına bağlan. Test kullanıcısına veritabanı oluşturma yetkisi ver. Her test kendi `repairtwin_e1_` önekli veritabanını oluşturup kaldırır. Bağlantı değişkeni verilmediğinde PostgreSQL testleri atlanır ve varsayılan çözüm testleri çalışır. [Şema](src/RepairTwin.Api/PostgreSql/001_branch_intake.sql) · [Denetim testleri](tests/RepairTwin.Tests/PostgreSqlAcceptanceAuditTests.cs)
 
 ```powershell
