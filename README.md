@@ -43,29 +43,33 @@ Kayıt detayındaki **Cihaz geçmişi** bölümünde önceki servis kayıtların
 
 ## E1 sentetik servis kabulü API’si
 
-Masaüstü uygulamasından bağımsız bir terminalde aşağıdaki komutla .NET 10 API denemesini başlat. Konsoldaki `http://127.0.0.1:<port>` adresini kullan. API her açılışta bellek içi SQLite veritabanına bir sentetik müşteri ve `deviceId: 1` olan bir cihaz ekler. Oturum sona erdiğinde kayıtlar silinir. Doğrulama ve takip kuralları masaüstü uygulamasıyla aynı `ServiceIntake` servisini kullanır.
+Masaüstü uygulamasından bağımsız bir terminalde aşağıdaki komutla .NET 10 API denemesini başlat. API her açılışta şirket `1` için iki sentetik şube oluşturur. Her şubeye bir personel, bir müşteri ve bir cihaz atanır. Konsol `http://127.0.0.1:<port>` adresini ve her sentetik personelin şube, cihaz ve oturuma özel Bearer anahtarını gösterir. Bellek içi SQLite kayıtları ve anahtarlar oturum sona erdiğinde kaybolur.
 
 ```powershell
 dotnet run --project src/RepairTwin.Api
 ```
 
-İkinci bir terminalde `<port>` değerini başlangıç konsolunda görünen portla değiştir ve bir kabul oluşturup sorgula.
+İkinci bir terminalde portu ve şube 1 için konsolda gösterilen anahtarı gir. Aynı personel anahtarıyla bir kabul oluşturup takip numarasıyla sorgula.
 
 ```powershell
 $base = 'http://127.0.0.1:<port>'
+$path = '/api/companies/1/branches/1/service-requests'
+$headers = @{ Authorization = 'Bearer <şube 1 anahtarı>' }
 $body = @{ deviceId = 1; faultDescription = 'Ekran açılmıyor' } | ConvertTo-Json
-$created = Invoke-RestMethod "$base/api/service-requests" -Method Post -ContentType 'application/json; charset=utf-8' -Body $body
-Invoke-RestMethod "$base/api/service-requests/$($created.trackingNumber)"
+$created = Invoke-RestMethod "$base$path" -Method Post -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $body
+Invoke-RestMethod "$base$path/$($created.trackingNumber)" -Headers $headers
 ```
 
 | İstek | Sonuç |
 | --- | --- |
-| `POST /api/service-requests` | `201 Created`, takip numarası ve ayrıntı adresini içeren `Location` başlığı |
-| `GET /api/service-requests/{trackingNumber}` | `200 OK`, şikâyet, kabul zamanı, durum, varsa fiziksel kabul bilgisi ve durum geçmişi |
+| `POST` ile şubede kabul | `201 Created`, takip numarası ve şube kapsamlı `Location` başlığı |
+| `GET` ile şubede takip numarası sorgusu | `200 OK`, şikâyet, kabul zamanı, durum, varsa fiziksel kabul bilgisi ve durum geçmişi |
 | Geçersiz kabul bilgisi | `400 Bad Request` |
-| Bulunamayan cihaz veya geçersiz ya da kayıtsız takip numarası | `404 Not Found` |
+| Eksik ya da geçersiz Bearer anahtarı | `401 Unauthorized` |
+| Personelin atanmadığı bir şirket veya şube adresi | `403 Forbidden` |
+| Yetkili şube adresinde kapsam dışı ya da bulunamayan cihaz veya takip numarası | `404 Not Found` |
 
-İsteğe bağlı `condition` alanı `appearance`, `accessories` ve `note` içerir. `appearance` için `NotInspected`, `NoVisibleDamage`, `VisibleWear` ve `VisibleDamage` değerleri kullanılır. `VisibleDamage` için not zorunludur. Uç noktalar, aynı çözümdeki `ServiceIntakeApiTests` ile gerçek yerel HTTP istekleri üzerinden sınanır.
+Doğrulama ve takip kuralları masaüstü uygulamasıyla aynı `ServiceIntake` servisini kullanır. İsteğe bağlı `condition` alanı `appearance`, `accessories` ve `note` içerir. `appearance` için `NotInspected`, `NoVisibleDamage`, `VisibleWear` ve `VisibleDamage` değerleri kullanılır. `VisibleDamage` için not zorunludur. [Yerel HTTP testleri](tests/RepairTwin.Tests/ServiceIntakeApiTests.cs)
 
 ## Yerel AI özeti
 

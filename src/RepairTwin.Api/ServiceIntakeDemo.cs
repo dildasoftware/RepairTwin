@@ -1,8 +1,8 @@
 using System.Net;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using RepairTwin.Application;
 using RepairTwin.Core;
 using RepairTwin.Data;
 
@@ -10,7 +10,7 @@ namespace RepairTwin.Api;
 
 public static class ServiceIntakeDemo
 {
-    public static async Task<WebApplication> CreateAsync()
+    public static async Task<(WebApplication App, IReadOnlyList<DemoBranchLogin> Logins)> CreateAsync()
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.ConfigureKestrel(options =>
@@ -21,6 +21,10 @@ public static class ServiceIntakeDemo
         });
         builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
         builder.Services.AddProblemDetails();
+        builder.Services.AddAuthentication(DemoBranchAuthentication.SchemeName)
+            .AddScheme<AuthenticationSchemeOptions, DemoBranchAuthentication>(DemoBranchAuthentication.SchemeName, _ => { });
+        builder.Services.AddAuthorizationBuilder().AddPolicy(DemoBranchAccess.PolicyName, policy => policy
+            .RequireAuthenticatedUser().RequireAssertion(DemoBranchAccess.MatchesRoute));
         builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
         builder.Services.ConfigureHttpJsonOptions(options =>
         {
@@ -40,13 +44,15 @@ public static class ServiceIntakeDemo
         // The host owns the connection that keeps the database alive between request scopes.
         builder.Services.AddSingleton(_ => new SqliteConnection(connectionString));
         builder.Services.AddDbContext<RepairTwinDbContext>(options => options.UseSqlite(connectionString));
-        builder.Services.AddScoped<IServiceRequestStore, SqliteServiceRequestStore>();
-        builder.Services.AddScoped<ServiceIntake>();
+        builder.Services.AddSingleton<DemoBranchDirectory>();
+        builder.Services.AddScoped<DemoBranchIntake>();
         builder.Services.AddSingleton(TimeProvider.System);
 
         var app = builder.Build();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
+        app.UseAuthentication();
+        app.UseAuthorization();
         ServiceIntakeEndpoints.Map(app);
 
         try
@@ -55,10 +61,9 @@ public static class ServiceIntakeDemo
             await using var scope = app.Services.CreateAsyncScope();
             var workspace = new IntakeWorkspace(scope.ServiceProvider.GetRequiredService<RepairTwinDbContext>());
             await workspace.MigrateAsync();
-            var customerId = await workspace.AddCustomerAsync("E1 Demo Müşteri", null);
-            var deviceId = await workspace.AddDeviceAsync(customerId, "E1 Demo Cihaz", "E1-DEMO-001");
-            app.Logger.LogInformation("Sentetik servis kabulü için cihaz numarası {DeviceId}", deviceId);
-            return app;
+            var directory = app.Services.GetRequiredService<DemoBranchDirectory>();
+            await directory.SeedAsync(workspace);
+            return (app, directory.Logins);
         }
         catch
         {
