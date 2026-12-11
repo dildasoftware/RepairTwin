@@ -29,8 +29,7 @@ internal sealed class DemoBranchAuthentication(
 
         var identity = new ClaimsIdentity(
         [
-            new Claim(ClaimTypes.NameIdentifier, login.StaffId),
-            new Claim(DemoBranchAccess.ScopeClaim, DemoBranchAccess.ScopeValue(login.CompanyId, login.BranchId))
+            new Claim(ClaimTypes.NameIdentifier, login.StaffId)
         ], Scheme.Name);
 
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));

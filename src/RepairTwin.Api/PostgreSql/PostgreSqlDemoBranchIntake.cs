@@ -1,0 +1,87 @@
+using Npgsql;
+using NpgsqlTypes;
+using RepairTwin.Application;
+using RepairTwin.Core;
+
+namespace RepairTwin.Api.PostgreSql;
+
+internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimeProvider clock) : IDemoBranchIntake
+{
+    public async Task<bool> HasAccessAsync(DemoIntakeActor actor, CancellationToken cancellationToken)
+    {
+        await using var sql = ScopedCommand("""
+            SELECT EXISTS (SELECT 1 FROM repairtwin_e1.staff_memberships
+                WHERE company_id = $1 AND branch_id = $2 AND staff_id = $3 AND active)
+            """, actor);
+        return await sql.ExecuteScalarAsync(cancellationToken) is true;
+    }
+
+    public async Task<string> RegisterAsync(DemoIntakeActor actor, RegisterServiceRequest command, CancellationToken cancellationToken)
+    {
+        var request = ServiceRequest.Receive(command.DeviceId, command.FaultDescription, clock.GetUtcNow(), command.Condition);
+        await using var sql = ScopedCommand("""
+            WITH authorized_membership AS (
+                SELECT company_id, branch_id, staff_id
+                FROM repairtwin_e1.staff_memberships
+                WHERE company_id = $1 AND branch_id = $2 AND staff_id = $3 AND active
+                FOR SHARE
+            )
+            INSERT INTO repairtwin_e1.service_requests
+                (company_id, branch_id, received_by_staff_id, device_id, fault_description, received_at, appearance, accessories, condition_note)
+            SELECT m.company_id, m.branch_id, m.staff_id, d.device_id, $5, $6, $7, $8, $9
+            FROM authorized_membership m
+            JOIN repairtwin_e1.devices d USING (company_id, branch_id)
+            WHERE d.device_id = $4
+            RETURNING request_id
+            """, actor);
+        sql.Parameters.Add(new NpgsqlParameter { Value = request.DeviceId });
+        sql.Parameters.Add(new NpgsqlParameter { Value = request.FaultDescription });
+        sql.Parameters.Add(new NpgsqlParameter { Value = request.ReceivedAt });
+        var condition = request.IntakeCondition;
+        sql.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer,
+            Value = condition is null ? DBNull.Value : (int)condition.Appearance });
+        sql.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text,
+            Value = (object?)condition?.Accessories ?? DBNull.Value });
+        sql.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text,
+            Value = (object?)condition?.Note ?? DBNull.Value });
+
+        return await sql.ExecuteScalarAsync(cancellationToken) is int id
+            ? ServiceRequest.FormatTrackingNumber(id) : throw new ServiceIntakeDeviceNotFoundException();
+    }
+
+    public async Task<DemoIntakeDetails?> FindAsync(DemoIntakeActor actor, string trackingNumber, CancellationToken cancellationToken)
+    {
+        if (!ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id))
+        {
+            return null;
+        }
+
+        await using var sql = ScopedCommand("""
+            SELECT r.device_id, r.fault_description, r.received_at, r.appearance, r.accessories, r.condition_note
+            FROM repairtwin_e1.service_requests r
+            JOIN repairtwin_e1.staff_memberships m USING (company_id, branch_id)
+            WHERE r.company_id = $1 AND r.branch_id = $2 AND m.staff_id = $3 AND m.active AND r.request_id = $4
+            """, actor);
+        sql.Parameters.Add(new NpgsqlParameter { Value = id });
+        await using var row = await sql.ExecuteReaderAsync(cancellationToken);
+        if (!await row.ReadAsync(cancellationToken))
+        {
+            return null;
+        }
+
+        var receivedAt = row.GetFieldValue<DateTimeOffset>(2);
+        var condition = row.IsDBNull(3) ? null : new IntakeConditionInput((DeviceAppearance)row.GetInt32(3),
+            row.IsDBNull(4) ? null : row.GetString(4), row.IsDBNull(5) ? null : row.GetString(5));
+        return new DemoIntakeDetails(ServiceRequest.FormatTrackingNumber(id), row.GetInt32(0), row.GetString(1),
+            receivedAt, ServiceStatus.Received, condition, [new DemoIntakeStatus(ServiceStatus.Received, receivedAt)]);
+    }
+
+    private NpgsqlCommand ScopedCommand(string statement, DemoIntakeActor actor)
+    {
+        var sql = source.CreateCommand(statement);
+        sql.Parameters.Add(new NpgsqlParameter { Value = actor.CompanyId });
+        sql.Parameters.Add(new NpgsqlParameter { Value = actor.BranchId });
+        sql.Parameters.Add(new NpgsqlParameter { Value = actor.StaffId });
+        return sql;
+    }
+}

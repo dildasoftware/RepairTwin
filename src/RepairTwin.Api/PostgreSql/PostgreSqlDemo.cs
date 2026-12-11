@@ -1,0 +1,62 @@
+using Npgsql;
+
+namespace RepairTwin.Api.PostgreSql;
+
+internal static class PostgreSqlDemo
+{
+    public static NpgsqlDataSource CreateDataSource(string connectionString)
+    {
+        var settings = new NpgsqlConnectionStringBuilder(connectionString);
+        if (settings.Host is not ("127.0.0.1" or "::1" or "localhost") ||
+            settings.Database is not { } database || !database.StartsWith("repairtwin_e1_", StringComparison.Ordinal))
+        {
+            throw new ArgumentException("E1 için yerel ve repairtwin_e1_ önekli sentetik PostgreSQL veritabanı seçin.");
+        }
+
+        return NpgsqlDataSource.Create(settings.ConnectionString);
+    }
+
+    public static async Task InitializeAsync(NpgsqlDataSource source, DemoBranchDirectory directory)
+    {
+        await using var connection = await source.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using var bootstrap = new NpgsqlCommand("""
+            SELECT pg_advisory_xact_lock(hashtext('repairtwin_e1/schema'));
+            CREATE SCHEMA IF NOT EXISTS repairtwin_e1;
+            CREATE TABLE IF NOT EXISTS repairtwin_e1.schema_versions (version integer PRIMARY KEY);
+            """, connection, transaction);
+        await bootstrap.ExecuteNonQueryAsync();
+
+        await using var installed = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM repairtwin_e1.schema_versions WHERE version = 1)", connection, transaction);
+        if (await installed.ExecuteScalarAsync() is false)
+        {
+            await using var script = typeof(PostgreSqlDemo).Assembly
+                .GetManifestResourceStream("RepairTwin.Api.PostgreSql.001_branch_intake.sql")
+                ?? throw new InvalidOperationException("E1 PostgreSQL şema dosyası bulunamadı.");
+            using var contents = new StreamReader(script);
+            await using var migrate = new NpgsqlCommand(await contents.ReadToEndAsync(), connection, transaction);
+            await migrate.ExecuteNonQueryAsync();
+            await using var record = new NpgsqlCommand("INSERT INTO repairtwin_e1.schema_versions VALUES (1)", connection, transaction);
+            await record.ExecuteNonQueryAsync();
+        }
+
+        await transaction.CommitAsync();
+
+        await using var members = new NpgsqlCommand("""
+            SELECT m.company_id, m.branch_id, min(d.device_id), m.staff_id
+            FROM repairtwin_e1.staff_memberships m
+            JOIN repairtwin_e1.devices d USING (company_id, branch_id)
+            GROUP BY m.company_id, m.branch_id, m.staff_id
+            ORDER BY m.company_id, m.branch_id, m.staff_id
+            """, connection);
+        await using var rows = await members.ExecuteReaderAsync();
+        var logins = new List<DemoBranchLogin>();
+        while (await rows.ReadAsync())
+        {
+            logins.Add(DemoBranchDirectory.CreateLogin(rows.GetInt32(0), rows.GetInt32(1), rows.GetInt32(2), rows.GetString(3)));
+        }
+
+        directory.LoadLogins(logins);
+    }
+}

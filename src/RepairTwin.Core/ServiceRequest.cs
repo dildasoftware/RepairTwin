@@ -26,8 +26,10 @@ public sealed class ServiceRequest
     public ServiceStatus Status { get; private set; }
     public string? RepairNote { get; private set; }
     public IntakeCondition? IntakeCondition { get; private set; }
-    public string TrackingNumber => TrackingPrefix + Id.ToString("D6", CultureInfo.InvariantCulture);
+    public string TrackingNumber => FormatTrackingNumber(Id);
     public IReadOnlyList<ServiceStatusChange> History => _history.AsReadOnly();
+
+    public static string FormatTrackingNumber(int id) => TrackingPrefix + id.ToString("D6", CultureInfo.InvariantCulture);
 
     public static bool TryParseTrackingNumber(string? value, out int id)
     {
