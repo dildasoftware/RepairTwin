@@ -18,7 +18,7 @@ public sealed class ServiceIntake(IServiceRequestStore store, TimeProvider clock
         var request = ServiceRequest.Receive(deviceId, faultDescription, clock.GetUtcNow(), condition);
         if (!await store.DeviceExistsAsync(deviceId, cancellationToken))
         {
-            throw new InvalidOperationException("Seçilen cihaz kaydı bulunamadı.");
+            throw new ServiceIntakeDeviceNotFoundException();
         }
 
         store.Add(request);

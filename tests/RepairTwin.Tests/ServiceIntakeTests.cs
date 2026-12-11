@@ -23,7 +23,7 @@ public sealed class ServiceIntakeTests
         {
             var intake = Intake(db, ReceivedAt);
             var condition = new IntakeConditionInput(DeviceAppearance.VisibleDamage, "Şarj cihazı", "Kasada çatlak");
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<ServiceIntakeDeviceNotFoundException>(() =>
                 intake.RegisterAsync(new RegisterServiceRequest(deviceId + 1, "Cihaz açılmıyor", condition)));
             trackingNumber = await intake.RegisterAsync(new RegisterServiceRequest(deviceId, "  Cihaz açılmıyor  ", condition));
         }
@@ -674,7 +674,7 @@ public sealed class ServiceIntakeTests
 
         await Assert.ThrowsAsync<ArgumentException>(() => intake.OpenAsync(deviceId, "  "));
         await Assert.ThrowsAsync<ArgumentException>(() => intake.OpenAsync(deviceId, new string('x', ServiceRequest.DescriptionLimit + 1)));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => intake.OpenAsync(deviceId + 1, "Açılmıyor"));
+        await Assert.ThrowsAsync<ServiceIntakeDeviceNotFoundException>(() => intake.OpenAsync(deviceId + 1, "Açılmıyor"));
         Assert.Empty(await db.ServiceRequests.ToListAsync());
     }
 

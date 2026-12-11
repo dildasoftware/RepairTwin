@@ -124,7 +124,9 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 | **E5 · Karar desteği** | Fault Intelligence ve Repair Memory ile başla. Veriler yeterliyse RepeatGuard, Smart Dispatch, Repair or Replace, Profit Intelligence, Service Simulator ve Repair Copilot’u sırayla ekle. | Etiketli örneklerde mevcut temel yöntemle karşılaştırma yapılır. Kaynak izlenebilirliği, düşük güven davranışı, yetki, insan onayı ve model arızasında operasyonun sürmesi doğrulanır. |
 | **E6 · Dış kanallar** | Erişim ve işletim olgunlaştığında müşteri portalı, dış teklif onayı, SMS/e-posta adaptörleri, olay teslimi ve entegrasyon sözleşmeleri. | Müşteri ve şube izolasyonu, süreli bağlantılar, dış kanal teslim hataları, yeniden gönderim sınırı, dış güvenlik incelemesi ve destek prosedürü test edilir. |
 
-**E0 başlangıç sonucu.** Yerel akademik sürüm etiketlendi. Servis kabul komutu [uygulama servisine](src/RepairTwin.Application/ServiceIntake.cs) bağlandı. Aynı doğrulama, kayıt ve tarihçe akışı SQLite üzerinde korunur. E1’in ilk denemesinde bu komut sentetik bir kayıtla API üzerinden sınanır. PostgreSQL ve kapsam kuralları kendi aşama testleriyle doğrulanır.
+**E0 sonucu.** Yerel akademik sürüm etiketlendi. WinForms servis kabulü, ortak uygulama servisine bağlandı. [Uygulama servisi](src/RepairTwin.Application/ServiceIntake.cs)
+
+**E1 ilk dilim.** Sentetik SQLite oturumunda kabul `201`, takip sorgusu `200` döndürdü. HTTP testleri ayrıca geçersiz girişleri ve kayıt bulunamaması durumlarını kapsadı. Sonraki E1 dilimleri şirket ve şube kapsamı, yetki, PostgreSQL hazırlığı, veri uzlaştırma ve geri dönüş provasıdır. [HTTP testleri](tests/RepairTwin.Tests/ServiceIntakeApiTests.cs)
 
 ### Aşama kapılarında doğrulama
 
