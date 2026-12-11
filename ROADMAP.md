@@ -132,7 +132,7 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E1 yedekten geri yükleme provası.** PostgreSQL yedeği ayrı bir hedefe yüklendi. Uygulama şeması, şube ve rol yetkileri, denetim FK'si ve bir sonraki takip numarası karşılaştırıldı. Geri yüklenen tekrar anahtarı orijinal takip numarasını döndürdü. [Geri yükleme testi](tests/RepairTwin.Tests/PostgreSqlBackupRestoreTests.cs)
 
-**E1 yinelenen kabul istekleri.** PostgreSQL API’si aynı kapsam ve anahtarla gelen eşzamanlı isteklerden bir kabul ve bir denetim kaydı oluşturdu. Farklı veri `409` döndürdü. Sonraki dilim ilk durum geçişinde sürüm denetimidir. [Tekrar testleri](tests/RepairTwin.Tests/PostgreSqlIntakeIdempotencyTests.cs)
+**E1 yinelenen kabul istekleri ve sürüm denetimi.** PostgreSQL API’si eşzamanlı tekrar isteklerinden tek kabul ve denetim kaydı oluşturur. İki yetkili personel aynı kabulü aynı sürümle incelemeye aldığında bir durum geçişi yazılır. Eski sürüm `412` döndürür. Sonraki dilim şirket ve şube kapsamlı depo temelidir. [Tekrar testleri](tests/RepairTwin.Tests/PostgreSqlIntakeIdempotencyTests.cs) · [İnceleme testi](tests/RepairTwin.Tests/PostgreSqlInspectionVersionTests.cs)
 
 ### Aşama kapılarında doğrulama
 

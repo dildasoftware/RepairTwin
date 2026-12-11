@@ -14,5 +14,6 @@
     <EmbeddedResource Include="PostgreSql/002_acceptance_audit.sql" />
     <EmbeddedResource Include="PostgreSql/003_branch_roles.sql" />
     <EmbeddedResource Include="PostgreSql/004_intake_idempotency.sql" />
+    <EmbeddedResource Include="PostgreSql/005_inspection_version.sql" />
   </ItemGroup>
 </Project>

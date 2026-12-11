@@ -9,6 +9,7 @@ internal static class DemoBranchAccess
 {
     public const string PolicyName = "E1BranchIntake";
     public const string CreateIntake = "intake.create";
+    public const string StartInspection = "intake.inspect";
     public const string ReadAcceptanceAudit = "intake.audit.read";
 
     public static async Task<bool> MatchesRouteAsync(AuthorizationHandlerContext context, string? permission = null)

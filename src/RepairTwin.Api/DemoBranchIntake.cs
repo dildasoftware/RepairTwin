@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using RepairTwin.Application;
 using RepairTwin.Core;
 using RepairTwin.Data;
@@ -9,7 +10,8 @@ internal readonly record struct DemoIntakeActor(int CompanyId, int BranchId, str
 internal sealed record DemoIntakeStatus(ServiceStatus Status, DateTimeOffset ChangedAt);
 
 internal sealed record DemoIntakeDetails(string TrackingNumber, int DeviceId, string FaultDescription,
-    DateTimeOffset ReceivedAt, ServiceStatus Status, IntakeConditionInput? Condition, IReadOnlyList<DemoIntakeStatus> History);
+    DateTimeOffset ReceivedAt, ServiceStatus Status, IntakeConditionInput? Condition, IReadOnlyList<DemoIntakeStatus> History,
+    [property: JsonIgnore] int? Version = null);
 
 internal interface IDemoBranchIntake
 {
