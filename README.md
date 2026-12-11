@@ -81,10 +81,11 @@ dotnet run --project src/RepairTwin.Api
 Remove-Item Env:REPAIRTWIN_E1_POSTGRES
 ```
 
-PostgreSQL profili her yeni kabulü ve denetim kaydını birlikte kaydeder. Aynı personel anahtarıyla kabulün şirketini, şubesini, personelini, takip numarasını ve zamanını sorgulayabilirsin. Önceki şema sürümündeki kabuller korunur. Denetim kaydı, ikinci şema sürümünden itibaren yapılan kabuller için oluşur.
+PostgreSQL profili her yeni kabulü ve denetim kaydını birlikte kaydeder. Şube 1’de önce `e1-staff-1-1` anahtarıyla kabulü oluştur. Sonra aynı şubedeki `e1-auditor-1-1` anahtarıyla denetim kaydını sorgula. Kabul personeli için `intake.create`, denetim personeli için `intake.audit.read` izni gerekir. Rol veya şube yetkisi eksikse ilgili istek `403 Forbidden` döndürür. Önceki şema sürümündeki kabuller korunur. Denetim kaydı, ikinci şema sürümünden itibaren yapılan kabuller için oluşur.
 
 ```powershell
-Invoke-RestMethod "$base$path/$($created.trackingNumber)/audit" -Headers $headers
+$auditHeaders = @{ Authorization = 'Bearer <e1-auditor-1-1 anahtarı>' }
+Invoke-RestMethod "$base$path/$($created.trackingNumber)/audit" -Headers $auditHeaders
 ```
 
 PostgreSQL testleri için ayrı, yerel bir sentetik kümenin `postgres` veritabanına bağlan. Test kullanıcısına veritabanı oluşturma yetkisi ver. Her test kendi `repairtwin_e1_` önekli veritabanını oluşturup kaldırır. Bağlantı değişkeni verilmediğinde PostgreSQL testleri atlanır ve varsayılan çözüm testleri çalışır. [Şema](src/RepairTwin.Api/PostgreSql/001_branch_intake.sql) · [Denetim testleri](tests/RepairTwin.Tests/PostgreSqlAcceptanceAuditTests.cs)

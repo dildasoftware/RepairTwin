@@ -100,9 +100,8 @@ public sealed class ServiceIntakeApiTests
         var (application, logins) = await ServiceIntakeDemo.CreateAsync(postgres);
         await using var app = application;
         await app.StartAsync();
-        Assert.Equal(2, logins.Count);
-        var first = logins[0];
-        var second = logins[1];
+        var first = logins.Single(login => login.StaffId == "e1-staff-1-1");
+        var second = logins.Single(login => login.StaffId == "e1-staff-1-2");
         Assert.Equal(first.CompanyId, second.CompanyId);
         Assert.NotEqual(first.BranchId, second.BranchId);
         var firstPath = Requests(first.CompanyId, first.BranchId);

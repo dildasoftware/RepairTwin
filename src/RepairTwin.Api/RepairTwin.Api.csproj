@@ -12,5 +12,6 @@
     <PackageReference Include="Npgsql" Version="10.0.4" />
     <EmbeddedResource Include="PostgreSql/001_branch_intake.sql" />
     <EmbeddedResource Include="PostgreSql/002_acceptance_audit.sql" />
+    <EmbeddedResource Include="PostgreSql/003_branch_roles.sql" />
   </ItemGroup>
 </Project>

@@ -16,6 +16,13 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
         return await sql.ExecuteScalarAsync(cancellationToken) is true;
     }
 
+    public async Task<bool> HasPermissionAsync(DemoIntakeActor actor, string permission, CancellationToken cancellationToken)
+    {
+        await using var sql = WithActor(source.CreateCommand("SELECT repairtwin_e1.has_branch_permission($1, $2, $3, $4)"), actor);
+        sql.Parameters.Add(new NpgsqlParameter { Value = permission });
+        return await sql.ExecuteScalarAsync(cancellationToken) is true;
+    }
+
     public async Task<string> RegisterAsync(DemoIntakeActor actor, RegisterServiceRequest command, CancellationToken cancellationToken)
     {
         var request = ServiceRequest.Receive(command.DeviceId, command.FaultDescription, clock.GetUtcNow(), command.Condition);
@@ -26,6 +33,7 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
                 SELECT company_id, branch_id, staff_id
                 FROM repairtwin_e1.staff_memberships
                 WHERE company_id = $1 AND branch_id = $2 AND staff_id = $3 AND active
+                    AND repairtwin_e1.has_branch_permission($1, $2, $3, $10)
                 FOR SHARE
             )
             INSERT INTO repairtwin_e1.service_requests
@@ -46,6 +54,7 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
             Value = (object?)condition?.Accessories ?? DBNull.Value });
         sql.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text,
             Value = (object?)condition?.Note ?? DBNull.Value });
+        sql.Parameters.Add(new NpgsqlParameter { Value = DemoBranchAccess.CreateIntake });
 
         if (await sql.ExecuteScalarAsync(cancellationToken) is not int id)
         {
@@ -105,10 +114,11 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
         await using var sql = WithActor(source.CreateCommand("""
             SELECT a.staff_id, a.occurred_at
             FROM repairtwin_e1.service_request_acceptance_audit a
-            JOIN repairtwin_e1.staff_memberships m USING (company_id, branch_id)
-            WHERE a.company_id = $1 AND a.branch_id = $2 AND m.staff_id = $3 AND m.active AND a.request_id = $4
+            WHERE a.company_id = $1 AND a.branch_id = $2 AND a.request_id = $4
+                AND repairtwin_e1.has_branch_permission($1, $2, $3, $5)
             """), actor);
         sql.Parameters.Add(new NpgsqlParameter { Value = id });
+        sql.Parameters.Add(new NpgsqlParameter { Value = DemoBranchAccess.ReadAcceptanceAudit });
         await using var row = await sql.ExecuteReaderAsync(cancellationToken);
         if (!await row.ReadAsync(cancellationToken))
         {

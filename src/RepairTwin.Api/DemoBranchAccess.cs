@@ -1,13 +1,17 @@
 using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using RepairTwin.Api.PostgreSql;
 
 namespace RepairTwin.Api;
 
 internal static class DemoBranchAccess
 {
     public const string PolicyName = "E1BranchIntake";
-    public static async Task<bool> MatchesRouteAsync(AuthorizationHandlerContext context)
+    public const string CreateIntake = "intake.create";
+    public const string ReadAcceptanceAudit = "intake.audit.read";
+
+    public static async Task<bool> MatchesRouteAsync(AuthorizationHandlerContext context, string? permission = null)
     {
         if (context.Resource is not HttpContext http ||
             !int.TryParse(http.GetRouteValue("companyId")?.ToString(), CultureInfo.InvariantCulture, out var companyId) ||
@@ -17,8 +21,15 @@ internal static class DemoBranchAccess
             return false;
         }
 
+        var actor = new DemoIntakeActor(companyId, branchId, staffId);
+        if (permission is not null)
+        {
+            var postgres = http.RequestServices.GetRequiredService<PostgreSqlDemoBranchIntake>();
+            return await postgres.HasPermissionAsync(actor, permission, http.RequestAborted);
+        }
+
         var intake = http.RequestServices.GetRequiredService<IDemoBranchIntake>();
-        return await intake.HasAccessAsync(new DemoIntakeActor(companyId, branchId, staffId), http.RequestAborted);
+        return await intake.HasAccessAsync(actor, http.RequestAborted);
     }
 
     public static DemoIntakeActor Actor(ClaimsPrincipal user, int companyId, int branchId) =>
