@@ -81,7 +81,13 @@ dotnet run --project src/RepairTwin.Api
 Remove-Item Env:REPAIRTWIN_E1_POSTGRES
 ```
 
-PostgreSQL testleri için ayrı, yerel bir sentetik kümenin `postgres` veritabanına bağlan. Test kullanıcısına veritabanı oluşturma yetkisi ver. Her test kendi `repairtwin_e1_` önekli veritabanını oluşturup kaldırır. Bağlantı değişkeni verilmediğinde PostgreSQL testleri atlanır ve varsayılan çözüm testleri çalışır. [Şema](src/RepairTwin.Api/PostgreSql/001_branch_intake.sql) · [PostgreSQL testleri](tests/RepairTwin.Tests/PostgreSqlServiceIntakeTests.cs)
+PostgreSQL profili her yeni kabulü ve denetim kaydını birlikte kaydeder. Aynı personel anahtarıyla kabulün şirketini, şubesini, personelini, takip numarasını ve zamanını sorgulayabilirsin. Önceki şema sürümündeki kabuller korunur. Denetim kaydı, ikinci şema sürümünden itibaren yapılan kabuller için oluşur.
+
+```powershell
+Invoke-RestMethod "$base$path/$($created.trackingNumber)/audit" -Headers $headers
+```
+
+PostgreSQL testleri için ayrı, yerel bir sentetik kümenin `postgres` veritabanına bağlan. Test kullanıcısına veritabanı oluşturma yetkisi ver. Her test kendi `repairtwin_e1_` önekli veritabanını oluşturup kaldırır. Bağlantı değişkeni verilmediğinde PostgreSQL testleri atlanır ve varsayılan çözüm testleri çalışır. [Şema](src/RepairTwin.Api/PostgreSql/001_branch_intake.sql) · [Denetim testleri](tests/RepairTwin.Tests/PostgreSqlAcceptanceAuditTests.cs)
 
 ```powershell
 $env:REPAIRTWIN_E1_POSTGRES_TEST = Read-Host -MaskInput 'Yerel sentetik kümenin postgres bağlantısı'

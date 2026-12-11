@@ -27,19 +27,8 @@ internal static class PostgreSqlDemo
             """, connection, transaction);
         await bootstrap.ExecuteNonQueryAsync();
 
-        await using var installed = new NpgsqlCommand(
-            "SELECT EXISTS (SELECT 1 FROM repairtwin_e1.schema_versions WHERE version = 1)", connection, transaction);
-        if (await installed.ExecuteScalarAsync() is false)
-        {
-            await using var script = typeof(PostgreSqlDemo).Assembly
-                .GetManifestResourceStream("RepairTwin.Api.PostgreSql.001_branch_intake.sql")
-                ?? throw new InvalidOperationException("E1 PostgreSQL şema dosyası bulunamadı.");
-            using var contents = new StreamReader(script);
-            await using var migrate = new NpgsqlCommand(await contents.ReadToEndAsync(), connection, transaction);
-            await migrate.ExecuteNonQueryAsync();
-            await using var record = new NpgsqlCommand("INSERT INTO repairtwin_e1.schema_versions VALUES (1)", connection, transaction);
-            await record.ExecuteNonQueryAsync();
-        }
+        await ApplyMigrationAsync(connection, transaction, 1, "001_branch_intake.sql");
+        await ApplyMigrationAsync(connection, transaction, 2, "002_acceptance_audit.sql");
 
         await transaction.CommitAsync();
 
@@ -58,5 +47,25 @@ internal static class PostgreSqlDemo
         }
 
         directory.LoadLogins(logins);
+    }
+
+    private static async Task ApplyMigrationAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, int version, string file)
+    {
+        await using var installed = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM repairtwin_e1.schema_versions WHERE version = $1)", connection, transaction);
+        installed.Parameters.Add(new NpgsqlParameter { Value = version });
+        if (await installed.ExecuteScalarAsync() is true)
+        {
+            return;
+        }
+
+        await using var script = typeof(PostgreSqlDemo).Assembly.GetManifestResourceStream($"RepairTwin.Api.PostgreSql.{file}")
+            ?? throw new InvalidOperationException($"E1 PostgreSQL şema dosyası bulunamadı: {file}");
+        using var contents = new StreamReader(script);
+        await using var migrate = new NpgsqlCommand(await contents.ReadToEndAsync(), connection, transaction);
+        await migrate.ExecuteNonQueryAsync();
+        await using var record = new NpgsqlCommand("INSERT INTO repairtwin_e1.schema_versions VALUES ($1)", connection, transaction);
+        record.Parameters.Add(new NpgsqlParameter { Value = version });
+        await record.ExecuteNonQueryAsync();
     }
 }

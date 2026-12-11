@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using RepairTwin.Application;
+using RepairTwin.Api.PostgreSql;
 
 namespace RepairTwin.Api;
 
@@ -7,11 +8,15 @@ internal static class ServiceIntakeEndpoints
 {
     private const string RequestsRoute = "/api/companies/{companyId:int}/branches/{branchId:int}/service-requests";
 
-    public static void Map(WebApplication app)
+    public static void Map(WebApplication app, bool includeAcceptanceAudit)
     {
         var requests = app.MapGroup(RequestsRoute).RequireAuthorization(DemoBranchAccess.PolicyName);
         requests.MapPost("", RegisterAsync);
         requests.MapGet("/{trackingNumber}", FindAsync);
+        if (includeAcceptanceAudit)
+        {
+            requests.MapGet("/{trackingNumber}/audit", FindAuditAsync);
+        }
     }
 
     private static async Task<IResult> RegisterAsync(int companyId, int branchId, RegisterServiceRequest command,
@@ -45,5 +50,14 @@ internal static class ServiceIntakeEndpoints
         }
 
         return Results.Ok(request);
+    }
+
+    private static async Task<IResult> FindAuditAsync(int companyId, int branchId, string trackingNumber,
+        ClaimsPrincipal user, PostgreSqlDemoBranchIntake intake, CancellationToken cancellationToken)
+    {
+        var audit = await intake.FindAuditAsync(DemoBranchAccess.Actor(user, companyId, branchId), trackingNumber, cancellationToken);
+        return audit is null
+            ? Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Kabul denetim kaydı bulunamadı")
+            : Results.Ok(audit);
     }
 }
