@@ -6,7 +6,7 @@ RepairTwin AI, teknik serviste cihaz kabulünü, iş emrini ve onarımdan teslim
 
 Atölye ekranı müşteri ve cihaz kaydını, iş emrini ve kabulden teslime durum geçmişini birlikte gösterir. Açık işler, geciken onarımlar ve teslim edilmiş kayıtlar filtrelenebilir. Güncel doğrulamalar ve sıradaki işler [STATUS.md](STATUS.md) içinde.
 
-Kurumsal ürün dönüşümü için [mevcut durum denetimi ve onaylanan tasarım](docs/DESIGN.md#kurumsal-dönüşüm), [29 gereksinimin kabul ölçütleri](docs/TRACEABILITY.md#kurumsal-gereksinim-matrisi) ve [aşamalı yol haritası](ROADMAP.md#kurumsal-yol-haritası) bulunur. Aşağıdaki komutlar çalışan yerel sürüme aittir.
+Kurumsal ürün dönüşümü için [mevcut durum denetimi ve onaylanan tasarım](docs/DESIGN.md#kurumsal-dönüşüm), [29 gereksinimin kabul ölçütleri](docs/TRACEABILITY.md#kurumsal-gereksinim-matrisi) ve [aşamalı yol haritası](ROADMAP.md#kurumsal-yol-haritası) bulunur.
 
 ## Derleme ve ilk senaryoyu doğrulama
 
@@ -40,6 +40,32 @@ Kaydedilmiş iş emrinde **Teklifler** bölümünü aç. Parça ve işçilik kal
 Kayıt detayındaki **Cihaz geçmişi** bölümünde önceki servis kayıtlarını ve onarım notlarını incele. Teslim edilmiş bir onarım için garanti bitiş gününü kaydet. Daha sonraki bir kabulde uygun önceki onarımı seçip gerekçesiyle garanti bağlantısı kur.
 
 İş emrinde arıza kategorisi seçersen **Raporlar** ekranı kabulleri cihaz modeli ve kategoriye göre gruplar. Tekrar sayısı, aynı cihaz ve kategoride kabulden önce teslim edilmiş bir onarım bulunan kayıtları içerir. Alt liste önceki onarımın takip numarasını gösterir. Açık ve geciken işler güncel duruma, teslim sayısı ve ortalama teslim süresi seçili dönemdeki teslimlere göre hesaplanır.
+
+## E1 sentetik servis kabulü API’si
+
+Masaüstü uygulamasından bağımsız bir terminalde aşağıdaki komutla .NET 10 API denemesini başlat. Konsoldaki `http://127.0.0.1:<port>` adresini kullan. API her açılışta bellek içi SQLite veritabanına bir sentetik müşteri ve `deviceId: 1` olan bir cihaz ekler. Oturum sona erdiğinde kayıtlar silinir. Doğrulama ve takip kuralları masaüstü uygulamasıyla aynı `ServiceIntake` servisini kullanır.
+
+```powershell
+dotnet run --project src/RepairTwin.Api
+```
+
+İkinci bir terminalde `<port>` değerini başlangıç konsolunda görünen portla değiştir ve bir kabul oluşturup sorgula.
+
+```powershell
+$base = 'http://127.0.0.1:<port>'
+$body = @{ deviceId = 1; faultDescription = 'Ekran açılmıyor' } | ConvertTo-Json
+$created = Invoke-RestMethod "$base/api/service-requests" -Method Post -ContentType 'application/json; charset=utf-8' -Body $body
+Invoke-RestMethod "$base/api/service-requests/$($created.trackingNumber)"
+```
+
+| İstek | Sonuç |
+| --- | --- |
+| `POST /api/service-requests` | `201 Created`, takip numarası ve ayrıntı adresini içeren `Location` başlığı |
+| `GET /api/service-requests/{trackingNumber}` | `200 OK`, şikâyet, kabul zamanı, durum, varsa fiziksel kabul bilgisi ve durum geçmişi |
+| Geçersiz kabul bilgisi | `400 Bad Request` |
+| Bulunamayan cihaz veya geçersiz ya da kayıtsız takip numarası | `404 Not Found` |
+
+İsteğe bağlı `condition` alanı `appearance`, `accessories` ve `note` içerir. `appearance` için `NotInspected`, `NoVisibleDamage`, `VisibleWear` ve `VisibleDamage` değerleri kullanılır. `VisibleDamage` için not zorunludur. Uç noktalar, aynı çözümdeki `ServiceIntakeApiTests` ile gerçek yerel HTTP istekleri üzerinden sınanır.
 
 ## Yerel AI özeti
 
