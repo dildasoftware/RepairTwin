@@ -96,6 +96,14 @@ dotnet test RepairTwin.slnx -c Release
 Remove-Item Env:REPAIRTWIN_E1_POSTGRES_TEST
 ```
 
+### E1 sentetik SQLite aktarım provası
+
+Yerel sentetik PostgreSQL bağlantısı `REPAIRTWIN_E1_POSTGRES_TEST` ile verildiğinde aşağıdaki testler kendi SQLite kaynak dosyasını ve boş PostgreSQL hedefini oluşturur. Kaynak salt okunur açılır. Cihaz eşlemesi, kayıt kimliği, şube, kabul zamanı ve fiziksel kabul alanları karşılaştırılır. Testler başarılı aktarımı, commit öncesi geri almayı ve ikinci cihaz eşlemesi geçersiz olduğunda toplu geri almayı kapsar. [Prova testleri](tests/RepairTwin.Tests/PostgreSqlIntakeTransferTests.cs)
+
+```powershell
+dotnet test RepairTwin.slnx -c Release --filter FullyQualifiedName~PostgreSqlIntakeTransferTests
+```
+
 ## Yerel AI özeti
 
 Ollama çalışırken `gemma3:4b` modelini hazır bulundur. Model yoksa `ollama pull gemma3:4b` ile indirilebilir. Bir servis kaydının detayında **AI özeti** düğmesine bas. Yerel model yalnızca şikâyet ve onarım notunu alır. Rapor ve canlı demo için sentetik kayıt kullan ve modelin özetini kontrol et. [Ollama Windows belgeleri](https://docs.ollama.com/windows)
