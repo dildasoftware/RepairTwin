@@ -18,7 +18,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
     [
         "schema_versions", "companies", "branches", "staff", "staff_memberships", "devices", "branch_roles",
         "branch_role_permissions", "staff_membership_roles", "service_requests", "service_request_acceptance_audit",
-        "service_request_idempotency", "service_request_inspections"
+        "service_request_idempotency", "service_request_inspections", "warehouses"
     ];
 
     [PostgreSqlBackupFact]
@@ -57,6 +57,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         var sourceRights = await VerifyApiAsync(sourceAddress, sourceLogins);
         var expected = await SnapshotAsync(source);
         Assert.Equal(2, RowCount(expected["branches"]));
+        Assert.Equal(2, RowCount(expected["warehouses"]));
         Assert.Equal(3, RowCount(expected["branch_roles"]));
         Assert.Equal(4, RowCount(expected["staff_membership_roles"]));
         Assert.Equal(2, RowCount(expected["service_requests"]));
