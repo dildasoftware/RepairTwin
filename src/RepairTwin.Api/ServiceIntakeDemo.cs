@@ -38,7 +38,8 @@ public static class ServiceIntakeDemo
         if (usePostgres)
         {
             builder.Services.AddSingleton(_ => PostgreSqlDemo.CreateDataSource(postgres!));
-            builder.Services.AddScoped<IDemoBranchIntake, PostgreSqlDemoBranchIntake>();
+            builder.Services.AddScoped<PostgreSqlDemoBranchIntake>();
+            builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
         else
         {
@@ -52,7 +53,7 @@ public static class ServiceIntakeDemo
         app.UseStatusCodePages();
         app.UseAuthentication();
         app.UseAuthorization();
-        ServiceIntakeEndpoints.Map(app);
+        ServiceIntakeEndpoints.Map(app, includeAcceptanceAudit: usePostgres);
 
         try
         {

@@ -9,17 +9,19 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
 {
     public async Task<bool> HasAccessAsync(DemoIntakeActor actor, CancellationToken cancellationToken)
     {
-        await using var sql = ScopedCommand("""
+        await using var sql = WithActor(source.CreateCommand("""
             SELECT EXISTS (SELECT 1 FROM repairtwin_e1.staff_memberships
                 WHERE company_id = $1 AND branch_id = $2 AND staff_id = $3 AND active)
-            """, actor);
+            """), actor);
         return await sql.ExecuteScalarAsync(cancellationToken) is true;
     }
 
     public async Task<string> RegisterAsync(DemoIntakeActor actor, RegisterServiceRequest command, CancellationToken cancellationToken)
     {
         var request = ServiceRequest.Receive(command.DeviceId, command.FaultDescription, clock.GetUtcNow(), command.Condition);
-        await using var sql = ScopedCommand("""
+        await using var connection = await source.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using var sql = WithActor(new NpgsqlCommand("""
             WITH authorized_membership AS (
                 SELECT company_id, branch_id, staff_id
                 FROM repairtwin_e1.staff_memberships
@@ -33,7 +35,7 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
             JOIN repairtwin_e1.devices d USING (company_id, branch_id)
             WHERE d.device_id = $4
             RETURNING request_id
-            """, actor);
+            """, connection, transaction), actor);
         sql.Parameters.Add(new NpgsqlParameter { Value = request.DeviceId });
         sql.Parameters.Add(new NpgsqlParameter { Value = request.FaultDescription });
         sql.Parameters.Add(new NpgsqlParameter { Value = request.ReceivedAt });
@@ -45,8 +47,25 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
         sql.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text,
             Value = (object?)condition?.Note ?? DBNull.Value });
 
-        return await sql.ExecuteScalarAsync(cancellationToken) is int id
-            ? ServiceRequest.FormatTrackingNumber(id) : throw new ServiceIntakeDeviceNotFoundException();
+        if (await sql.ExecuteScalarAsync(cancellationToken) is not int id)
+        {
+            throw new ServiceIntakeDeviceNotFoundException();
+        }
+
+        await using var audit = WithActor(new NpgsqlCommand("""
+            INSERT INTO repairtwin_e1.service_request_acceptance_audit
+                (company_id, branch_id, staff_id, request_id, occurred_at)
+            VALUES ($1, $2, $3, $4, $5)
+            """, connection, transaction), actor);
+        audit.Parameters.Add(new NpgsqlParameter { Value = id });
+        audit.Parameters.Add(new NpgsqlParameter { Value = request.ReceivedAt });
+        if (await audit.ExecuteNonQueryAsync(cancellationToken) != 1)
+        {
+            throw new InvalidOperationException("Kabul denetim kaydı yazılamadı.");
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return ServiceRequest.FormatTrackingNumber(id);
     }
 
     public async Task<DemoIntakeDetails?> FindAsync(DemoIntakeActor actor, string trackingNumber, CancellationToken cancellationToken)
@@ -56,12 +75,12 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
             return null;
         }
 
-        await using var sql = ScopedCommand("""
+        await using var sql = WithActor(source.CreateCommand("""
             SELECT r.device_id, r.fault_description, r.received_at, r.appearance, r.accessories, r.condition_note
             FROM repairtwin_e1.service_requests r
             JOIN repairtwin_e1.staff_memberships m USING (company_id, branch_id)
             WHERE r.company_id = $1 AND r.branch_id = $2 AND m.staff_id = $3 AND m.active AND r.request_id = $4
-            """, actor);
+            """), actor);
         sql.Parameters.Add(new NpgsqlParameter { Value = id });
         await using var row = await sql.ExecuteReaderAsync(cancellationToken);
         if (!await row.ReadAsync(cancellationToken))
@@ -76,12 +95,40 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
             receivedAt, ServiceStatus.Received, condition, [new DemoIntakeStatus(ServiceStatus.Received, receivedAt)]);
     }
 
-    private NpgsqlCommand ScopedCommand(string statement, DemoIntakeActor actor)
+    public async Task<AcceptanceAudit?> FindAuditAsync(DemoIntakeActor actor, string trackingNumber, CancellationToken cancellationToken)
     {
-        var sql = source.CreateCommand(statement);
+        if (!ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id))
+        {
+            return null;
+        }
+
+        await using var sql = WithActor(source.CreateCommand("""
+            SELECT a.staff_id, a.occurred_at
+            FROM repairtwin_e1.service_request_acceptance_audit a
+            JOIN repairtwin_e1.staff_memberships m USING (company_id, branch_id)
+            WHERE a.company_id = $1 AND a.branch_id = $2 AND m.staff_id = $3 AND m.active AND a.request_id = $4
+            """), actor);
+        sql.Parameters.Add(new NpgsqlParameter { Value = id });
+        await using var row = await sql.ExecuteReaderAsync(cancellationToken);
+        if (!await row.ReadAsync(cancellationToken))
+        {
+            return null;
+        }
+
+        return new AcceptanceAudit(actor.CompanyId, actor.BranchId, ServiceRequest.FormatTrackingNumber(id),
+            row.GetString(0), row.GetFieldValue<DateTimeOffset>(1));
+    }
+
+    private static NpgsqlCommand WithActor(NpgsqlCommand sql, DemoIntakeActor actor)
+    {
         sql.Parameters.Add(new NpgsqlParameter { Value = actor.CompanyId });
         sql.Parameters.Add(new NpgsqlParameter { Value = actor.BranchId });
         sql.Parameters.Add(new NpgsqlParameter { Value = actor.StaffId });
         return sql;
     }
+}
+
+internal sealed record AcceptanceAudit(int CompanyId, int BranchId, string TrackingNumber, string StaffId, DateTimeOffset OccurredAt)
+{
+    public string EventType => "ServiceRequestReceived";
 }
