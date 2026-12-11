@@ -130,7 +130,9 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E1 sentetik aktarım provası.** İki ilk kabul, açık şirket, şube ve cihaz eşlemesiyle boş PostgreSQL hedefine taşındı. Alanlar ve takip numaraları uzlaştırıldı. Planlı rollback ve ikinci kayıttaki FK hatası toplu geri almayı doğruladı. [Aktarım testleri](tests/RepairTwin.Tests/PostgreSqlIntakeTransferTests.cs)
 
-**E1 yedekten geri yükleme provası.** PostgreSQL yedeği ayrı bir hedefe yüklendi. Uygulama şemasındaki 11 tablonun içeriği, şube ve rol yetkileri, denetim FK'si ve bir sonraki takip numarası karşılaştırıldı. Sonraki dilim kabul API’sinde yinelenen istek yönetimidir. [Geri yükleme testi](tests/RepairTwin.Tests/PostgreSqlBackupRestoreTests.cs)
+**E1 yedekten geri yükleme provası.** PostgreSQL yedeği ayrı bir hedefe yüklendi. Uygulama şeması, şube ve rol yetkileri, denetim FK'si ve bir sonraki takip numarası karşılaştırıldı. Geri yüklenen tekrar anahtarı orijinal takip numarasını döndürdü. [Geri yükleme testi](tests/RepairTwin.Tests/PostgreSqlBackupRestoreTests.cs)
+
+**E1 yinelenen kabul istekleri.** PostgreSQL API’si aynı kapsam ve anahtarla gelen eşzamanlı isteklerden bir kabul ve bir denetim kaydı oluşturdu. Farklı veri `409` döndürdü. Sonraki dilim ilk durum geçişinde sürüm denetimidir. [Tekrar testleri](tests/RepairTwin.Tests/PostgreSqlIntakeIdempotencyTests.cs)
 
 ### Aşama kapılarında doğrulama
 

@@ -1,3 +1,6 @@
+using System.Data;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Npgsql;
 using NpgsqlTypes;
 using RepairTwin.Application;
@@ -23,11 +26,27 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
         return await sql.ExecuteScalarAsync(cancellationToken) is true;
     }
 
-    public async Task<string> RegisterAsync(DemoIntakeActor actor, RegisterServiceRequest command, CancellationToken cancellationToken)
+    public Task<string> RegisterAsync(DemoIntakeActor actor, RegisterServiceRequest command, CancellationToken cancellationToken) =>
+        RegisterAsync(actor, command, null, cancellationToken);
+
+    public async Task<string> RegisterAsync(DemoIntakeActor actor, RegisterServiceRequest command, string? idempotencyKey,
+        CancellationToken cancellationToken)
     {
-        var request = ServiceRequest.Receive(command.DeviceId, command.FaultDescription, clock.GetUtcNow(), command.Condition);
         await using var connection = await source.OpenConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        byte[]? payloadHash = null;
+        if (idempotencyKey is not null)
+        {
+            payloadHash = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(command));
+            var replayId = await FindReplayAsync(connection, transaction, actor, idempotencyKey, payloadHash, cancellationToken);
+            if (replayId is int existingId)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return ServiceRequest.FormatTrackingNumber(existingId);
+            }
+        }
+
+        var request = ServiceRequest.Receive(command.DeviceId, command.FaultDescription, clock.GetUtcNow(), command.Condition);
         await using var sql = WithActor(new NpgsqlCommand("""
             WITH authorized_membership AS (
                 SELECT company_id, branch_id, staff_id
@@ -73,8 +92,56 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
             throw new InvalidOperationException("Kabul denetim kaydı yazılamadı.");
         }
 
+        if (idempotencyKey is not null)
+        {
+            await using var key = WithActor(new NpgsqlCommand("""
+                INSERT INTO repairtwin_e1.service_request_idempotency
+                    (company_id, branch_id, staff_id, idempotency_key, payload_hash, request_id)
+                VALUES ($1, $2, $3, $4, $5, $6)
+                """, connection, transaction), actor);
+            key.Parameters.Add(new NpgsqlParameter { Value = idempotencyKey });
+            key.Parameters.Add(new NpgsqlParameter { Value = payloadHash! });
+            key.Parameters.Add(new NpgsqlParameter { Value = id });
+            if (await key.ExecuteNonQueryAsync(cancellationToken) != 1)
+            {
+                throw new InvalidOperationException("Kabul tekrar anahtarı kaydedilemedi.");
+            }
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return ServiceRequest.FormatTrackingNumber(id);
+    }
+
+    private static async Task<int?> FindReplayAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        DemoIntakeActor actor, string key, byte[] payloadHash, CancellationToken cancellationToken)
+    {
+        await using var acquire = WithActor(new NpgsqlCommand("""
+            SELECT pg_advisory_xact_lock(hashtextextended(
+                jsonb_build_array('repairtwin_e1/intake-idempotency'::text, $1::integer, $2::integer, $3::text, $4::text)::text, 0))
+            """, connection, transaction), actor);
+        acquire.Parameters.Add(new NpgsqlParameter { Value = key });
+        await acquire.ExecuteNonQueryAsync(cancellationToken);
+
+        // Read Committed takes a new snapshot after a concurrent holder has committed and released the lock.
+        await using var select = WithActor(new NpgsqlCommand("""
+            SELECT request_id, payload_hash FROM repairtwin_e1.service_request_idempotency
+            WHERE company_id = $1 AND branch_id = $2 AND staff_id = $3 AND idempotency_key = $4
+                AND repairtwin_e1.has_branch_permission($1, $2, $3, $5)
+            """, connection, transaction), actor);
+        select.Parameters.Add(new NpgsqlParameter { Value = key });
+        select.Parameters.Add(new NpgsqlParameter { Value = DemoBranchAccess.CreateIntake });
+        await using var row = await select.ExecuteReaderAsync(cancellationToken);
+        if (!await row.ReadAsync(cancellationToken))
+        {
+            return null;
+        }
+
+        if (!payloadHash.AsSpan().SequenceEqual(row.GetFieldValue<byte[]>(1)))
+        {
+            throw new IntakeKeyConflictException();
+        }
+
+        return row.GetInt32(0);
     }
 
     public async Task<DemoIntakeDetails?> FindAsync(DemoIntakeActor actor, string trackingNumber, CancellationToken cancellationToken)
@@ -142,3 +209,5 @@ internal sealed record AcceptanceAudit(int CompanyId, int BranchId, string Track
 {
     public string EventType => "ServiceRequestReceived";
 }
+
+internal sealed class IntakeKeyConflictException() : Exception("Bu Idempotency-Key farklı bir servis kabul isteği için kullanıldı.");
