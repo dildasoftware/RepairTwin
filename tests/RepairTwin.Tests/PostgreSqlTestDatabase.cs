@@ -3,7 +3,7 @@ using Xunit;
 
 namespace RepairTwin.Tests;
 
-internal sealed class PostgreSqlFactAttribute : FactAttribute
+internal class PostgreSqlFactAttribute : FactAttribute
 {
     public PostgreSqlFactAttribute()
     {
