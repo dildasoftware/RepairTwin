@@ -126,7 +126,7 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E0 sonucu.** Yerel akademik sürüm etiketlendi. WinForms servis kabulü, ortak uygulama servisine bağlandı. [Uygulama servisi](src/RepairTwin.Application/ServiceIntake.cs)
 
-**E1 ilk dilim.** Sentetik SQLite oturumunda kabul `201`, takip sorgusu `200` döndürdü. HTTP testleri ayrıca geçersiz girişleri ve kayıt bulunamaması durumlarını kapsadı. Sonraki E1 dilimleri şirket ve şube kapsamı, yetki, PostgreSQL hazırlığı, veri uzlaştırma ve geri dönüş provasıdır. [HTTP testleri](tests/RepairTwin.Tests/ServiceIntakeApiTests.cs)
+**E1 kabul ve yetki dilimleri.** Sentetik SQLite oturumunda iki şubenin personeli kendi şubesinde kabul açıp okudu. Başka şirket veya şube adresi `403`, yetkili şube adresindeki kapsam dışı cihaz veya takip numarası `404` döndürdü. Sonraki dilimler kalıcı organizasyon ve sahiplik modeli, rol ve işlem günlüğü, PostgreSQL yerel provası, veri uzlaştırma ve geri dönüş provasıdır. [HTTP testleri](tests/RepairTwin.Tests/ServiceIntakeApiTests.cs)
 
 ### Aşama kapılarında doğrulama
 

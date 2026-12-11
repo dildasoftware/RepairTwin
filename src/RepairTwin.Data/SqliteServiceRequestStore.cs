@@ -4,16 +4,34 @@ using RepairTwin.Core;
 
 namespace RepairTwin.Data;
 
-public sealed class SqliteServiceRequestStore(RepairTwinDbContext db) : IServiceRequestStore
+public sealed class SqliteServiceRequestStore(RepairTwinDbContext db, int? intakeDeviceId = null) : IServiceRequestStore
 {
     public Task<bool> DeviceExistsAsync(int deviceId, CancellationToken cancellationToken) =>
-        db.Devices.AnyAsync(device => device.Id == deviceId, cancellationToken);
+        intakeDeviceId is int allowedDeviceId && deviceId != allowedDeviceId
+            ? Task.FromResult(false)
+            : db.Devices.AnyAsync(device => device.Id == deviceId, cancellationToken);
 
-    public Task<ServiceRequest?> FindAsync(int id, CancellationToken cancellationToken) =>
-        db.ServiceRequests.Include(request => request.History.OrderBy(change => change.Id)).Include(request => request.IntakeCondition)
+    public Task<ServiceRequest?> FindAsync(int id, CancellationToken cancellationToken)
+    {
+        IQueryable<ServiceRequest> requests = db.ServiceRequests;
+        if (intakeDeviceId is int allowedDeviceId)
+        {
+            requests = requests.Where(request => request.DeviceId == allowedDeviceId);
+        }
+
+        return requests.Include(request => request.History.OrderBy(change => change.Id)).Include(request => request.IntakeCondition)
             .SingleOrDefaultAsync(request => request.Id == id, cancellationToken);
+    }
 
-    public void Add(ServiceRequest request) => db.ServiceRequests.Add(request);
+    public void Add(ServiceRequest request)
+    {
+        if (intakeDeviceId is int allowedDeviceId && request.DeviceId != allowedDeviceId)
+        {
+            throw new ServiceIntakeDeviceNotFoundException();
+        }
+
+        db.ServiceRequests.Add(request);
+    }
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken) =>
         await db.SaveChangesAsync(cancellationToken);

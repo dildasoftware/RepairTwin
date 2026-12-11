@@ -1,9 +1,9 @@
 # RepairTwin AI — Güncel durum
 
-**11 Aralık 2026 · E1 sentetik servis kabulü API’si doğrulandı**
+**11 Aralık 2026 · E1 şirket ve şube yetkisi API’de doğrulandı**
 
-- **E1 ilk dilim uygulandı.** `codex/e1-service-intake-api` dalındaki .NET 10 API’si, mevcut uygulama servisiyle kayıt açar ve takip numarasıyla okur. Her açılışta tek sentetik cihazla başlayan bellek içi SQLite veritabanı, ayrı HTTP isteklerine hizmet eder. API yerel loopback üzerinde çalışır. WinForms, Core, Data ve migration kaynakları E0 ile aynıdır. [Çalıştırma](README.md#e1-sentetik-servis-kabulü-apisi) · [Teknik karar](docs/DESIGN.md#toplu-onay-paketi)
-- **Geliştirme desteği.** Codex, API bağlantısını ve HTTP testlerini geliştirmede kullanıldı. Uygulamadaki AI işlevleri E0 davranışını sürdürür.
+- **E1 kabul ve yetki dilimleri uygulandı.** Yerel .NET 10 API’sinde iki sentetik şubenin personeli kendi şubesinde kayıt açar ve takip numarasıyla okur. Şirket–şube yetkisi HTTP katmanında, cihaz kapsamı kabul ve okuma için SQLite saklama katmanında uygulanır. Pilotun kalıcı organizasyon modeli için sıradaki görev aşağıda. WinForms, Core ve SQLite şeması önceki sürümle aynıdır. [Çalıştırma](README.md#e1-sentetik-servis-kabulü-apisi) · [Teknik karar](docs/DESIGN.md#toplu-onay-paketi)
+- **Geliştirme desteği.** Codex, API bağlantısını, sentetik şirket ve şube yetkisini ve HTTP testlerini geliştirmede kullanıldı. Uygulamadaki AI işlevleri E0 davranışını sürdürür.
 - **K1–K6 onaylandı.** `62022c5` akademik kaynak sürümü yerel `academic-baseline` etiketiyle korundu. E0 kodu `codex/e0-service-intake` dalında. [Onaylar ve teknik karar](docs/DESIGN.md#toplu-onay-paketi)
 - **E0 ilk dilim uygulandı.** [Servis kabulü](src/RepairTwin.Application/ServiceIntake.cs) ayrı uygulama projesinden bir kayıt komutuyla çağrılıyor. WinForms takip numarasıyla kaydedilen kaydı tekrar açıyor. Core model ve SQLite veri ilişkileri mevcut davranışı taşır.
 
@@ -28,6 +28,8 @@
 
 ## Son doğrulama
 
+- Şube yetkisi için .NET SDK `10.0.401` ile `dotnet restore RepairTwin.slnx --artifacts-path obj/codex-e1-branch --source <yerel NuGet önbelleği> -p:NuGetAudit=false`, `dotnet build RepairTwin.slnx --artifacts-path obj/codex-e1-branch -c Release --no-restore` ve `dotnet test RepairTwin.slnx --artifacts-path obj/codex-e1-branch -c Release --no-build --no-restore` çalıştırıldı. Derlemede sıfır hata ve iki DevExpress lisans uyarısı görüldü. **37 test geçti.** Dört HTTP testi kabulün doğrulamasını, iki personelin kendi şubelerinde okuma ve yazmasını, başka şirket veya şube adresine erişimin reddini ve kapsam dışı cihaz veya takip numarasının `404` almasını kapsadı. Kimliksiz ve geçersiz anahtarlı çağrılar `401` aldı. Eski kapsamsız adresler `404` döndürdü. [HTTP testleri](tests/RepairTwin.Tests/ServiceIntakeApiTests.cs)
+- `dotnet <RepairTwin.Api.dll>` ile başlatılan ayrı işlemde iki oturum anahtarı kullanılarak `Invoke-WebRequest` ile her şube için `POST 201` ve `GET 200` görüldü. Diğer şubenin adresi `403`, kendi şube adresinden diğer şubenin takip numarası `404` döndürdü. Masaüstü için `REPAIRTWIN_DB_PATH` ile verilen deneme dosyası oluşturulmadı.
 - E1 için .NET SDK `10.0.401` ve ASP.NET Core çalışma zamanı `10.0.12` ile `dotnet restore RepairTwin.slnx --artifacts-path obj/codex-e1-api --source <yerel NuGet önbelleği> -p:NuGetAudit=false`, `dotnet build RepairTwin.slnx --artifacts-path obj/codex-e1-api -c Release --no-restore` ve `dotnet test RepairTwin.slnx --artifacts-path obj/codex-e1-api -c Release --no-build --no-restore` çalıştırıldı. Tam derlemede sıfır hata ve `DX1000` ile `DX1001`, son artımlı derlemede sıfır hata ve sıfır uyarı görüldü. **35 test geçti, 2’si gerçek Kestrel HTTP testi.** Bozuk JSON, boş şikâyet ve açıklamasız görünür hasar `400`, bilinmeyen cihaz ve geçersiz ya da kayıtsız takip numarası `404` döndürdü. [HTTP testleri](tests/RepairTwin.Tests/ServiceIntakeApiTests.cs)
 - Derlenen API ayrı yerel işlemde `dotnet <RepairTwin.Api.dll>` ile çalıştırıldı. `Invoke-WebRequest` kabulde `201`, `Location` adresindeki sorguda `200` ve `RT-000001` için `Received` durumuyla tek tarihçe satırı döndürdü. Masaüstü için `REPAIRTWIN_DB_PATH` ile verilen sentetik deneme dosyası oluşturulmadı. SQLite başlatılırken mevcut `TrackRepairAttemptsAndQualityChecklist` migration’ındaki transaction dışı `PRAGMA` işlemi için EF Core uyarısı görüldü. API ve entegrasyon testleri tamamlandı.
 - E0 için ayrı geçici çıktı dizininde önbellekten `dotnet restore`, `dotnet build -c Release --no-restore` ve `dotnet test -c Release --no-build --no-restore` çalıştırıldı. **33 test geçti**, derleme sıfır hata ve iki DevExpress lisans uyarısı verdi. Yeni test, bilinmeyen cihaz reddedildikten sonra geçerli kabul komutunun numarayı, kabul bilgisini ve ilk durum geçmişini birlikte sakladığını doğruladı.
@@ -54,8 +56,8 @@
 - DevExpress deneme bildirimi önce 16 Aralık, 10 Aralık’taki açılışta 17 Aralık 2026 tarihini gösterdi. Akademik teslim son günü 16 Aralık. Teslim ortamında geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu doğrulanacak. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
 - Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. Yerel depoya GitHub uzak deposu eklenmemiş.
 
-## Sıradaki görev — E1 şirket ve şube yetki sınırı
+## Sıradaki görev — E1 kalıcı şirket ve şube sahipliği
 
-Kabul ve takip sorgusu için şirket ve şube kapsamını tanımla. İki sentetik şubede, personelin kendi kapsamındaki kaydı açıp okuyabildiğini ve diğer şubenin kaydına erişemediğini API testleriyle göster.
+Sentetik PostgreSQL şemasında şirket, şube, personel üyeliği ve servis kaydı sahipliğini modelle. Şirket ve şube uyuşmazlığının ilişkisel kısıtlarla engellendiğini ve iki şubeli kabul testlerinin kalıcı sahiplikle geçtiğini doğrula.
 
 Teslim bilgisayarında Visual Studio 2026, geçerli DevExpress anahtarı, Designer ve tam akış provası ile GitHub erişimi, öğrenci numarası ve konu kotası teyidi açık.
