@@ -17,7 +17,8 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
     private static readonly string[] Tables =
     [
         "schema_versions", "companies", "branches", "staff", "staff_memberships", "devices", "branch_roles",
-        "branch_role_permissions", "staff_membership_roles", "service_requests", "service_request_acceptance_audit"
+        "branch_role_permissions", "staff_membership_roles", "service_requests", "service_request_acceptance_audit",
+        "service_request_idempotency"
     ];
 
     [PostgreSqlBackupFact]
@@ -34,7 +35,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         var sourceAddress = Assert.Single(sourceHost.Urls);
         using var sourceOperator = Client(sourceAddress, sourceLogins, "e1-staff-1-1");
         using var secondOperator = Client(sourceAddress, sourceLogins, "e1-staff-1-2");
-        await AcceptAsync(sourceOperator, BranchOne, 1, "RT-000001");
+        await AcceptAsync(sourceOperator, BranchOne, 1, "RT-000001", "backup:branch-one");
         await AcceptAsync(secondOperator, BranchTwo, 2, "RT-000002");
 
         // Verify backup of post-seed authorization changes, not just the migration's initial grants.
@@ -53,6 +54,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         Assert.Equal(4, RowCount(expected["staff_membership_roles"]));
         Assert.Equal(2, RowCount(expected["service_requests"]));
         Assert.Equal(2, RowCount(expected["service_request_acceptance_audit"]));
+        Assert.Equal(1, RowCount(expected["service_request_idempotency"]));
 
         var temporary = Directory.CreateTempSubdirectory("repairtwin-e1-backup-");
         var archive = Path.Combine(temporary.FullName, "acceptance.backup");
@@ -90,6 +92,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         var targetAddress = Assert.Single(targetHost.Urls);
         Assert.Equal(sourceRights, await VerifyApiAsync(targetAddress, targetLogins));
         using var targetOperator = Client(targetAddress, targetLogins, "e1-staff-1-1");
+        await AcceptAsync(targetOperator, BranchOne, 1, "RT-000001", "backup:branch-one");
         await AcceptAsync(sourceOperator, BranchOne, 1, "RT-000003");
         await AcceptAsync(targetOperator, BranchOne, 1, "RT-000003");
         using var targetAuditor = Client(targetAddress, targetLogins, "e1-auditor-1-1");
@@ -140,14 +143,23 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         return document.RootElement.GetArrayLength();
     }
 
-    private static async Task AcceptAsync(HttpClient staff, string path, int deviceId, string trackingNumber)
+    private static async Task AcceptAsync(HttpClient staff, string path, int deviceId, string trackingNumber, string? key = null)
     {
-        using var response = await staff.PostAsJsonAsync(path, new
+        using var request = new HttpRequestMessage(HttpMethod.Post, path)
         {
-            deviceId,
-            faultDescription = "Yedek provası için sentetik kabul",
-            condition = new { appearance = "VisibleWear", accessories = "Kablo", note = "Kasada çizik" }
-        });
+            Content = JsonContent.Create(new
+            {
+                deviceId,
+                faultDescription = "Yedek provası için sentetik kabul",
+                condition = new { appearance = "VisibleWear", accessories = "Kablo", note = "Kasada çizik" }
+            })
+        };
+        if (key is not null)
+        {
+            request.Headers.Add("Idempotency-Key", key);
+        }
+
+        using var response = await staff.SendAsync(request);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal($"{path}/{trackingNumber}", response.Headers.Location?.OriginalString);
     }

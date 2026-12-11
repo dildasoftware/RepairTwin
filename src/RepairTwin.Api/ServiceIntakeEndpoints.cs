@@ -21,11 +21,14 @@ internal static class ServiceIntakeEndpoints
     }
 
     private static async Task<IResult> RegisterAsync(int companyId, int branchId, RegisterServiceRequest command,
-        ClaimsPrincipal user, IDemoBranchIntake intake, CancellationToken cancellationToken)
+        ClaimsPrincipal user, HttpRequest request, IDemoBranchIntake intake, CancellationToken cancellationToken)
     {
         try
         {
-            var trackingNumber = await intake.RegisterAsync(DemoBranchAccess.Actor(user, companyId, branchId), command, cancellationToken);
+            var actor = DemoBranchAccess.Actor(user, companyId, branchId);
+            var trackingNumber = intake is PostgreSqlDemoBranchIntake postgres
+                ? await postgres.RegisterAsync(actor, command, ReadIdempotencyKey(request), cancellationToken)
+                : await intake.RegisterAsync(actor, command, cancellationToken);
             var location = FormattableString.Invariant($"/api/companies/{companyId}/branches/{branchId}/service-requests/{trackingNumber}");
             return Results.Created(location, new { trackingNumber });
         }
@@ -39,6 +42,26 @@ internal static class ServiceIntakeEndpoints
             return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Cihaz bulunamadı",
                 detail: exception.Message);
         }
+        catch (IntakeKeyConflictException exception)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: exception.Message);
+        }
+    }
+
+    private static string? ReadIdempotencyKey(HttpRequest request)
+    {
+        if (!request.Headers.TryGetValue("Idempotency-Key", out var values))
+        {
+            return null;
+        }
+
+        if (values.Count != 1 || values[0] is not { Length: > 0 and <= 128 } key ||
+            key.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('.' or '_' or ':' or '-')))
+        {
+            throw new ArgumentException("Idempotency-Key 1–128 karakter olmalı ve harf, rakam, nokta, alt çizgi, iki nokta veya tire içermelidir.");
+        }
+
+        return key;
     }
 
     private static async Task<IResult> FindAsync(int companyId, int branchId, string trackingNumber,

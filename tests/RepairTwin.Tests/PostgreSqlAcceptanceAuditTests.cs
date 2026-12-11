@@ -63,15 +63,19 @@ public sealed class PostgreSqlAcceptanceAuditTests
                 ADD CONSTRAINT test_reject_audit CHECK (false) NOT VALID
             """);
 
-        using var rejected = await AcceptAsync(staff);
+        using var rejected = await AcceptAsync(staff, "audit:retry");
         Assert.Equal(HttpStatusCode.InternalServerError, rejected.StatusCode);
         Assert.Equal((0L, 0L), await CountsAsync(database));
 
         await PostgreSqlTestDatabase.ExecuteAsync(database.ConnectionString, """
             ALTER TABLE repairtwin_e1.service_request_acceptance_audit DROP CONSTRAINT test_reject_audit
             """);
-        using var retry = await AcceptAsync(staff);
+        using var retry = await AcceptAsync(staff, "audit:retry");
         Assert.Equal(HttpStatusCode.Created, retry.StatusCode);
+        using var replay = await AcceptAsync(staff, "audit:retry");
+        Assert.Equal(HttpStatusCode.Created, replay.StatusCode);
+        Assert.NotNull(retry.Headers.Location);
+        Assert.Equal(retry.Headers.Location, replay.Headers.Location);
         Assert.Equal((1L, 1L), await CountsAsync(database));
     }
 
@@ -178,8 +182,19 @@ public sealed class PostgreSqlAcceptanceAuditTests
         Assert.Equal((2L, 2L), await CountsAsync(database));
     }
 
-    private static Task<HttpResponseMessage> AcceptAsync(HttpClient staff) =>
-        staff.PostAsJsonAsync(BranchOne, new { deviceId = 1, faultDescription = "Sentetik kabul" });
+    private static async Task<HttpResponseMessage> AcceptAsync(HttpClient staff, string? key = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, BranchOne)
+        {
+            Content = JsonContent.Create(new { deviceId = 1, faultDescription = "Sentetik kabul" })
+        };
+        if (key is not null)
+        {
+            request.Headers.Add("Idempotency-Key", key);
+        }
+
+        return await staff.SendAsync(request);
+    }
 
     private static async Task<(long Requests, long AuditEntries)> CountsAsync(PostgreSqlTestDatabase database)
     {

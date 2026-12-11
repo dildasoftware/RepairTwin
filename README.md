@@ -88,6 +88,13 @@ $auditHeaders = @{ Authorization = 'Bearer <e1-auditor-1-1 anahtarı>' }
 Invoke-RestMethod "$base$path/$($created.trackingNumber)/audit" -Headers $auditHeaders
 ```
 
+PostgreSQL profilinde güvenli tekrar için kabul isteğine `Idempotency-Key` başlığını ekle. Anahtar aynı şirket, şube ve personel kapsamında değerlendirilir. Aynı anahtar ve aynı kabul alanları, eşzamanlı gelse de aynı takip numarasını ve `201 Created` yanıtını verir. Aynı anahtarla farklı bir kabul verisi `409 Conflict` döndürür. Anahtar 1–128 ASCII harf, rakam, `.`, `_`, `:` veya `-` içerebilir. Anahtarsız istekler mevcut kabul davranışını kullanır. [Tekrar testleri](tests/RepairTwin.Tests/PostgreSqlIntakeIdempotencyTests.cs)
+
+```powershell
+$headers['Idempotency-Key'] = [guid]::NewGuid().ToString('N')
+$created = Invoke-RestMethod "$base$path" -Method Post -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $body
+```
+
 PostgreSQL testleri için ayrı, yerel bir sentetik kümenin `postgres` veritabanına bağlan. Test kullanıcısına veritabanı oluşturma yetkisi ver. Her test kendi `repairtwin_e1_` önekli veritabanını oluşturup kaldırır. Bağlantı değişkeni verilmediğinde PostgreSQL testleri atlanır ve varsayılan çözüm testleri çalışır. [Şema](src/RepairTwin.Api/PostgreSql/001_branch_intake.sql) · [Denetim testleri](tests/RepairTwin.Tests/PostgreSqlAcceptanceAuditTests.cs)
 
 ```powershell
