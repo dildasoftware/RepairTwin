@@ -1,4 +1,6 @@
-namespace RepairTwin.Core;
+using RepairTwin.Core;
+
+namespace RepairTwin.Application;
 
 public interface IServiceRequestStore
 {

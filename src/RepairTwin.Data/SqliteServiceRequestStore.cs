@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RepairTwin.Application;
 using RepairTwin.Core;
 
 namespace RepairTwin.Data;

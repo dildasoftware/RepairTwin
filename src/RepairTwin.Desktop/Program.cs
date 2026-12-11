@@ -34,6 +34,6 @@ internal static class Program
             return;
         }
 
-        Application.Run(new IntakeForm(RepairTwinDbContext.CreateOptions(databasePath)));
+        System.Windows.Forms.Application.Run(new IntakeForm(RepairTwinDbContext.CreateOptions(databasePath)));
     }
 }

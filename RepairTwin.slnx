@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/RepairTwin.Application/RepairTwin.Application.csproj" />
     <Project Path="src/RepairTwin.Core/RepairTwin.Core.csproj" />
     <Project Path="src/RepairTwin.Data/RepairTwin.Data.csproj" />
     <Project Path="src/RepairTwin.Desktop/RepairTwin.Desktop.csproj" />

@@ -1,9 +1,17 @@
-using System.Globalization;
+using RepairTwin.Core;
 
-namespace RepairTwin.Core;
+namespace RepairTwin.Application;
 
 public sealed class ServiceIntake(IServiceRequestStore store, TimeProvider clock)
 {
+    public async Task<string> RegisterAsync(RegisterServiceRequest command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var request = await OpenAsync(command.DeviceId, command.FaultDescription, cancellationToken, command.Condition);
+        return request.TrackingNumber;
+    }
+
     public async Task<ServiceRequest> OpenAsync(int deviceId, string faultDescription, CancellationToken cancellationToken = default,
         IntakeConditionInput? condition = null)
     {
@@ -20,10 +28,7 @@ public sealed class ServiceIntake(IServiceRequestStore store, TimeProvider clock
 
     public Task<ServiceRequest?> FindAsync(string? trackingNumber, CancellationToken cancellationToken = default)
     {
-        var number = trackingNumber.AsSpan().Trim();
-        var prefix = ServiceRequest.TrackingPrefix;
-        if (!number.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
-            !int.TryParse(number[prefix.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
+        if (!ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id))
         {
             return Task.FromResult<ServiceRequest?>(null);
         }

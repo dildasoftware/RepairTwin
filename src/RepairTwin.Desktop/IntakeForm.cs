@@ -3,6 +3,7 @@ using System.Text.Json;
 using DevExpress.XtraEditors;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using RepairTwin.Application;
 using RepairTwin.Core;
 using RepairTwin.Data;
 
@@ -201,15 +202,16 @@ internal sealed partial class IntakeForm : XtraForm
             return Task.CompletedTask;
         }
 
+        var command = new RegisterServiceRequest(deviceId, faultInput.Text, conditionDraft);
         return RunAsync(async workspace =>
         {
-            var request = await workspace.Intake.OpenAsync(deviceId, faultInput.Text, condition: conditionDraft);
+            var trackingNumber = await workspace.Intake.RegisterAsync(command);
             faultInput.Text = string.Empty;
             conditionDraft = null;
             conditionDeviceId = null;
-            await ReloadRequestsAsync(workspace, request.TrackingNumber);
-            await ShowDetailsAsync(workspace, request);
-            SetMessage($"{request.TrackingNumber} numaralı servis kaydı açıldı.");
+            await ReloadRequestsAsync(workspace, trackingNumber);
+            await ShowDetailsAsync(workspace, await workspace.Intake.FindAsync(trackingNumber));
+            SetMessage($"{trackingNumber} numaralı servis kaydı açıldı.");
         });
     }
 

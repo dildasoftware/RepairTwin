@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using RepairTwin.Application;
 using RepairTwin.Core;
 using RepairTwin.Data;
 using Xunit;
@@ -10,6 +11,35 @@ public sealed class ServiceIntakeTests
 {
     private static readonly DateTimeOffset ReceivedAt = new(2026, 1, 15, 10, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset InspectedAt = ReceivedAt.AddMinutes(15);
+
+    [Fact]
+    public async Task RegistrationCommandReturnsPersistedTrackingNumberAndRejectsAnUnknownDevice()
+    {
+        await using var database = new TestDatabase();
+        var deviceId = await database.SeedDeviceAsync();
+        string trackingNumber;
+
+        await using (var db = database.Open())
+        {
+            var intake = Intake(db, ReceivedAt);
+            var condition = new IntakeConditionInput(DeviceAppearance.VisibleDamage, "Şarj cihazı", "Kasada çatlak");
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                intake.RegisterAsync(new RegisterServiceRequest(deviceId + 1, "Cihaz açılmıyor", condition)));
+            trackingNumber = await intake.RegisterAsync(new RegisterServiceRequest(deviceId, "  Cihaz açılmıyor  ", condition));
+        }
+
+        await using var verify = database.Open();
+        var request = Assert.IsType<ServiceRequest>(await Intake(verify, InspectedAt).FindAsync(trackingNumber));
+        Assert.Equal("RT-000001", trackingNumber);
+        Assert.Equal(deviceId, request.DeviceId);
+        Assert.Equal("Cihaz açılmıyor", request.FaultDescription);
+        Assert.Equal("Kasada çatlak", Assert.IsType<IntakeCondition>(request.IntakeCondition).Note);
+        Assert.Equal(ServiceStatus.Received, request.Status);
+        var firstStatus = Assert.Single(request.History);
+        Assert.Equal(ServiceStatus.Received, firstStatus.Status);
+        Assert.Equal(ReceivedAt, firstStatus.ChangedAt);
+        Assert.Equal(1, await verify.ServiceRequests.CountAsync());
+    }
 
     [Fact]
     public async Task IntakeConditionIsValidatedAndSavedOnlyForItsOwnServiceRequest()
