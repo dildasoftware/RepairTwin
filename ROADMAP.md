@@ -128,7 +128,9 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E1 kabul, yetki, sahiplik, denetim ve rol dilimleri.** İki şubeli kabul ve takip sorgusu, sentetik SQLite ve PostgreSQL profillerinde geçti. PostgreSQL, kapsamı uyuşmayan ilişkileri reddetti ve API yeniden başladığında kabul kaydını korudu. Kabul ile denetim kaydı birlikte yazılır. Yazma veya commit hatasında iki satır da geri alınır. Aynı şubede kabul açma ve denetim okuma ayrı rollere bağlıdır. [HTTP testleri](tests/RepairTwin.Tests/ServiceIntakeApiTests.cs) · [Rol ve denetim testleri](tests/RepairTwin.Tests/PostgreSqlAcceptanceAuditTests.cs)
 
-**E1 sentetik aktarım provası.** İki ilk kabul, açık şirket, şube ve cihaz eşlemesiyle boş PostgreSQL hedefine taşındı. Alanlar ve takip numaraları uzlaştırıldı. Planlı rollback ve ikinci kayıttaki FK hatası toplu geri almayı doğruladı. Sonraki dilim yedekten geri yükleme provasıdır. [Aktarım testleri](tests/RepairTwin.Tests/PostgreSqlIntakeTransferTests.cs)
+**E1 sentetik aktarım provası.** İki ilk kabul, açık şirket, şube ve cihaz eşlemesiyle boş PostgreSQL hedefine taşındı. Alanlar ve takip numaraları uzlaştırıldı. Planlı rollback ve ikinci kayıttaki FK hatası toplu geri almayı doğruladı. [Aktarım testleri](tests/RepairTwin.Tests/PostgreSqlIntakeTransferTests.cs)
+
+**E1 yedekten geri yükleme provası.** PostgreSQL yedeği ayrı bir hedefe yüklendi. Uygulama şemasındaki 11 tablonun içeriği, şube ve rol yetkileri, denetim FK'si ve bir sonraki takip numarası karşılaştırıldı. Sonraki dilim kabul API’sinde yinelenen istek yönetimidir. [Geri yükleme testi](tests/RepairTwin.Tests/PostgreSqlBackupRestoreTests.cs)
 
 ### Aşama kapılarında doğrulama
 

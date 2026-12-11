@@ -104,6 +104,15 @@ Yerel sentetik PostgreSQL bağlantısı `REPAIRTWIN_E1_POSTGRES_TEST` ile verild
 dotnet test RepairTwin.slnx -c Release --filter FullyQualifiedName~PostgreSqlIntakeTransferTests
 ```
 
+### E1 PostgreSQL yedekten geri yükleme provası
+
+Yerel sentetik PostgreSQL bağlantısını `REPAIRTWIN_E1_POSTGRES_TEST` ile ayarla. `REPAIRTWIN_E1_POSTGRES_TOOLS` değişkenine `pg_dump` ve `pg_restore` araçlarının bulunduğu klasörü ver. Test, iki ayrı veritabanı oluşturur. Özel biçimde aldığı uygulama şeması yedeğini boş hedefe tek işlemde geri yükler ve uygulama verilerini hedef API başlamadan önce karşılaştırır. [Geri yükleme testi](tests/RepairTwin.Tests/PostgreSqlBackupRestoreTests.cs) · [pg_restore seçenekleri](https://www.postgresql.org/docs/18/app-pgrestore.html)
+
+```powershell
+$env:REPAIRTWIN_E1_POSTGRES_TOOLS = 'C:\Program Files\PostgreSQL\18\bin'
+dotnet test RepairTwin.slnx -c Release --filter FullyQualifiedName~PostgreSqlBackupRestoreTests
+```
+
 ## Yerel AI özeti
 
 Ollama çalışırken `gemma3:4b` modelini hazır bulundur. Model yoksa `ollama pull gemma3:4b` ile indirilebilir. Bir servis kaydının detayında **AI özeti** düğmesine bas. Yerel model yalnızca şikâyet ve onarım notunu alır. Rapor ve canlı demo için sentetik kayıt kullan ve modelin özetini kontrol et. [Ollama Windows belgeleri](https://docs.ollama.com/windows)
