@@ -14,6 +14,7 @@ internal sealed class CentralQueueForm : XtraForm
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
     private readonly CentralIntakeClient client;
+    private readonly bool assignedOnly;
     private readonly GridControl grid = new() { Dock = DockStyle.Fill, AccessibleName = "Şube servis kuyruğu" };
     private readonly GridView rows = new();
     private readonly SimpleButton open = new() { Text = "Kaydı aç", Width = 105, Height = 32 };
@@ -28,10 +29,11 @@ internal sealed class CentralQueueForm : XtraForm
 
     public string? TrackingNumber { get; private set; }
 
-    public CentralQueueForm(CentralIntakeClient client, int companyId, int branchId)
+    public CentralQueueForm(CentralIntakeClient client, int companyId, int branchId, bool assignedOnly)
     {
         this.client = client;
-        Text = "Merkezî servis kuyruğu";
+        this.assignedOnly = assignedOnly;
+        Text = assignedOnly ? "Bana atanan işler" : "Merkezî servis kuyruğu";
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.Dpi;
         MinimumSize = new Size(660, 420);
@@ -51,6 +53,10 @@ internal sealed class CentralQueueForm : XtraForm
         rows.Columns.AddVisible(nameof(QueueRow.DeviceId), "Cihaz numarası").Width = 125;
         rows.Columns.AddVisible(nameof(QueueRow.ReceivedAt), "Kabul zamanı").Width = 172;
         rows.Columns.AddVisible(nameof(QueueRow.Status), "Durum").Width = 140;
+        if (assignedOnly)
+        {
+            rows.Columns.AddVisible(nameof(QueueRow.Priority), "Öncelik").Width = 96;
+        }
         rows.FocusedRowChanged += (_, _) => UpdateActions();
         rows.DoubleClick += (_, _) => OpenSelected();
         open.Click += (_, _) => OpenSelected();
@@ -92,14 +98,15 @@ internal sealed class CentralQueueForm : XtraForm
         UpdateActions();
         try
         {
-            var page = await client.ReadQueueAsync(cursor);
+            var page = assignedOnly ? await client.ReadAssignedQueueAsync(cursor) : await client.ReadQueueAsync(cursor);
             pageIndex = targetIndex;
             pageStarts.RemoveRange(targetIndex, pageStarts.Count - targetIndex);
             pageStarts.Add(cursor);
             nextPage = page.Next;
             grid.DataSource = page.Items.Select(item => new QueueRow(item.TrackingNumber, item.DeviceId,
                 item.ReceivedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm", Turkish),
-                item.Status == ServiceStatus.UnderInspection ? "İnceleniyor" : "Alındı")).ToList();
+                CentralIntakeForm.StatusLabel(item.Status),
+                item.Priority is { } priority ? CentralWorkOrderForm.PriorityText(priority) : "")).ToList();
             message.Text = page.Items.Count == 0 ? "Bu sayfada kayıt yok." : $"Sayfa {pageIndex + 1}  ·  {page.Items.Count} kayıt";
         }
         catch (HttpRequestException error)
@@ -108,7 +115,7 @@ internal sealed class CentralQueueForm : XtraForm
             message.Text = error.StatusCode switch
             {
                 HttpStatusCode.Unauthorized => "Oturum anahtarı reddedildi. Yeni bir oturum açın.",
-                HttpStatusCode.Forbidden => "Bu şubenin iş kuyruğunu görme yetkiniz yok.",
+                HttpStatusCode.Forbidden => assignedOnly ? "Atanmış işleri görme yetkiniz yok." : "Bu şubenin iş kuyruğunu görme yetkiniz yok.",
                 HttpStatusCode.NotFound => "İş kuyruğu için PostgreSQL pilot API’sini kullanın.",
                 _ => "İş kuyruğu alınamadı. Bağlantıyı kontrol edip yenileyin."
             };
@@ -142,5 +149,5 @@ internal sealed class CentralQueueForm : XtraForm
         open.Enabled = !busy && rows.GetFocusedRow() is QueueRow;
     }
 
-    private sealed record QueueRow(string TrackingNumber, int DeviceId, string ReceivedAt, string Status);
+    private sealed record QueueRow(string TrackingNumber, int DeviceId, string ReceivedAt, string Status, string Priority);
 }

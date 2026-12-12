@@ -20,5 +20,6 @@
     <EmbeddedResource Include="PostgreSql/008_workshop_technicians.sql" />
     <EmbeddedResource Include="PostgreSql/009_work_order_assignment.sql" />
     <EmbeddedResource Include="PostgreSql/010_work_order_history_access.sql" />
+    <EmbeddedResource Include="PostgreSql/011_assigned_work_queue.sql" />
   </ItemGroup>
 </Project>

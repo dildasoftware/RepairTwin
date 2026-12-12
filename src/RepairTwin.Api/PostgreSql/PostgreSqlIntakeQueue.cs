@@ -7,22 +7,27 @@ namespace RepairTwin.Api.PostgreSql;
 
 internal sealed class PostgreSqlIntakeQueue(NpgsqlDataSource source)
 {
-    public async Task<IntakeQueuePage?> ReadAsync(DemoIntakeActor actor, int limit, IntakeQueueCursor? cursor,
+    public async Task<IntakeQueuePage?> ReadAsync(DemoIntakeActor actor, int limit, IntakeQueueCursor? cursor, bool assignedOnly,
         CancellationToken cancellationToken)
     {
         await using var query = source.CreateCommand("""
             WITH permission AS (
                 SELECT repairtwin_e1.has_branch_permission($1, $2, $3, $4) AS allowed
             )
-            SELECT permission.allowed, page.request_id, page.device_id, page.received_at, page.under_inspection
+            SELECT permission.allowed, page.request_id, page.device_id, page.received_at, page.under_inspection, page.priority
             FROM permission
             LEFT JOIN LATERAL (
                 SELECT r.request_id, r.device_id, r.received_at, EXISTS (
                     SELECT 1 FROM repairtwin_e1.service_request_inspections i
                     WHERE i.company_id = r.company_id AND i.branch_id = r.branch_id AND i.request_id = r.request_id
-                ) AS under_inspection
+                ) AS under_inspection, w.priority
                 FROM repairtwin_e1.service_requests r
+                LEFT JOIN repairtwin_e1.work_order_assignments w
+                    ON $8 AND w.company_id = r.company_id AND w.branch_id = r.branch_id AND w.request_id = r.request_id
+                LEFT JOIN repairtwin_e1.branch_technicians t
+                    ON t.company_id = w.company_id AND t.branch_id = w.branch_id AND t.technician_id = w.technician_id
                 WHERE permission.allowed AND r.company_id = $1 AND r.branch_id = $2
+                    AND (NOT $8 OR t.staff_id = $3)
                     AND ($5 IS NULL OR (r.received_at, r.request_id) < ($5, $6))
                 ORDER BY r.received_at DESC, r.request_id DESC
                 LIMIT $7
@@ -32,12 +37,13 @@ internal sealed class PostgreSqlIntakeQueue(NpgsqlDataSource source)
         query.Parameters.Add(new NpgsqlParameter { Value = actor.CompanyId });
         query.Parameters.Add(new NpgsqlParameter { Value = actor.BranchId });
         query.Parameters.Add(new NpgsqlParameter { Value = actor.StaffId });
-        query.Parameters.Add(new NpgsqlParameter { Value = DemoBranchAccess.ReadQueue });
+        query.Parameters.Add(new NpgsqlParameter { Value = assignedOnly ? DemoBranchAccess.ReadAssignedQueue : DemoBranchAccess.ReadQueue });
         query.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz,
             Value = (object?)cursor?.ReceivedAt.ToUniversalTime() ?? DBNull.Value });
         query.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer,
             Value = (object?)cursor?.RequestId ?? DBNull.Value });
         query.Parameters.Add(new NpgsqlParameter { Value = limit + 1 });
+        query.Parameters.Add(new NpgsqlParameter { Value = assignedOnly });
 
         await using var reader = await query.ExecuteReaderAsync(cancellationToken);
         var items = new List<IntakeQueueItem>(limit);
@@ -59,8 +65,9 @@ internal sealed class PostgreSqlIntakeQueue(NpgsqlDataSource source)
 
             lastId = reader.GetInt32(1);
             var status = reader.GetBoolean(4) ? ServiceStatus.UnderInspection : ServiceStatus.Received;
+            var priority = reader.IsDBNull(5) ? (WorkPriority?)null : (WorkPriority)reader.GetInt32(5);
             items.Add(new IntakeQueueItem(ServiceRequest.FormatTrackingNumber(lastId), reader.GetInt32(2),
-                reader.GetFieldValue<DateTimeOffset>(3), status));
+                reader.GetFieldValue<DateTimeOffset>(3), status, priority));
         }
 
         return new IntakeQueuePage(items, null);

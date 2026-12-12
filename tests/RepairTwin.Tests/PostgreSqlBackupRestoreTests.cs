@@ -67,8 +67,8 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         Assert.Equal(2, RowCount(expected["branches"]));
         Assert.Equal(2, RowCount(expected["warehouses"]));
         Assert.Equal(2, RowCount(expected["branch_technicians"]));
-        Assert.Equal(3, RowCount(expected["branch_roles"]));
-        Assert.Equal(4, RowCount(expected["staff_membership_roles"]));
+        Assert.Equal(4, RowCount(expected["branch_roles"]));
+        Assert.Equal(6, RowCount(expected["staff_membership_roles"]));
         Assert.Equal(2, RowCount(expected["service_requests"]));
         Assert.Equal(2, RowCount(expected["service_request_acceptance_audit"]));
         Assert.Equal(1, RowCount(expected["service_request_idempotency"]));
@@ -130,6 +130,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         using var secondOperator = Client(address, logins, "e1-staff-1-2");
         using var auditor = Client(address, logins, "e1-auditor-1-1");
         using var inactiveAuditor = Client(address, logins, "e1-auditor-1-2");
+        using var technician = Client(address, logins, "e2-technician-1-1");
         var firstIntake = await ReadAsync(firstOperator.GetAsync($"{BranchOne}/RT-000001"), HttpStatusCode.OK);
         var secondIntake = await ReadAsync(secondOperator.GetAsync($"{BranchTwo}/RT-000002"), HttpStatusCode.OK);
         var audit = await ReadAsync(auditor.GetAsync($"{BranchOne}/RT-000001/audit"), HttpStatusCode.OK);
@@ -137,13 +138,14 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         var roster = await ReadAsync(firstOperator.GetAsync(technicians), HttpStatusCode.OK);
         var plan = await ReadAsync(firstOperator.GetAsync(Plan), HttpStatusCode.OK);
         var assignmentHistory = await ReadAsync(firstOperator.GetAsync(Plan + "/history"), HttpStatusCode.OK);
+        var assignedQueue = await ReadAsync(technician.GetAsync(BranchOne + "/assigned-queue"), HttpStatusCode.OK);
         await ReadAsync(secondOperator.GetAsync(technicians), HttpStatusCode.Forbidden);
         await ReadAsync(firstOperator.GetAsync($"{BranchOne}/RT-000001/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(inactiveAuditor.GetAsync($"{BranchTwo}/RT-000002/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(auditor.GetAsync($"{BranchTwo}/RT-000002/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(auditor.GetAsync($"{BranchOne}/RT-000002/audit"), HttpStatusCode.NotFound);
         await ReadAsync(auditor.PostAsJsonAsync(BranchOne, new { deviceId = 1, faultDescription = "Yetkisiz kabul" }), HttpStatusCode.Forbidden);
-        return [firstIntake, secondIntake, audit, roster, plan, assignmentHistory];
+        return [firstIntake, secondIntake, audit, roster, plan, assignmentHistory, assignedQueue];
     }
 
     private static async Task<Dictionary<string, string>> SnapshotAsync(PostgreSqlTestDatabase database)

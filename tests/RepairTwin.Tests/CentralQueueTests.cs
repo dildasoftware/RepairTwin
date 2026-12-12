@@ -1,6 +1,7 @@
 using System.Net;
 using RepairTwin.Api;
 using RepairTwin.ApiClient;
+using RepairTwin.Application;
 using RepairTwin.Core;
 using Xunit;
 
@@ -87,7 +88,68 @@ public sealed class CentralQueueTests
         await server.StartAsync();
         using var client = Client(new Uri(Assert.Single(server.Urls)), Login(logins, "e1-staff-1-1"));
         await AssertStatusAsync(HttpStatusCode.NotFound, () => client.ReadQueueAsync());
+        await AssertStatusAsync(HttpStatusCode.NotFound, () => client.ReadAssignedQueueAsync());
     }
+
+    [PostgreSqlFact]
+    public async Task TechniciansSeeOnlyCurrentAssignmentsAndReassignmentUpdatesBothLists()
+    {
+        await using var database = await PostgreSqlTestDatabase.CreateAsync();
+        var (app, logins) = await ServiceIntakeDemo.CreateAsync(database.ConnectionString);
+        await using var server = app;
+        await server.StartAsync();
+        await PostgreSqlTestDatabase.ExecuteAsync(database.ConnectionString, """
+            INSERT INTO repairtwin_e1.branch_technicians (company_id, branch_id, staff_id, display_name)
+            VALUES (1, 1, 'e1-auditor-1-1', 'Sentetik Yedek Teknisyen');
+            INSERT INTO repairtwin_e1.staff_membership_roles VALUES (1, 1, 'e1-auditor-1-1', 'repair_technician');
+            """);
+        var endpoint = new Uri(Assert.Single(server.Urls));
+        var dispatcher = Login(logins, "e1-staff-1-1");
+        var outside = Login(logins, "e1-staff-1-2");
+        using var planner = Client(endpoint, dispatcher);
+        using var outsidePlanner = Client(endpoint, outside);
+        using var technician = Client(endpoint, Login(logins, "e2-technician-1-1"));
+        using var colleague = Client(endpoint, Login(logins, "e1-auditor-1-1"));
+        using var outsideTechnician = Client(endpoint, Login(logins, "e2-technician-1-2"));
+        using var wrongScope = new CentralIntakeClient(endpoint, 1, 2, Login(logins, "e2-technician-1-1").Token);
+
+        await AssertStatusAsync(HttpStatusCode.Forbidden, () => planner.ReadAssignedQueueAsync());
+        await AssertStatusAsync(HttpStatusCode.Forbidden, () => technician.ReadQueueAsync());
+        await AssertStatusAsync(HttpStatusCode.Forbidden, () => wrongScope.ReadAssignedQueueAsync());
+        Assert.Empty((await technician.ReadAssignedQueueAsync()).Items);
+
+        var roster = await planner.ListWorkshopTechniciansAsync();
+        var ownId = Assert.Single(roster, entry => entry.Name == "Sentetik Teknisyen 1").Id;
+        var colleagueId = Assert.Single(roster, entry => entry.Name == "Sentetik Yedek Teknisyen").Id;
+        var outsideId = Assert.Single(await outsidePlanner.ListWorkshopTechniciansAsync()).Id;
+        var ownTracking = await AcceptAsync(planner, dispatcher.DeviceId, "Birinci sentetik atama");
+        var colleagueTracking = await AcceptAsync(planner, dispatcher.DeviceId, "İkinci sentetik atama");
+        var outsideTracking = await AcceptAsync(outsidePlanner, outside.DeviceId, "Diğer şube ataması");
+        var ownPlan = await AssignAsync(planner, ownTracking, ownId, WorkPriority.High);
+        await AssignAsync(planner, colleagueTracking, colleagueId, WorkPriority.Normal);
+        await AssignAsync(outsidePlanner, outsideTracking, outsideId, WorkPriority.Urgent);
+        await planner.StartInspectionAsync(await planner.FindAsync(ownTracking));
+        var own = Assert.Single((await technician.ReadAssignedQueueAsync()).Items);
+        Assert.Equal((ownTracking, (WorkPriority?)WorkPriority.High, ServiceStatus.UnderInspection), (own.TrackingNumber, own.Priority, own.Status));
+        Assert.Equal(colleagueTracking, Assert.Single((await colleague.ReadAssignedQueueAsync()).Items).TrackingNumber);
+        Assert.Equal(outsideTracking, Assert.Single((await outsideTechnician.ReadAssignedQueueAsync()).Items).TrackingNumber);
+
+        await planner.AssignWorkOrderAsync(ownTracking, new AssignWorkOrder(colleagueId, WorkPriority.Urgent), ownPlan);
+        Assert.Empty((await technician.ReadAssignedQueueAsync()).Items);
+        var colleagueJobs = (await colleague.ReadAssignedQueueAsync()).Items;
+        Assert.Equal(2, colleagueJobs.Count);
+        Assert.Equal(WorkPriority.Urgent, Assert.Single(colleagueJobs, item => item.TrackingNumber == ownTracking).Priority);
+
+        await PostgreSqlTestDatabase.ExecuteAsync(database.ConnectionString, """
+            UPDATE repairtwin_e1.staff_memberships SET active = false
+            WHERE company_id = 1 AND branch_id = 1 AND staff_id = 'e1-auditor-1-1';
+            """);
+        await AssertStatusAsync(HttpStatusCode.Forbidden, () => colleague.ReadAssignedQueueAsync());
+    }
+
+    private static async Task<CentralWorkOrderView> AssignAsync(CentralIntakeClient client, string trackingNumber, int technicianId,
+        WorkPriority priority) => await client.AssignWorkOrderAsync(trackingNumber, new AssignWorkOrder(technicianId, priority),
+        await client.ReadWorkOrderAsync(trackingNumber));
 
     private static DemoBranchLogin Login(IReadOnlyList<DemoBranchLogin> logins, string staffId) =>
         Assert.Single(logins, item => item.StaffId == staffId);
