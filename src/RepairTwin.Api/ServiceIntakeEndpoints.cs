@@ -18,21 +18,37 @@ internal static class ServiceIntakeEndpoints
         requests.MapGet("/{trackingNumber}", FindAsync).RequireAuthorization(DemoBranchAccess.PolicyName);
         if (usePostgres)
         {
+            requests.MapPost("/idempotent", RegisterWithKeyAsync).RequireAuthorization(DemoBranchAccess.CreateIntake);
             requests.MapPatch("/{trackingNumber}", StartInspectionAsync).RequireAuthorization(DemoBranchAccess.StartInspection);
             requests.MapGet("/{trackingNumber}/audit", FindAuditAsync).RequireAuthorization(DemoBranchAccess.ReadAcceptanceAudit);
         }
     }
 
-    private static async Task<IResult> RegisterAsync(int companyId, int branchId, RegisterServiceRequest command,
-        ClaimsPrincipal user, HttpRequest request, IDemoBranchIntake intake, CancellationToken cancellationToken)
+    private static Task<IResult> RegisterAsync(int companyId, int branchId, RegisterServiceRequest command,
+        ClaimsPrincipal user, HttpRequest request, IDemoBranchIntake intake, CancellationToken cancellationToken) =>
+        RegisterCoreAsync(DemoBranchAccess.Actor(user, companyId, branchId), command, request, intake,
+            requiresKey: false, cancellationToken);
+
+    private static Task<IResult> RegisterWithKeyAsync(int companyId, int branchId, RegisterServiceRequest command,
+        ClaimsPrincipal user, HttpRequest request, PostgreSqlDemoBranchIntake intake, CancellationToken cancellationToken) =>
+        RegisterCoreAsync(DemoBranchAccess.Actor(user, companyId, branchId), command, request, intake,
+            requiresKey: true, cancellationToken);
+
+    private static async Task<IResult> RegisterCoreAsync(DemoIntakeActor actor, RegisterServiceRequest command,
+        HttpRequest request, IDemoBranchIntake intake, bool requiresKey, CancellationToken cancellationToken)
     {
         try
         {
-            var actor = DemoBranchAccess.Actor(user, companyId, branchId);
+            var idempotencyKey = intake is PostgreSqlDemoBranchIntake ? ReadIdempotencyKey(request) : null;
+            if (requiresKey && idempotencyKey is null)
+            {
+                return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Bu işlem için Idempotency-Key gerekir");
+            }
+
             var trackingNumber = intake is PostgreSqlDemoBranchIntake postgres
-                ? await postgres.RegisterAsync(actor, command, ReadIdempotencyKey(request), cancellationToken)
+                ? await postgres.RegisterAsync(actor, command, idempotencyKey, cancellationToken)
                 : await intake.RegisterAsync(actor, command, cancellationToken);
-            var location = FormattableString.Invariant($"/api/companies/{companyId}/branches/{branchId}/service-requests/{trackingNumber}");
+            var location = FormattableString.Invariant($"/api/companies/{actor.CompanyId}/branches/{actor.BranchId}/service-requests/{trackingNumber}");
             return Results.Created(location, new { trackingNumber });
         }
         catch (ArgumentException exception)

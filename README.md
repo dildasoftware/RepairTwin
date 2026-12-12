@@ -145,6 +145,8 @@ dotnet run --project src/RepairTwin.Desktop -- --central-demo
 
 API konsolundaki `http://127.0.0.1:<port>` adresini, sentetik personelin şirket ve şube numarasını ve anahtar değerini gir. Anahtar alanı maskelidir ve anahtar oturum boyunca bellekte tutulur. Mevcut bir kabulün `RT-` takip numarasıyla kaydı aç. Yetkili operatör **İncelemeye al** işlemini kullanabilir. Eski sürümde ekrandaki kayıt temizlenir ve yeniden sorgulama gerekir. İkinci masaüstü oturumunda başka bir sentetik personelle aynı veya başka şubenin yetkilerini karşılaştırabilirsin. Pilotun normal açılışı `--central-demo` olmadan yerel SQLite profiline gider. Pilot şu anda aynı bilgisayardaki demo API’ye bağlanır ve merkezî kayıt sorgulama ile incelemeyi kapsar.
 
+PostgreSQL pilot istemcileri için aynı kapsamlı API yoluna `/idempotent` ekleyerek `POST` kullanılabilir. Bu uç nokta geçerli `Idempotency-Key` gerektirir. Başarılı kabul ve aynı içeriğin tekrarı `201` ile aynı takip numarasını ve normal sorgu yolunu döndürür. SQLite denemesinde ilk kabul yolu kullanılabilir.
+
 ## Yerel AI özeti
 
 Ollama çalışırken `gemma3:4b` modelini hazır bulundur. Model yoksa `ollama pull gemma3:4b` ile indirilebilir. Bir servis kaydının detayında **AI özeti** düğmesine bas. Yerel model yalnızca şikâyet ve onarım notunu alır. Rapor ve canlı demo için sentetik kayıt kullan ve modelin özetini kontrol et. [Ollama Windows belgeleri](https://docs.ollama.com/windows)
