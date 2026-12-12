@@ -135,6 +135,16 @@ $env:REPAIRTWIN_E1_POSTGRES_TOOLS = 'C:\Program Files\PostgreSQL\18\bin'
 dotnet test RepairTwin.slnx -c Release --filter FullyQualifiedName~PostgreSqlBackupRestoreTests
 ```
 
+## E2 merkezî masaüstü pilotu
+
+Yukarıdaki sentetik PostgreSQL profiliyle API’yi yerelde başlat. Aynı bilgisayarda masaüstünü ayrı pilot seçeneğiyle aç.
+
+```powershell
+dotnet run --project src/RepairTwin.Desktop -- --central-demo
+```
+
+API konsolundaki `http://127.0.0.1:<port>` adresini, sentetik personelin şirket ve şube numarasını ve anahtar değerini gir. Anahtar alanı maskelidir ve anahtar oturum boyunca bellekte tutulur. Mevcut bir kabulün `RT-` takip numarasıyla kaydı aç. Yetkili operatör **İncelemeye al** işlemini kullanabilir. Eski sürümde ekrandaki kayıt temizlenir ve yeniden sorgulama gerekir. İkinci masaüstü oturumunda başka bir sentetik personelle aynı veya başka şubenin yetkilerini karşılaştırabilirsin. Pilotun normal açılışı `--central-demo` olmadan yerel SQLite profiline gider. Pilot şu anda aynı bilgisayardaki demo API’ye bağlanır ve merkezî kayıt sorgulama ile incelemeyi kapsar.
+
 ## Yerel AI özeti
 
 Ollama çalışırken `gemma3:4b` modelini hazır bulundur. Model yoksa `ollama pull gemma3:4b` ile indirilebilir. Bir servis kaydının detayında **AI özeti** düğmesine bas. Yerel model yalnızca şikâyet ve onarım notunu alır. Rapor ve canlı demo için sentetik kayıt kullan ve modelin özetini kontrol et. [Ollama Windows belgeleri](https://docs.ollama.com/windows)

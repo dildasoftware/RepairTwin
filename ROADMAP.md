@@ -142,6 +142,8 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E2 yerel kritik stok.** Katalogda ikmal eşiği, ayrılan miktar düşüldükten sonraki stokla karşılaştırılır. Rezervasyon değişiklikleri kritik sonucu etkiler. Sonraki merkezî masaüstü bağlantısı iki kullanıcılı pilotun temelidir. Kısmi tedarik, stok hareketi ve açık sipariş adedini aynı süreçte birleştirecek. [Stok testleri](tests/RepairTwin.Tests/StockThresholdTests.cs)
 
+**E2 merkezî okuma ve inceleme.** Ayrı WinForms pilotu aynı kabulü iki personel oturumunda açabilir. İşlem yetkisi API’de doğrulanır. Masaüstü PostgreSQL kaydından aldığı sürüm etiketini kullanır ve eski kopya sunucuda reddedildiğinde yeniden sorgulama ister. [Pilot testleri](tests/RepairTwin.Tests/CentralIntakeClientTests.cs)
+
 ### Aşama kapılarında doğrulama
 
 - **Sürekli regresyon.** Core kuralları, SQLite entegrasyonu, sağlayıcıya özgü PostgreSQL entegrasyonu, API yetki ve idempotensi testleri ile Windows kiosk/masaüstü manuel senaryoları ayrı sonuç gösterir. Temel test koşulları geçmeden aynı aşamaya yeni özellik eklenmez.
@@ -160,7 +162,7 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 | E3–E4 · Pilot işletimi | Yetkili kullanıcı, kurulum ve yükseltme provası, lisans, erişim günlüğü, şifreli yedek, izleme ve destek sorumluluğu belirlenir. Temsili iş hacminde yanıt süreleri, geri yükleme süresi ve kabul edilebilir veri kaybı ölçülür. |
 | E4 · Ticari yayın | Pilot işletme kabulü, dağıtım lisansı, paket ve sürüm desteği, müşteri verisi saklama ve dışa aktarma akışı tamamlanır. Gerçek veri geçişi ve dış yayına geçiş, mevcut onay sınırlarına göre ayrı değerlendirilir. |
 
-E1’de doğrulanmış olan veritabanı güvenlik ve eşzamanlılık kuralları, E2’de masaüstünün merkezî iş akışına taşınacak. Yerel kapanış ve kritik stok dilimlerinden sonra aynı kabulün iki masaüstü oturumunda açılması ve sürümlü inceleme sınanır. Yeni işler pilot akışındaki somut ihtiyaca ve yukarıdaki çıkış koşullarına göre sıraya alınır.
+Merkezî pilotun sıradaki adımı, kabul açmayı ikinci kez yazmayacak bir istemci akışına bağlamak. Yerel kapanış ve kritik stok modülleri mevcut SQLite profilinde çalışır. Tam merkezî atölye zinciri ve farklı bilgisayarlardan erişim kendi kabul koşullarıyla doğrulanacak.
 
 ### Mevcut belgeleri güncelleme planı
 

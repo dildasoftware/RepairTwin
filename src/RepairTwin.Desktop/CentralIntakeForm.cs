@@ -1,0 +1,349 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json;
+using DevExpress.XtraEditors;
+using RepairTwin.ApiClient;
+using RepairTwin.Core;
+
+namespace RepairTwin.Desktop;
+
+internal sealed class CentralIntakeForm : XtraForm
+{
+    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+    private readonly TextEdit originInput = new()
+    {
+        Dock = DockStyle.Fill, AccessibleName = "Yerel API adresi", Text = "http://127.0.0.1:"
+    };
+    private readonly SpinEdit companyInput = ScopeInput("Şirket numarası");
+    private readonly SpinEdit branchInput = ScopeInput("Şube numarası");
+    private readonly TextEdit tokenInput = new() { Dock = DockStyle.Fill, AccessibleName = "Oturum anahtarı" };
+    private readonly SimpleButton sessionButton = new() { Dock = DockStyle.Fill };
+    private readonly LabelControl scopeLabel = Label("");
+    private readonly TextEdit trackingInput = new() { Dock = DockStyle.Fill, AccessibleName = "Takip numarası" };
+    private readonly SimpleButton findButton = new() { Dock = DockStyle.Fill, Text = "Kaydı getir" };
+    private readonly SimpleButton inspectButton = new() { Dock = DockStyle.Fill, Text = "İncelemeye al" };
+    private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
+    private readonly LabelControl message = Label("");
+    private readonly MemoEdit fault = new() { Dock = DockStyle.Fill, AccessibleName = "Arıza açıklaması" };
+    private readonly ListBoxControl history = new() { Dock = DockStyle.Fill, AccessibleName = "Durum geçmişi" };
+    private CentralIntakeClient? client;
+    private CentralIntakeRecord? snapshot;
+    private CancellationTokenSource? pending;
+
+    public CentralIntakeForm()
+    {
+        Text = "RepairTwin AI · Merkezî servis pilotu";
+        ClientSize = new Size(960, 620);
+        MinimumSize = new Size(840, 540);
+        StartPosition = FormStartPosition.CenterScreen;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        tokenInput.Properties.UseSystemPasswordChar = true;
+        fault.Properties.ReadOnly = true;
+        message.AccessibleName = "İşlem sonucu";
+        scopeLabel.AccessibleName = "Oturum kapsamı";
+        recordLabel.AccessibleName = "Kayıt özeti ve durum";
+
+        Controls.Add(BuildLayout());
+        sessionButton.Click += (_, _) => ToggleSession();
+        findButton.Click += async (_, _) => await FindAsync();
+        inspectButton.Click += async (_, _) => await InspectAsync();
+        trackingInput.EditValueChanged += (_, _) =>
+        {
+            if (snapshot is not null)
+            {
+                ClearSnapshot();
+                message.Text = "Takip numarası değişti. Yeni kaydı yükleyin.";
+            }
+        };
+        trackingInput.KeyDown += async (_, args) =>
+        {
+            if (args.KeyCode == Keys.Enter && findButton.Enabled)
+            {
+                args.SuppressKeyPress = true;
+                await FindAsync();
+            }
+        };
+        message.Text = "Yerel API adresi ve oturum anahtarıyla başlayın.";
+        UpdateActions();
+    }
+
+    private Control BuildLayout()
+    {
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, Padding = new Padding(22, 16, 22, 18), ColumnCount = 1, RowCount = 6
+        };
+        foreach (var height in new[] { 36, 122, 67, 32, 42 })
+        {
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+        }
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        var title = Label("Merkezî servis kaydı", bold: true);
+        title.Appearance.FontSizeDelta = 7;
+        layout.Controls.Add(title, 0, 0);
+        layout.Controls.Add(BuildSessionPanel(), 0, 1);
+
+        var lookup = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2, Margin = new Padding(0, 8, 0, 0) };
+        lookup.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        lookup.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 118));
+        lookup.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 132));
+        lookup.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+        lookup.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+        lookup.Controls.Add(Label("Takip numarası"), 0, 0);
+        lookup.Controls.Add(trackingInput, 0, 1);
+        lookup.Controls.Add(findButton, 1, 1);
+        lookup.Controls.Add(inspectButton, 2, 1);
+        layout.Controls.Add(lookup, 0, 2);
+        layout.Controls.Add(recordLabel, 0, 3);
+        layout.Controls.Add(message, 0, 4);
+
+        var details = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Margin = Padding.Empty };
+        details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+        details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
+        details.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
+        details.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        details.Controls.Add(Label("Arıza açıklaması", bold: true), 0, 0);
+        details.Controls.Add(Label("Durum geçmişi", bold: true), 1, 0);
+        details.Controls.Add(fault, 0, 1);
+        details.Controls.Add(history, 1, 1);
+        layout.Controls.Add(details, 0, 5);
+        return layout;
+    }
+
+    private Control BuildSessionPanel()
+    {
+        var group = new GroupControl { Dock = DockStyle.Fill, Text = "Yerel pilot oturumu" };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 3, Padding = new Padding(8, 3, 8, 4) };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 78));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 78));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.Controls.Add(Label("Yerel API adresi"), 0, 0);
+        layout.Controls.Add(Label("Şirket"), 1, 0);
+        layout.Controls.Add(Label("Şube"), 2, 0);
+        layout.Controls.Add(Label("Oturum anahtarı"), 3, 0);
+        layout.Controls.Add(originInput, 0, 1);
+        layout.Controls.Add(companyInput, 1, 1);
+        layout.Controls.Add(branchInput, 2, 1);
+        layout.Controls.Add(tokenInput, 3, 1);
+        layout.Controls.Add(sessionButton, 4, 1);
+        layout.Controls.Add(scopeLabel, 0, 2);
+        layout.SetColumnSpan(scopeLabel, 5);
+        group.Controls.Add(layout);
+        return group;
+    }
+
+    private void ToggleSession()
+    {
+        if (client is not null)
+        {
+            ReleaseSession();
+            tokenInput.Text = "";
+            ClearSnapshot();
+            trackingInput.Text = "";
+            message.Text = "Oturum kapatıldı. Yeni anahtarla tekrar bağlanabilirsiniz.";
+            tokenInput.Focus();
+            return;
+        }
+
+        if (!Uri.TryCreate(originInput.Text.Trim(), UriKind.Absolute, out var origin))
+        {
+            message.Text = "Adres olarak http://127.0.0.1 ve API’nin bağlantı noktasını girin.";
+            originInput.Focus();
+            return;
+        }
+
+        try
+        {
+            client = new CentralIntakeClient(origin, (int)companyInput.Value, (int)branchInput.Value, tokenInput.Text.Trim());
+            tokenInput.Text = "";
+            message.Text = "Oturum ayarlandı. Sunucu, yetkiyi kayıt isteğinde kontrol eder.";
+            UpdateActions();
+            trackingInput.Focus();
+        }
+        catch (ArgumentException)
+        {
+            tokenInput.Text = "";
+            message.Text = "Yerel API adresini, şirket ve şube numarasını ve oturum anahtarını kontrol edin.";
+        }
+    }
+
+    private Task FindAsync()
+    {
+        var trackingNumber = trackingInput.Text.Trim();
+        if (!ServiceRequest.TryParseTrackingNumber(trackingNumber, out _))
+        {
+            ClearSnapshot();
+            message.Text = "RT-000001 biçiminde geçerli bir takip numarası girin.";
+            return Task.CompletedTask;
+        }
+
+        return LoadAsync((session, token) => session.FindAsync(trackingNumber, token), "Kayıt yüklendi.");
+    }
+
+    private Task InspectAsync()
+    {
+        if (snapshot is not { Status: ServiceStatus.Received, VersionTag: { IsWeak: false } tag } record || tag.Tag == "*")
+        {
+            return Task.CompletedTask;
+        }
+
+        return LoadAsync(async (session, token) =>
+        {
+            await session.StartInspectionAsync(record, token);
+            return await session.FindAsync(record.TrackingNumber, token);
+        }, "Kayıt incelemeye alındı.");
+    }
+
+    private async Task LoadAsync(Func<CentralIntakeClient, CancellationToken, Task<CentralIntakeRecord>> load, string successMessage)
+    {
+        if (client is not { } session || pending is not null)
+        {
+            return;
+        }
+
+        using var operation = new CancellationTokenSource();
+        pending = operation;
+        ClearSnapshot();
+        message.Text = "Sunucudan yanıt bekleniyor…";
+        try
+        {
+            var record = await load(session, operation.Token);
+            if (IsCurrent(operation))
+            {
+                ShowRecord(record);
+                message.Text = record.Status == ServiceStatus.Received && record.VersionTag is null
+                    ? "Kayıt sürümü alınamadı. İnceleme için PostgreSQL pilot API’sini kullanın."
+                    : successMessage;
+            }
+        }
+        catch (HttpRequestException error) when (IsCurrent(operation))
+        {
+            message.Text = error.StatusCode switch
+            {
+                HttpStatusCode.Unauthorized => "Oturum anahtarı reddedildi. Oturumu kapatıp geçerli bir anahtarla tekrar bağlanın.",
+                HttpStatusCode.Forbidden => "Bu şubede işlemi yapma yetkiniz yok.",
+                HttpStatusCode.NotFound => "Bu şubede belirtilen takip numarası bulunamadı.",
+                HttpStatusCode.PreconditionFailed or HttpStatusCode.Conflict =>
+                    "Kayıt değişti veya incelemeye alınamıyor. Güncel durumu görmek için kaydı yeniden yükleyin.",
+                HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout =>
+                    "Sunucu yanıtı zaman aşımına uğradı. Kaydı yeniden yükleyin.",
+                _ => "Sunucu işlemi tamamlanamadı. Bağlantıyı kontrol edip kaydı yeniden yükleyin."
+            };
+        }
+        catch (OperationCanceledException) when (IsCurrent(operation))
+        {
+            message.Text = "Sunucu yanıtı zaman aşımına uğradı. Kaydı yeniden yükleyin.";
+        }
+        catch (Exception error) when (IsCurrent(operation) && error is InvalidOperationException or JsonException or ArgumentException)
+        {
+            message.Text = "Sunucudan geçerli kayıt veya sürüm bilgisi alınamadı. Kaydı yeniden yükleyin.";
+        }
+        catch (Exception error) when (!IsCurrent(operation) &&
+            error is HttpRequestException or OperationCanceledException or InvalidOperationException or JsonException or ArgumentException)
+        {
+            // A closed session can no longer change this form or a replacement session.
+        }
+        finally
+        {
+            if (IsCurrent(operation))
+            {
+                pending = null;
+                UpdateActions();
+            }
+        }
+    }
+
+    private bool IsCurrent(CancellationTokenSource operation) => ReferenceEquals(pending, operation);
+
+    private void ShowRecord(CentralIntakeRecord record)
+    {
+        snapshot = record;
+        recordLabel.Text = $"{record.TrackingNumber}  ·  Cihaz #{record.DeviceId}  ·  {StatusLabel(record.Status)}";
+        fault.Text = record.FaultDescription;
+        foreach (var entry in record.History)
+        {
+            history.Items.Add($"{entry.ChangedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", Turkish)}  ·  {StatusLabel(entry.Status)}");
+        }
+    }
+
+    private void ClearSnapshot()
+    {
+        snapshot = null;
+        recordLabel.Text = "Henüz kayıt yüklenmedi";
+        fault.Text = "";
+        history.Items.Clear();
+        UpdateActions();
+    }
+
+    private void UpdateActions()
+    {
+        var connected = client is not null;
+        originInput.Properties.ReadOnly = connected;
+        companyInput.Enabled = !connected;
+        branchInput.Enabled = !connected;
+        tokenInput.Enabled = !connected;
+        sessionButton.Text = connected ? "Oturumu kapat" : "Oturum aç";
+        scopeLabel.Text = connected ? $"Oturum kapsamı  ·  Şirket {companyInput.Value:0}  ·  Şube {branchInput.Value:0}" : "Oturum kapalı";
+        var available = connected && pending is null;
+        trackingInput.Enabled = available;
+        findButton.Enabled = available;
+        inspectButton.Enabled = available && snapshot is { Status: ServiceStatus.Received, VersionTag: { IsWeak: false } tag } && tag.Tag != "*";
+    }
+
+    private void ReleaseSession()
+    {
+        var operation = pending;
+        var previousClient = client;
+        pending = null;
+        client = null;
+        operation?.Cancel();
+        previousClient?.Dispose();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            ReleaseSession();
+        }
+        base.Dispose(disposing);
+    }
+
+    private static SpinEdit ScopeInput(string name)
+    {
+        var input = new SpinEdit { Dock = DockStyle.Fill, AccessibleName = name };
+        input.Properties.IsFloatValue = false;
+        input.Properties.MinValue = 1;
+        input.Properties.MaxValue = int.MaxValue;
+        input.Value = 1;
+        return input;
+    }
+
+    private static LabelControl Label(string text, bool bold = false)
+    {
+        var label = new LabelControl { Dock = DockStyle.Fill, Text = text, AutoSizeMode = LabelAutoSizeMode.None };
+        if (bold)
+        {
+            label.Appearance.FontStyleDelta = FontStyle.Bold;
+        }
+        return label;
+    }
+
+    private static string StatusLabel(ServiceStatus status) => status switch
+    {
+        ServiceStatus.Received => "Alındı",
+        ServiceStatus.UnderInspection => "İnceleniyor",
+        ServiceStatus.Repaired => "Onarıldı",
+        ServiceStatus.Delivered => "Teslim edildi",
+        ServiceStatus.Rework => "Yeniden onarım",
+        ServiceStatus.Cancelled => "İptal",
+        ServiceStatus.Unrepairable => "Onarılamadı",
+        _ => "Bilinmeyen durum"
+    };
+}
