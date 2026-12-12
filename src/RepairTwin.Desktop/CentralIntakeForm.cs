@@ -28,6 +28,7 @@ internal sealed class CentralIntakeForm : XtraForm
     };
     private readonly SimpleButton queueButton = new() { Dock = DockStyle.Fill, Text = "İş kuyruğu" };
     private readonly SimpleButton outcomeButton = new() { Dock = DockStyle.Fill, Text = "Kabul sonucunu bul" };
+    private readonly SimpleButton workOrderButton = new() { Dock = DockStyle.Fill, Text = "İş emrini planla" };
     private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
     private readonly LabelControl message = Label("");
     private readonly MemoEdit fault = new() { Dock = DockStyle.Fill, AccessibleName = "Arıza açıklaması" };
@@ -56,6 +57,7 @@ internal sealed class CentralIntakeForm : XtraForm
         acceptanceButton.Click += async (_, _) => await OpenAcceptanceAsync();
         queueButton.Click += async (_, _) => await OpenQueueAsync();
         outcomeButton.Click += async (_, _) => await OpenOutcomeAsync();
+        workOrderButton.Click += (_, _) => OpenWorkOrder();
         trackingInput.EditValueChanged += (_, _) =>
         {
             if (snapshot is not null)
@@ -90,11 +92,13 @@ internal sealed class CentralIntakeForm : XtraForm
 
         var title = Label("Merkezî servis kaydı", bold: true);
         title.Appearance.FontSizeDelta = 7;
-        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 155));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 135));
         header.Controls.Add(title, 0, 0);
         header.Controls.Add(outcomeButton, 1, 0);
+        header.Controls.Add(workOrderButton, 2, 0);
         layout.Controls.Add(header, 0, 0);
         layout.Controls.Add(BuildSessionPanel(), 0, 1);
 
@@ -266,6 +270,15 @@ internal sealed class CentralIntakeForm : XtraForm
         }
     }
 
+    private void OpenWorkOrder()
+    {
+        if (client is { } session && pending is null && snapshot is { } record && WorkOrder.CanPlan(record.Status))
+        {
+            using var dialog = new CentralWorkOrderForm(session, record.TrackingNumber, (int)companyInput.Value, (int)branchInput.Value);
+            dialog.ShowDialog(this);
+        }
+    }
+
     private async Task LoadAsync(Func<CentralIntakeClient, CancellationToken, Task<CentralIntakeRecord>> load, string successMessage,
         string? acceptedTrackingNumber = null)
     {
@@ -370,6 +383,7 @@ internal sealed class CentralIntakeForm : XtraForm
         acceptanceButton.Enabled = available;
         queueButton.Enabled = available;
         outcomeButton.Enabled = available;
+        workOrderButton.Enabled = available && snapshot is { VersionTag: not null } record && WorkOrder.CanPlan(record.Status);
         inspectButton.Enabled = available && snapshot is { Status: ServiceStatus.Received, VersionTag: { IsWeak: false } tag } && tag.Tag != "*";
     }
 

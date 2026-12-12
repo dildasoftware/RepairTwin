@@ -32,6 +32,7 @@ public static class ServiceIntakeDemo
         {
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<DeviceAppearance>(allowIntegerValues: false));
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<ServiceStatus>(allowIntegerValues: false));
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<WorkPriority>(allowIntegerValues: false));
         });
 
         var usePostgres = !string.IsNullOrWhiteSpace(postgres);
@@ -51,6 +52,7 @@ public static class ServiceIntakeDemo
             builder.Services.AddScoped<PostgreSqlDemoBranchIntake>();
             builder.Services.AddScoped<PostgreSqlIntakeQueue>();
             builder.Services.AddScoped<PostgreSqlWorkshop>();
+            builder.Services.AddScoped<PostgreSqlWorkOrderPlans>();
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
         else
@@ -69,6 +71,7 @@ public static class ServiceIntakeDemo
         if (usePostgres)
         {
             WorkshopEndpoints.Map(app);
+            WorkOrderPlanEndpoints.Map(app);
         }
 
         try
