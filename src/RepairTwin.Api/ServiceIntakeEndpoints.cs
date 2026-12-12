@@ -270,7 +270,7 @@ internal static class ServiceIntakeEndpoints
         };
     }
 
-    private static string VersionTag(int id, int version) => FormattableString.Invariant($"\"rt-{id}-v{version}\"");
+    internal static string VersionTag(int id, int version) => FormattableString.Invariant($"\"rt-{id}-v{version}\"");
 
     internal static bool TryParseVersionTag(string? header, out int id, out int version)
     {

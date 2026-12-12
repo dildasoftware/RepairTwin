@@ -55,6 +55,16 @@ public sealed class PostgreSqlWorkOrderPartMovementTests
         Assert.All(replay, status => Assert.Equal(HttpStatusCode.NoContent, status));
         Assert.Equal(HttpStatusCode.Conflict, await PostAsync(writer, winner, reservation with { Quantity = 2 }));
         Assert.Equal((1, 1, 1L, 1L), await SnapshotAsync(database, partId: 1));
+        var winnerStock = await desk.ReadWorkOrderStockAsync(winner, 1);
+        var loserStock = await desk.ReadWorkOrderStockAsync(loser, 1);
+        Assert.Equal(2, winnerStock.Page.RequestVersion);
+        Assert.True(winnerStock.Page.CanMove);
+        Assert.Equal(1, Assert.Single(winnerStock.Page.Items, item => item.Stock.PartId == 1).ReservedForOrder);
+        var blockedPart = Assert.Single(loserStock.Page.Items, item => item.Stock.PartId == 1);
+        Assert.Equal(0, blockedPart.ReservedForOrder);
+        Assert.Equal(0, blockedPart.Stock.Available);
+        using var denied = await outside.GetAsync($"/api/companies/1/branches/1/service-requests/{winner}/work-order/parts?warehouseId=1");
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
 
         var ready = await repairer.FindAsync(winner);
         var openReservation = await Assert.ThrowsAsync<HttpRequestException>(() => repairer.CompleteRepairAsync(ready, "Sentetik parça onarımı"));
@@ -74,6 +84,10 @@ public sealed class PostgreSqlWorkOrderPartMovementTests
         Assert.Equal((0, 0, 2L, 4L), await SnapshotAsync(database, partId: 1));
         await repairer.CompleteRepairAsync(await repairer.FindAsync(loser), "Parça kullanıldı ve sentetik onarım tamamlandı");
         Assert.Equal(ServiceStatus.Repaired, (await desk.FindAsync(loser)).Status);
+        var completedStock = await desk.ReadWorkOrderStockAsync(loser, 1, afterPartId: 1);
+        Assert.False(completedStock.Page.CanMove);
+        Assert.Equal(2, Assert.Single(completedStock.Page.Items).Stock.PartId);
+        Assert.Equal(1, Assert.Single((await desk.ReadWorkOrderStockAsync(loser, 1)).Page.Items, item => item.Stock.PartId == 1).UsedForOrder);
         Assert.Equal(HttpStatusCode.NoContent, await PostAsync(writer, loser, retry));
         Assert.Equal(HttpStatusCode.PreconditionFailed, await PostAsync(writer, loser, retry with { OperationId = Guid.NewGuid() }));
         Assert.Equal(HttpStatusCode.Conflict, await PostAsync(writer, loser, retry with { OperationId = Guid.NewGuid() }, version: 3));
@@ -88,6 +102,15 @@ public sealed class PostgreSqlWorkOrderPartMovementTests
         var delayed = laterReservation with { OperationId = Guid.NewGuid(), Kind = PartMovementKind.Consumption };
         Assert.Equal(HttpStatusCode.PreconditionFailed, await PostAsync(writer, loser, delayed, version: 2));
         Assert.Equal((1, 1, 1L, 1L), await SnapshotAsync(database, partId: 2));
+        var reopened = await desk.ReadWorkOrderStockAsync(loser, 1);
+        Assert.Equal(4, reopened.Page.RequestVersion);
+        Assert.True(reopened.Page.CanMove);
+        await PostgreSqlTestDatabase.ExecuteAsync(database.ConnectionString, """
+            DELETE FROM repairtwin_e1.branch_role_permissions
+            WHERE role_code = 'intake_operator' AND permission_code = 'inventory.allocate';
+            """);
+        Assert.False((await desk.ReadWorkOrderStockAsync(loser, 1)).Page.CanMove);
+        Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(writer, loser, delayed, version: 4));
     }
 
     [PostgreSqlFact]

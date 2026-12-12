@@ -148,7 +148,7 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E2 merkezî depo stoku.** Şirket kataloğu, şubelerin ayrı miktar ve ikmal eşiği taşıyan depo bakiyelerine bağlanır. Atölye iş emrine parça ayırmadan önce kendi deposundaki kullanılabilir miktarı görür. [Depo stok testleri](tests/RepairTwin.Tests/PostgreSqlWarehouseInventoryTests.cs)
 
-**E2 merkezî iş emri rezervasyonu.** Son parça eşzamanlı isteklerde tek işe ayrılır. Rezervasyon, kullanma ve serbest bırakma stok hareketiyle birlikte yazılır. API doğrulandı ve WinForms iş emri penceresine bağlanması sırada. [İş emri stok hareketi testleri](tests/RepairTwin.Tests/PostgreSqlWorkOrderPartMovementTests.cs)
+**E2 merkezî iş emri rezervasyonu.** Son parça eşzamanlı isteklerde tek işe ayrılır. Rezervasyon, kullanma ve serbest bırakma stok hareketiyle birlikte yazılır. WinForms, işin kendi tahsisini depodaki miktardan ayrı sütunlarda gösterir ve yanıt kaybında açık tekrar sunar. [İş emri stok hareketi testleri](tests/RepairTwin.Tests/PostgreSqlWorkOrderPartMovementTests.cs)
 
 ### Aşama kapılarında doğrulama
 
