@@ -143,6 +143,19 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 - **AI yayın kapısı.** Aynı etiketli örneklerle yanlış öneri, kaynak doğruluğu, arama kalitesi, öneri kabulü ve model hata oranı ölçülür. Yanıt yoksa kullanıcı normal iş akışını sürdürebilir. AI işlemlerinin pilot veri yetkileri diğer API işlemleri gibi sınanır.
 - **Ticari pilot kararı.** Yetkili pilot sahibi, test verisi/kullanım izni, geri dönüş penceresi, izleme ve destek sorumlusu belirlenir. Üretim veri transferi ve dış yayın ayrı karar adımlarıdır.
 
+### Satışa hazır çok kullanıcılı ürün
+
+İlk ticari kurulum bir teknik servis işletmesinin birden çok şubesine hizmet eder. Personel WinForms ve DevExpress istemcisinden ortak ASP.NET Core API’sini kullanır. PostgreSQL merkezi iş verisini tutar. Yerel SQLite profili akademik demo ve masaüstü regresyonu için ayrı çalışır. [Onaylanan mimari](docs/DESIGN.md#toplu-onay-paketi)
+
+| Öncelik | Çıkışta aranacak kanıt |
+| --- | --- |
+| E2 · Tek şubede çalışan iş akışı | Kabul personeli, teknisyen ve atölye sorumlusu, WinForms üzerinden kabulden teslime aynı merkezi kaydı kullanır. Teklif, stok ayırma, kalite, tekrar onarım ve PDF belgeleri aynı takip numarasından izlenir. İptal veya onarılamayan iş kapatıldığında açık stok rezervasyonu çözülür ve gerekçe saklanır. |
+| E2–E3 · Birden çok kullanıcı ve şube | İki şube ve eşzamanlı personelle müşteri, cihaz, iş emri, stok ve belge erişimi sınanır. Rol iptali, eski sürüm, yinelenen istek ve bağlantı kesintisinde kayıtlar tutarlı kalır. Kabul sayısı, açık işler ve stok hareketi operasyon ekranıyla uzlaştırılır. |
+| E3–E4 · Pilot işletimi | Yetkili kullanıcı, kurulum ve yükseltme provası, lisans, erişim günlüğü, şifreli yedek, izleme ve destek sorumluluğu belirlenir. Temsili iş hacminde yanıt süreleri, geri yükleme süresi ve kabul edilebilir veri kaybı ölçülür. |
+| E4 · Ticari yayın | Pilot işletme kabulü, dağıtım lisansı, paket ve sürüm desteği, müşteri verisi saklama ve dışa aktarma akışı tamamlanır. Gerçek veri geçişi ve dış yayına geçiş, mevcut onay sınırlarına göre ayrı değerlendirilir. |
+
+E1’de doğrulanmış olan veritabanı güvenlik ve eşzamanlılık kuralları, E2’de masaüstünün merkezî iş akışına taşınacak. RT-015 belgelerinin ardından ilk iş, açık rezervasyonları olan iptal veya onarılamayan servislerin tutarlı kapanışıdır. Yan özellikler, pilot akışındaki somut ihtiyaca ve yukarıdaki çıkış koşullarına göre sıraya alınır.
+
 ### Mevcut belgeleri güncelleme planı
 
 | Belge | Tek sahibi olduğu bilgi | Ne zaman değişir |
