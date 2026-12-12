@@ -63,10 +63,12 @@ public sealed class ServiceQuote
             throw new ArgumentOutOfRangeException(nameof(decidedAt), "Karar zamanı teklif zamanından önce olamaz.");
         }
 
-        DecisionNote = TextField.Optional(note, DecisionNoteLimit, nameof(note));
+        DecisionNote = NormalizeDecisionNote(note);
         Status = approved ? QuoteStatus.Approved : QuoteStatus.Rejected;
         DecidedAt = decidedAt.ToUniversalTime();
     }
+
+    public static string? NormalizeDecisionNote(string? note) => TextField.Optional(note, DecisionNoteLimit, nameof(note));
 }
 
 public sealed class QuoteLine

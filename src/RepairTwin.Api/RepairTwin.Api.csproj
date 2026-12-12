@@ -28,5 +28,6 @@
     <EmbeddedResource Include="PostgreSql/016_warehouse_inventory.sql" />
     <EmbeddedResource Include="PostgreSql/017_work_order_part_movements.sql" />
     <EmbeddedResource Include="PostgreSql/018_service_closures.sql" />
+    <EmbeddedResource Include="PostgreSql/019_work_order_quotes.sql" />
   </ItemGroup>
 </Project>

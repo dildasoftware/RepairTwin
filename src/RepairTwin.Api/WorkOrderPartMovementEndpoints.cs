@@ -48,6 +48,7 @@ internal static class WorkOrderPartMovementEndpoints
             PartMovementOutcome.Stale => Results.Problem(statusCode: StatusCodes.Status412PreconditionFailed, title: "Servis kaydı sürümü değişti"),
             PartMovementOutcome.WorkNotOpen => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "İş emri parça hareketine açık değil"),
             PartMovementOutcome.ConflictingOperation => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "İşlem kimliği farklı bir harekette kullanıldı"),
+            PartMovementOutcome.QuoteApprovalRequired => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Geçerli teklif onaylanmalı"),
             _ => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Seçilen depoda kullanılabilir stok veya iş emri rezervasyonu yetersiz")
         };
     }

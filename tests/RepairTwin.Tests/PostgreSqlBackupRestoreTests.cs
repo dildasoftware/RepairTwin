@@ -22,7 +22,8 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         "service_request_idempotency", "service_request_inspections", "warehouses", "branch_technicians",
         "work_order_assignments", "work_order_assignment_events", "service_request_repairs",
         "service_quality_checks", "service_quality_check_items", "service_request_deliveries", "service_request_reworks",
-        "inventory_parts", "warehouse_stock", "work_order_part_allocations", "work_order_part_movements", "service_request_closures"
+        "inventory_parts", "warehouse_stock", "work_order_part_allocations", "work_order_part_movements", "service_request_closures",
+        "service_quotes", "service_quote_lines", "service_quote_decisions"
     ];
 
     [PostgreSqlBackupFact]
@@ -53,6 +54,14 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         plan.Headers.IfNoneMatch.Add(EntityTagHeaderValue.Any);
         using var assigned = await sourceOperator.SendAsync(plan);
         Assert.Equal(HttpStatusCode.Created, assigned.StatusCode);
+        using var offer = await sourceOperator.PostAsJsonAsync(Plan + "/quotes", new
+        {
+            lines = new[] { new { kind = "Labor", description = "Sentetik yedek işçiliği", quantity = 1, unitPriceMinor = 35000 } }
+        });
+        Assert.Equal(HttpStatusCode.Created, offer.StatusCode);
+        using var offerDecision = await sourceOperator.PostAsJsonAsync(Plan + "/quotes/1/decision",
+            new { approved = true, channel = "InPerson", note = "Sentetik yedek onayı" });
+        Assert.Equal(HttpStatusCode.NoContent, offerDecision.StatusCode);
         await MoveStockAsync(sourceOperator, "Reservation");
         await MoveStockAsync(sourceOperator, "Consumption");
         using var technician = Client(sourceAddress, sourceLogins, "e2-technician-1-1");
@@ -110,6 +119,9 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         Assert.Equal(1, RowCount(expected["work_order_part_allocations"]));
         Assert.Equal(2, RowCount(expected["work_order_part_movements"]));
         Assert.Equal(1, RowCount(expected["service_request_closures"]));
+        Assert.Equal(1, RowCount(expected["service_quotes"]));
+        Assert.Equal(1, RowCount(expected["service_quote_lines"]));
+        Assert.Equal(1, RowCount(expected["service_quote_decisions"]));
         Assert.Equal(2, RowCount(expected["branch_technicians"]));
         Assert.Equal(5, RowCount(expected["branch_roles"]));
         Assert.Equal(8, RowCount(expected["staff_membership_roles"]));
@@ -192,13 +204,16 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         var inventory = await ReadAsync(firstOperator.GetAsync(stock), HttpStatusCode.OK);
         Assert.Contains("\"onHand\":6", inventory);
         await ReadAsync(secondOperator.GetAsync(stock), HttpStatusCode.Forbidden);
+        var quote = await ReadAsync(firstOperator.GetAsync(Plan + "/quotes/1"), HttpStatusCode.OK);
+        Assert.Contains("\"totalMinor\":35000", quote);
+        await ReadAsync(secondOperator.GetAsync(Plan + "/quotes/1"), HttpStatusCode.Forbidden);
         await ReadAsync(secondOperator.GetAsync(technicians), HttpStatusCode.Forbidden);
         await ReadAsync(firstOperator.GetAsync($"{BranchOne}/RT-000001/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(inactiveAuditor.GetAsync($"{BranchTwo}/RT-000002/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(auditor.GetAsync($"{BranchTwo}/RT-000002/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(auditor.GetAsync($"{BranchOne}/RT-000002/audit"), HttpStatusCode.NotFound);
         await ReadAsync(auditor.PostAsJsonAsync(BranchOne, new { deviceId = 1, faultDescription = "Yetkisiz kabul" }), HttpStatusCode.Forbidden);
-        return [firstIntake, secondIntake, audit, roster, plan, assignmentHistory, assignedQueue, quality, inventory];
+        return [firstIntake, secondIntake, audit, roster, plan, assignmentHistory, assignedQueue, quality, inventory, quote];
     }
 
     private static async Task MoveStockAsync(HttpClient staff, string kind)

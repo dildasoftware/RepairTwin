@@ -152,6 +152,8 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E2 gerekçeli merkezî kapanış.** İptal ve onarılamaz adımları ayrı izinle yönetilir. Kapanış gerekçesi, çözülmüş rezervasyonlar ve kapanış sürümü aynı PostgreSQL işleminde kalıcılaşır. Sonraki iş emri yazma girişimleri reddedilir. [Kapanış testleri](tests/RepairTwin.Tests/PostgreSqlServiceClosureTests.cs)
 
+**E2 merkezî teklif ve karar.** Teklif sürümü ürün ve işçilik fiyatlarını saklar. Müşteri kararı kanal ve personelle aynı sürüme bağlanır. Bekleyen ya da reddedilen teklif onarımın tamamlanmasını ve parça tüketimini engeller. API doğrulandı, WinForms bağlantısı sırada. [Teklif testleri](tests/RepairTwin.Tests/PostgreSqlWorkOrderQuoteTests.cs)
+
 ### Aşama kapılarında doğrulama
 
 - **Sürekli regresyon.** Core kuralları, SQLite entegrasyonu, sağlayıcıya özgü PostgreSQL entegrasyonu, API yetki ve idempotensi testleri ile Windows kiosk/masaüstü manuel senaryoları ayrı sonuç gösterir. Temel test koşulları geçmeden aynı aşamaya yeni özellik eklenmez.

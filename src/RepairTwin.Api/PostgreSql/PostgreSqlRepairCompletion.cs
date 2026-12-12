@@ -2,7 +2,7 @@ using Npgsql;
 
 namespace RepairTwin.Api.PostgreSql;
 
-internal enum RepairCompletionOutcome { Completed, MissingRequest, Forbidden, Stale, NotReady, PendingPartReservations }
+internal enum RepairCompletionOutcome { Completed, MissingRequest, Forbidden, Stale, NotReady, PendingPartReservations, QuoteApprovalRequired }
 
 internal sealed record RepairCompletionResult(RepairCompletionOutcome Outcome, int? Version = null);
 
@@ -38,7 +38,7 @@ internal sealed class PostgreSqlRepairCompletion(NpgsqlDataSource source, TimePr
             ), EXISTS (
                 SELECT 1 FROM repairtwin_e1.service_request_closures c
                 WHERE c.company_id = r.company_id AND c.branch_id = r.branch_id AND c.request_id = r.request_id
-            )
+            ), repairtwin_e1.has_unapproved_latest_quote(r.company_id, r.branch_id, r.request_id)
             FROM repairtwin_e1.service_requests r
             LEFT JOIN repairtwin_e1.service_request_inspections i USING (company_id, branch_id, request_id)
             LEFT JOIN repairtwin_e1.work_order_assignments w USING (company_id, branch_id, request_id)
@@ -71,6 +71,10 @@ internal sealed class PostgreSqlRepairCompletion(NpgsqlDataSource source, TimePr
             if (row.GetBoolean(5))
             {
                 return new RepairCompletionResult(RepairCompletionOutcome.PendingPartReservations);
+            }
+            if (row.GetBoolean(7))
+            {
+                return new RepairCompletionResult(RepairCompletionOutcome.QuoteApprovalRequired);
             }
             assignmentRevision = row.GetInt32(2);
         }

@@ -271,6 +271,8 @@ internal static class ServiceIntakeEndpoints
             RepairCompletionOutcome.NotReady => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Servis kaydı onarımı tamamlamaya uygun değil"),
             RepairCompletionOutcome.PendingPartReservations => Results.Problem(statusCode: StatusCodes.Status409Conflict,
                 title: "Açık parça rezervasyonları sonuçlandırılmalı"),
+            RepairCompletionOutcome.QuoteApprovalRequired => Results.Problem(statusCode: StatusCodes.Status409Conflict,
+                title: "Geçerli teklif onaylanmalı"),
             _ => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Servis kaydı bulunamadı")
         };
     }
