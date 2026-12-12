@@ -171,17 +171,23 @@ public sealed class CentralIntakeClient : IDisposable
         return trackingNumber;
     }
 
-    public async Task StartInspectionAsync(CentralIntakeRecord record, CancellationToken cancellationToken = default)
+    public Task StartInspectionAsync(CentralIntakeRecord record, CancellationToken cancellationToken = default) =>
+        ChangeStateAsync(record, new ServiceStateCommand(ServiceStatus.UnderInspection), cancellationToken);
+
+    public Task CompleteRepairAsync(CentralIntakeRecord record, string repairNote, CancellationToken cancellationToken = default) =>
+        ChangeStateAsync(record, new ServiceStateCommand(ServiceStatus.Repaired, ServiceRequest.NormalizeRepairNote(repairNote)), cancellationToken);
+
+    private async Task ChangeStateAsync(CentralIntakeRecord record, ServiceStateCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(record);
         if (record.VersionTag is not { IsWeak: false } tag || tag.Equals(EntityTagHeaderValue.Any))
         {
-            throw new InvalidOperationException("İncelemeye almak için sürümlü bir servis kaydı açın.");
+            throw new InvalidOperationException("Durumu değiştirmek için sürümlü bir servis kaydı açın.");
         }
 
         using var request = CreateRequest(HttpMethod.Patch, record.TrackingNumber);
         request.Headers.IfMatch.Add(tag);
-        request.Content = JsonContent.Create(new InspectionCommand(ServiceStatus.UnderInspection), options: JsonOptions);
+        request.Content = JsonContent.Create(command, options: JsonOptions);
         using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
     }
@@ -285,7 +291,8 @@ public sealed class CentralIntakeClient : IDisposable
     private sealed record IntakeDetails(string TrackingNumber, int DeviceId, string FaultDescription, ServiceStatus Status,
         List<CentralIntakeStatus> History);
 
-    private sealed record InspectionCommand(ServiceStatus Status);
+    private sealed record ServiceStateCommand(ServiceStatus Status,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RepairNote = null);
 
     private sealed record AcceptanceResult(string TrackingNumber);
 }

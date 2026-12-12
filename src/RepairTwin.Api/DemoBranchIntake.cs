@@ -7,7 +7,8 @@ namespace RepairTwin.Api;
 
 internal readonly record struct DemoIntakeActor(int CompanyId, int BranchId, string StaffId);
 
-internal sealed record DemoIntakeStatus(ServiceStatus Status, DateTimeOffset ChangedAt);
+internal sealed record DemoIntakeStatus(ServiceStatus Status, DateTimeOffset ChangedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RepairNote = null);
 
 internal sealed record DemoIntakeDetails(string TrackingNumber, int DeviceId, string FaultDescription,
     DateTimeOffset ReceivedAt, ServiceStatus Status, IntakeConditionInput? Condition, IReadOnlyList<DemoIntakeStatus> History,

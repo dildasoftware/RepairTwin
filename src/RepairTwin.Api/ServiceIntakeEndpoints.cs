@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using RepairTwin.Application;
 using RepairTwin.Api.PostgreSql;
 using RepairTwin.Core;
@@ -22,7 +23,7 @@ internal static class ServiceIntakeEndpoints
             requests.MapGet("/queue", ReadQueueAsync).RequireAuthorization(DemoBranchAccess.ReadQueue);
             requests.MapGet("/assigned-queue", ReadAssignedQueueAsync).RequireAuthorization(DemoBranchAccess.ReadAssignedQueue);
             requests.MapGet("/acceptance-outcome", ReadAcceptanceOutcomeAsync).RequireAuthorization(DemoBranchAccess.CreateIntake);
-            requests.MapPatch("/{trackingNumber}", StartInspectionAsync).RequireAuthorization(DemoBranchAccess.StartInspection);
+            requests.MapPatch("/{trackingNumber}", ChangeStateAsync).RequireAuthorization(DemoBranchAccess.EditServiceState);
             requests.MapGet("/{trackingNumber}/audit", FindAuditAsync).RequireAuthorization(DemoBranchAccess.ReadAcceptanceAudit);
         }
     }
@@ -151,21 +152,32 @@ internal static class ServiceIntakeEndpoints
         return Results.Ok(request);
     }
 
-    private static async Task<IResult> StartInspectionAsync(int companyId, int branchId, string trackingNumber,
-        InspectionCommand command, ClaimsPrincipal user, HttpContext http, PostgreSqlDemoBranchIntake intake,
-        CancellationToken cancellationToken)
+    private static async Task<IResult> ChangeStateAsync(int companyId, int branchId, string trackingNumber,
+        ServiceStateCommand command, ClaimsPrincipal user, HttpContext http, IAuthorizationService authorization,
+        PostgreSqlDemoBranchIntake intake, PostgreSqlRepairCompletion repairs, CancellationToken cancellationToken)
     {
+        if (command.Status is not (ServiceStatus.UnderInspection or ServiceStatus.Repaired) ||
+            (command.Status == ServiceStatus.UnderInspection && command.RepairNote is not null) ||
+            (command.Status == ServiceStatus.Repaired && command.RepairNote is null))
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Geçerli bir servis durumu gönderin");
+        }
+        var completingRepair = command.Status == ServiceStatus.Repaired;
+        var permission = completingRepair ? DemoBranchAccess.CompleteRepair : DemoBranchAccess.StartInspection;
+        if (!(await authorization.AuthorizeAsync(user, http, permission)).Succeeded)
+        {
+            return Results.Forbid();
+        }
         if (!http.Request.Headers.TryGetValue("If-Match", out var values))
         {
             return Results.Problem(statusCode: StatusCodes.Status428PreconditionRequired,
-                title: "İnceleme için If-Match başlığı gerekir");
+                title: "Servis durumunu değiştirmek için If-Match gerekir");
         }
 
-        if (values.Count != 1 || !TryParseVersionTag(values[0], out var taggedId, out var expectedVersion) ||
-            command.Status != ServiceStatus.UnderInspection)
+        if (values.Count != 1 || !TryParseVersionTag(values[0], out var taggedId, out var expectedVersion))
         {
             return Results.Problem(statusCode: StatusCodes.Status400BadRequest,
-                title: "İnceleme için geçerli kayıt etiketi ve UnderInspection durumu gerekir");
+                title: "Geçerli bir servis kaydı sürüm etiketi gerekir");
         }
 
         if (!ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id))
@@ -174,6 +186,12 @@ internal static class ServiceIntakeEndpoints
         }
 
         var actor = DemoBranchAccess.Actor(user, companyId, branchId);
+        if (completingRepair)
+        {
+            return await CompleteRepairAsync(actor, id, id == taggedId ? expectedVersion : 0, command.RepairNote, repairs,
+                http.Response, cancellationToken);
+        }
+
         var result = await intake.StartInspectionAsync(actor, id, id == taggedId ? expectedVersion : 0, cancellationToken);
         switch (result)
         {
@@ -187,6 +205,35 @@ internal static class ServiceIntakeEndpoints
             default:
                 return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Servis kaydı bulunamadı");
         }
+    }
+
+    private static async Task<IResult> CompleteRepairAsync(DemoIntakeActor actor, int id, int expectedVersion, string? repairNote,
+        PostgreSqlRepairCompletion repairs, HttpResponse response, CancellationToken cancellationToken)
+    {
+        string note;
+        try
+        {
+            note = ServiceRequest.NormalizeRepairNote(repairNote ?? string.Empty);
+        }
+        catch (ArgumentException error)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Geçerli bir onarım notu yazın", detail: error.Message);
+        }
+
+        var result = await repairs.CompleteAsync(actor, id, expectedVersion, note, cancellationToken);
+        if (result.Version is { } version)
+        {
+            response.Headers.ETag = VersionTag(id, version);
+            return Results.NoContent();
+        }
+
+        return result.Outcome switch
+        {
+            RepairCompletionOutcome.Forbidden => Results.Forbid(),
+            RepairCompletionOutcome.Stale => Results.Problem(statusCode: StatusCodes.Status412PreconditionFailed, title: "Servis kaydı sürümü değişti"),
+            RepairCompletionOutcome.NotReady => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Servis kaydı onarımı tamamlamaya uygun değil"),
+            _ => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Servis kaydı bulunamadı")
+        };
     }
 
     private static string VersionTag(int id, int version) => FormattableString.Invariant($"\"rt-{id}-v{version}\"");
@@ -217,5 +264,5 @@ internal static class ServiceIntakeEndpoints
             : Results.Ok(audit);
     }
 
-    private sealed record InspectionCommand(ServiceStatus Status);
+    private sealed record ServiceStateCommand(ServiceStatus Status, string? RepairNote = null);
 }

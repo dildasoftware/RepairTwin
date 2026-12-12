@@ -165,10 +165,15 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
 
         await using var sql = WithActor(source.CreateCommand("""
             SELECT r.device_id, r.fault_description, r.received_at, r.appearance, r.accessories, r.condition_note,
-                   r.version, i.started_at
+                   r.version, i.started_at, repair.completed_at, repair.repair_note
             FROM repairtwin_e1.service_requests r
             JOIN repairtwin_e1.staff_memberships m USING (company_id, branch_id)
             LEFT JOIN repairtwin_e1.service_request_inspections i USING (company_id, branch_id, request_id)
+            LEFT JOIN LATERAL (
+                SELECT p.completed_at, p.repair_note FROM repairtwin_e1.service_request_repairs p
+                WHERE p.company_id = r.company_id AND p.branch_id = r.branch_id AND p.request_id = r.request_id
+                ORDER BY p.request_version DESC LIMIT 1
+            ) repair ON TRUE
             WHERE r.company_id = $1 AND r.branch_id = $2 AND m.staff_id = $3 AND m.active AND r.request_id = $4
             """), actor);
         sql.Parameters.Add(new NpgsqlParameter { Value = id });
@@ -185,6 +190,10 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
         if (!row.IsDBNull(7))
         {
             history.Add(new DemoIntakeStatus(ServiceStatus.UnderInspection, row.GetFieldValue<DateTimeOffset>(7)));
+        }
+        if (!row.IsDBNull(8))
+        {
+            history.Add(new DemoIntakeStatus(ServiceStatus.Repaired, row.GetFieldValue<DateTimeOffset>(8), row.GetString(9)));
         }
 
         return new DemoIntakeDetails(ServiceRequest.FormatTrackingNumber(id), row.GetInt32(0), row.GetString(1),

@@ -55,11 +55,13 @@ public sealed class ServiceRequest
 
     public void CompleteRepair(string repairNote, DateTimeOffset changedAt)
     {
-        var note = TextField.Required(repairNote, RepairNoteLimit, nameof(repairNote));
+        var note = NormalizeRepairNote(repairNote);
         var required = Status == ServiceStatus.Rework ? ServiceStatus.Rework : ServiceStatus.UnderInspection;
         Advance(required, ServiceStatus.Repaired, changedAt, note);
         RepairNote = note;
     }
+
+    public static string NormalizeRepairNote(string repairNote) => TextField.Required(repairNote, RepairNoteLimit, nameof(repairNote));
 
     public void ReopenForRepair(QualityCheck? check, DateTimeOffset changedAt)
     {

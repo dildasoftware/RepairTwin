@@ -15,6 +15,7 @@ internal sealed class CentralWorkOrderForm : XtraForm
     private static readonly WorkPriority[] Priorities = [WorkPriority.Normal, WorkPriority.High, WorkPriority.Urgent];
     private readonly CentralIntakeClient client;
     private readonly string trackingNumber;
+    private readonly bool planningAllowed;
     private readonly LookUpEdit technician = new() { Dock = DockStyle.Fill, AccessibleName = "Atanacak teknisyen" };
     private readonly ComboBoxEdit priority = new() { Dock = DockStyle.Fill, AccessibleName = "İş emri önceliği" };
     private readonly LabelControl current = new() { Dock = DockStyle.Fill, AutoSizeMode = LabelAutoSizeMode.None };
@@ -26,10 +27,11 @@ internal sealed class CentralWorkOrderForm : XtraForm
     private CentralWorkOrderView? snapshot;
     private bool busy;
 
-    public CentralWorkOrderForm(CentralIntakeClient client, string trackingNumber, int companyId, int branchId)
+    public CentralWorkOrderForm(CentralIntakeClient client, string trackingNumber, int companyId, int branchId, bool planningAllowed)
     {
         this.client = client;
         this.trackingNumber = trackingNumber;
+        this.planningAllowed = planningAllowed;
         Text = $"{trackingNumber} · İş emri planı";
         ClientSize = new Size(625, 322);
         MinimumSize = new Size(580, 345);
@@ -85,6 +87,13 @@ internal sealed class CentralWorkOrderForm : XtraForm
 
     private Task ReloadAsync() => RunAsync(async () =>
     {
+        if (!planningAllowed)
+        {
+            SetSnapshot(await client.ReadWorkOrderAsync(trackingNumber));
+            message.Text = "Kayıtlı iş emri ataması.";
+            return;
+        }
+
         var candidates = client.ListWorkshopTechniciansAsync();
         var workOrder = client.ReadWorkOrderAsync(trackingNumber);
         await Task.WhenAll(candidates, workOrder);
@@ -132,7 +141,7 @@ internal sealed class CentralWorkOrderForm : XtraForm
                 HttpStatusCode.Forbidden => "Bu şubede iş emri planlama yetkiniz yok.",
                 HttpStatusCode.NotFound => "Servis kaydı veya merkezî iş emri bulunamadı.",
                 HttpStatusCode.PreconditionFailed => "İş emri başka bir oturumda değişti. Güncel atamayı görmek için yenileyin.",
-                HttpStatusCode.Conflict => "Teknisyen artık atamaya uygun değil. Listeyi yenileyin.",
+                HttpStatusCode.Conflict => "Güncel durumda atama kaydedilemedi. Servis kaydını ve teknisyen listesini yeniden açın.",
                 _ => "Atama sonucu doğrulanamadı. Güncel iş emrini görmek için yenileyin."
             };
         }
@@ -171,8 +180,8 @@ internal sealed class CentralWorkOrderForm : XtraForm
     private void UpdateActions()
     {
         reload.Enabled = close.Enabled = history.Enabled = !busy;
-        technician.Enabled = priority.Enabled = !busy && snapshot is not null;
-        save.Enabled = !busy && snapshot is not null && technician.EditValue is int && priority.SelectedIndex >= 0;
+        technician.Enabled = priority.Enabled = !busy && planningAllowed && snapshot is not null;
+        save.Enabled = !busy && planningAllowed && snapshot is not null && technician.EditValue is int && priority.SelectedIndex >= 0;
     }
 
     internal static string PriorityText(WorkPriority value) => value switch

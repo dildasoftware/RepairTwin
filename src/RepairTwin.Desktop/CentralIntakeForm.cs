@@ -30,9 +30,11 @@ internal sealed class CentralIntakeForm : XtraForm
     private readonly SimpleButton assignedQueueButton = new() { Dock = DockStyle.Fill, Text = "Bana atananlar" };
     private readonly SimpleButton outcomeButton = new() { Dock = DockStyle.Fill, Text = "Kabul sonucunu bul" };
     private readonly SimpleButton workOrderButton = new() { Dock = DockStyle.Fill, Text = "İş emri" };
+    private readonly SimpleButton completeRepairButton = new() { Dock = DockStyle.Fill, Text = "Onarımı tamamla" };
     private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
     private readonly LabelControl message = Label("");
     private readonly MemoEdit fault = new() { Dock = DockStyle.Fill, AccessibleName = "Arıza açıklaması" };
+    private readonly MemoEdit repairNote = new() { Dock = DockStyle.Fill, AccessibleName = "Son onarım notu" };
     private readonly ListBoxControl history = new() { Dock = DockStyle.Fill, AccessibleName = "Durum geçmişi" };
     private CentralIntakeClient? client;
     private CentralIntakeRecord? snapshot;
@@ -47,6 +49,7 @@ internal sealed class CentralIntakeForm : XtraForm
         AutoScaleMode = AutoScaleMode.Dpi;
         tokenInput.Properties.UseSystemPasswordChar = true;
         fault.Properties.ReadOnly = true;
+        repairNote.Properties.ReadOnly = true;
         message.AccessibleName = "İşlem sonucu";
         scopeLabel.AccessibleName = "Oturum kapsamı";
         recordLabel.AccessibleName = "Kayıt özeti ve durum";
@@ -60,6 +63,7 @@ internal sealed class CentralIntakeForm : XtraForm
         assignedQueueButton.Click += async (_, _) => await OpenQueueAsync(assignedOnly: true);
         outcomeButton.Click += async (_, _) => await OpenOutcomeAsync();
         workOrderButton.Click += (_, _) => OpenWorkOrder();
+        completeRepairButton.Click += async (_, _) => await CompleteRepairAsync();
         trackingInput.EditValueChanged += (_, _) =>
         {
             if (snapshot is not null)
@@ -94,15 +98,17 @@ internal sealed class CentralIntakeForm : XtraForm
 
         var title = Label("Merkezî servis kaydı", bold: true);
         title.Appearance.FontSizeDelta = 7;
-        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Margin = Padding.Empty };
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 1, Margin = Padding.Empty };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 155));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 135));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 128));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
         header.Controls.Add(title, 0, 0);
         header.Controls.Add(outcomeButton, 1, 0);
         header.Controls.Add(workOrderButton, 2, 0);
         header.Controls.Add(assignedQueueButton, 3, 0);
+        header.Controls.Add(completeRepairButton, 4, 0);
         layout.Controls.Add(header, 0, 0);
         layout.Controls.Add(BuildSessionPanel(), 0, 1);
 
@@ -131,7 +137,14 @@ internal sealed class CentralIntakeForm : XtraForm
         details.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         details.Controls.Add(Label("Arıza açıklaması", bold: true), 0, 0);
         details.Controls.Add(Label("Durum geçmişi", bold: true), 1, 0);
-        details.Controls.Add(fault, 0, 1);
+        var notes = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };
+        notes.RowStyles.Add(new RowStyle(SizeType.Percent, 55));
+        notes.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
+        notes.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
+        notes.Controls.Add(fault, 0, 0);
+        notes.Controls.Add(Label("Son onarım notu", bold: true), 0, 1);
+        notes.Controls.Add(repairNote, 0, 2);
+        details.Controls.Add(notes, 0, 1);
         details.Controls.Add(history, 1, 1);
         layout.Controls.Add(details, 0, 5);
         return layout;
@@ -276,11 +289,32 @@ internal sealed class CentralIntakeForm : XtraForm
 
     private void OpenWorkOrder()
     {
-        if (client is { } session && pending is null && snapshot is { } record && WorkOrder.CanPlan(record.Status))
+        if (client is { } session && pending is null && snapshot is { VersionTag: not null } record)
         {
-            using var dialog = new CentralWorkOrderForm(session, record.TrackingNumber, (int)companyInput.Value, (int)branchInput.Value);
+            using var dialog = new CentralWorkOrderForm(session, record.TrackingNumber, (int)companyInput.Value, (int)branchInput.Value,
+                WorkOrder.CanPlan(record.Status));
             dialog.ShowDialog(this);
         }
+    }
+
+    private async Task CompleteRepairAsync()
+    {
+        if (client is not { } session || pending is not null || snapshot is not { Status: ServiceStatus.UnderInspection, VersionTag: not null } record)
+        {
+            return;
+        }
+
+        using var dialog = new CentralRepairForm(record.TrackingNumber);
+        if (dialog.ShowDialog(this) != DialogResult.OK || !ReferenceEquals(client, session))
+        {
+            return;
+        }
+
+        await LoadAsync(async (active, token) =>
+        {
+            await active.CompleteRepairAsync(record, dialog.RepairNote, token);
+            return await active.FindAsync(record.TrackingNumber, token);
+        }, "Onarım tamamlandı.");
     }
 
     private async Task LoadAsync(Func<CentralIntakeClient, CancellationToken, Task<CentralIntakeRecord>> load, string successMessage,
@@ -311,10 +345,10 @@ internal sealed class CentralIntakeForm : XtraForm
             SetMessage(error.StatusCode switch
             {
                 HttpStatusCode.Unauthorized => "Oturum anahtarı reddedildi. Oturumu kapatıp geçerli bir anahtarla tekrar bağlanın.",
-                HttpStatusCode.Forbidden => "Bu şubede işlemi yapma yetkiniz yok.",
+                HttpStatusCode.Forbidden => "Bu işlem için yetkiniz veya geçerli atamanız yok.",
                 HttpStatusCode.NotFound => "Bu şubede belirtilen takip numarası bulunamadı.",
                 HttpStatusCode.PreconditionFailed or HttpStatusCode.Conflict =>
-                    "Kayıt değişti veya incelemeye alınamıyor. Güncel durumu görmek için kaydı yeniden yükleyin.",
+                    "Kayıt değişti veya seçilen işlem mevcut durumda yapılamıyor. Güncel kaydı yeniden yükleyin.",
                 HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout =>
                     "Sunucu yanıtı zaman aşımına uğradı. Kaydı yeniden yükleyin.",
                 _ => "Sunucu işlemi tamamlanamadı. Bağlantıyı kontrol edip kaydı yeniden yükleyin."
@@ -357,6 +391,7 @@ internal sealed class CentralIntakeForm : XtraForm
         snapshot = record;
         recordLabel.Text = $"{record.TrackingNumber}  ·  Cihaz #{record.DeviceId}  ·  {StatusLabel(record.Status)}";
         fault.Text = record.FaultDescription;
+        repairNote.Text = record.History.LastOrDefault(item => item.RepairNote is not null)?.RepairNote ?? "";
         foreach (var entry in record.History)
         {
             history.Items.Add($"{entry.ChangedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", Turkish)}  ·  {StatusLabel(entry.Status)}");
@@ -368,6 +403,7 @@ internal sealed class CentralIntakeForm : XtraForm
         snapshot = null;
         recordLabel.Text = "Henüz kayıt yüklenmedi";
         fault.Text = "";
+        repairNote.Text = "";
         history.Items.Clear();
         UpdateActions();
     }
@@ -388,7 +424,8 @@ internal sealed class CentralIntakeForm : XtraForm
         queueButton.Enabled = available;
         assignedQueueButton.Enabled = available;
         outcomeButton.Enabled = available;
-        workOrderButton.Enabled = available && snapshot is { VersionTag: not null } record && WorkOrder.CanPlan(record.Status);
+        workOrderButton.Enabled = available && snapshot?.VersionTag is not null;
+        completeRepairButton.Enabled = available && snapshot is { Status: ServiceStatus.UnderInspection, VersionTag: not null };
         inspectButton.Enabled = available && snapshot is { Status: ServiceStatus.Received, VersionTag: { IsWeak: false } tag } && tag.Tag != "*";
     }
 

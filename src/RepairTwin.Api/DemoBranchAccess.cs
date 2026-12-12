@@ -10,6 +10,8 @@ internal static class DemoBranchAccess
     public const string PolicyName = "E1BranchIntake";
     public const string CreateIntake = "intake.create";
     public const string StartInspection = "intake.inspect";
+    public const string CompleteRepair = "intake.repair.complete";
+    public const string EditServiceState = "E2EditServiceState";
     public const string ReadAcceptanceAudit = "intake.audit.read";
     public const string ReadQueue = "intake.queue.read";
     public const string PlanWorkOrder = "work_order.plan";
