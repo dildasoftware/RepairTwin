@@ -21,7 +21,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         "branch_role_permissions", "staff_membership_roles", "service_requests", "service_request_acceptance_audit",
         "service_request_idempotency", "service_request_inspections", "warehouses", "branch_technicians",
         "work_order_assignments", "work_order_assignment_events", "service_request_repairs",
-        "service_quality_checks", "service_quality_check_items", "service_request_deliveries"
+        "service_quality_checks", "service_quality_check_items", "service_request_deliveries", "service_request_reworks"
     ];
 
     [PostgreSqlBackupFact]

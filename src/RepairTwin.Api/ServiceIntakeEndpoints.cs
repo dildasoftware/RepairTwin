@@ -154,7 +154,7 @@ internal static class ServiceIntakeEndpoints
 
     private static async Task<IResult> ChangeStateAsync(int companyId, int branchId, string trackingNumber,
         ServiceStateCommand command, ClaimsPrincipal user, HttpContext http, IAuthorizationService authorization,
-        PostgreSqlDemoBranchIntake intake, PostgreSqlRepairCompletion repairs, PostgreSqlServiceDelivery delivery,
+        PostgreSqlDemoBranchIntake intake, PostgreSqlRepairCompletion repairs, PostgreSqlQualityDisposition disposition,
         CancellationToken cancellationToken)
     {
         var permission = command.Status switch
@@ -162,6 +162,7 @@ internal static class ServiceIntakeEndpoints
             ServiceStatus.UnderInspection when command.RepairNote is null => DemoBranchAccess.StartInspection,
             ServiceStatus.Repaired when command.RepairNote is not null => DemoBranchAccess.CompleteRepair,
             ServiceStatus.Delivered when command.RepairNote is null => DemoBranchAccess.Deliver,
+            ServiceStatus.Rework when command.RepairNote is null => DemoBranchAccess.ReturnForRepair,
             _ => null
         };
         if (permission is null)
@@ -195,9 +196,10 @@ internal static class ServiceIntakeEndpoints
         {
             return await CompleteRepairAsync(actor, id, version, command.RepairNote, repairs, http.Response, cancellationToken);
         }
-        if (command.Status == ServiceStatus.Delivered)
+        if (command.Status is ServiceStatus.Delivered or ServiceStatus.Rework)
         {
-            return await DeliverAsync(actor, id, version, delivery, http.Response, cancellationToken);
+            return await ApplyQualityDispositionAsync(actor, id, version, command.Status == ServiceStatus.Delivered, disposition,
+                http.Response, cancellationToken);
         }
 
         var result = await intake.StartInspectionAsync(actor, id, version, cancellationToken);
@@ -215,10 +217,10 @@ internal static class ServiceIntakeEndpoints
         }
     }
 
-    private static async Task<IResult> DeliverAsync(DemoIntakeActor actor, int id, int expectedVersion,
-        PostgreSqlServiceDelivery delivery, HttpResponse response, CancellationToken cancellationToken)
+    private static async Task<IResult> ApplyQualityDispositionAsync(DemoIntakeActor actor, int id, int expectedVersion, bool deliver,
+        PostgreSqlQualityDisposition disposition, HttpResponse response, CancellationToken cancellationToken)
     {
-        var result = await delivery.DeliverAsync(actor, id, expectedVersion, cancellationToken);
+        var result = await disposition.ApplyAsync(actor, id, expectedVersion, deliver, cancellationToken);
         if (result.Version is int version)
         {
             response.Headers.ETag = VersionTag(id, version);
@@ -227,10 +229,12 @@ internal static class ServiceIntakeEndpoints
 
         return result.Outcome switch
         {
-            ServiceDeliveryOutcome.Forbidden => Results.Forbid(),
-            ServiceDeliveryOutcome.Stale => Results.Problem(statusCode: StatusCodes.Status412PreconditionFailed, title: "Servis kaydı sürümü değişti"),
-            ServiceDeliveryOutcome.QualityRequired => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Teslim için son onarımın kalite kontrolü başarılı olmalıdır"),
-            ServiceDeliveryOutcome.AlreadyDelivered => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Servis kaydı önceden teslim edildi"),
+            QualityDispositionOutcome.Forbidden => Results.Forbid(),
+            QualityDispositionOutcome.Stale => Results.Problem(statusCode: StatusCodes.Status412PreconditionFailed, title: "Servis kaydı sürümü değişti"),
+            QualityDispositionOutcome.QualityRequired => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: deliver
+                ? "Teslim için son onarımın kalite kontrolü başarılı olmalıdır"
+                : "Atölyeye dönüş için son onarımın kalite kontrolü başarısız olmalıdır"),
+            QualityDispositionOutcome.AlreadyDelivered => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Servis kaydı önceden teslim edildi"),
             _ => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Servis kaydı bulunamadı")
         };
     }

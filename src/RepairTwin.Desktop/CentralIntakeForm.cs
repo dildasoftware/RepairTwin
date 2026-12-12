@@ -66,8 +66,9 @@ internal sealed class CentralIntakeForm : XtraForm
         outcomeButton.Click += async (_, _) => await OpenOutcomeAsync();
         workOrderButton.Click += (_, _) => OpenWorkOrder();
         completeRepairButton.Click += async (_, _) => await CompleteRepairAsync();
-        qualityButton.Click += (_, _) => OpenQuality();
+        qualityButton.Click += async (_, _) => await OpenQualityAsync();
         deliverButton.Click += async (_, _) => await OpenDeliveryAsync();
+        history.SelectedIndexChanged += (_, _) => ShowSelectedRepairNote();
         trackingInput.EditValueChanged += (_, _) =>
         {
             if (snapshot is not null)
@@ -153,7 +154,7 @@ internal sealed class CentralIntakeForm : XtraForm
         notes.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
         notes.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
         notes.Controls.Add(fault, 0, 0);
-        notes.Controls.Add(Label("Son onarım notu", bold: true), 0, 1);
+        notes.Controls.Add(Label("Onarım notu", bold: true), 0, 1);
         notes.Controls.Add(repairNote, 0, 2);
         details.Controls.Add(notes, 0, 1);
         details.Controls.Add(history, 1, 1);
@@ -310,7 +311,8 @@ internal sealed class CentralIntakeForm : XtraForm
 
     private async Task CompleteRepairAsync()
     {
-        if (client is not { } session || pending is not null || snapshot is not { Status: ServiceStatus.UnderInspection, VersionTag: not null } record)
+        if (client is not { } session || pending is not null ||
+            snapshot is not { Status: ServiceStatus.UnderInspection or ServiceStatus.Rework, VersionTag: not null } record)
         {
             return;
         }
@@ -328,13 +330,17 @@ internal sealed class CentralIntakeForm : XtraForm
         }, "Onarım tamamlandı.");
     }
 
-    private void OpenQuality()
+    private async Task OpenQualityAsync()
     {
         if (client is { } session && pending is null &&
-            snapshot is { Status: ServiceStatus.Repaired or ServiceStatus.Delivered, VersionTag: not null } record)
+            snapshot is { Status: ServiceStatus.Repaired or ServiceStatus.Rework or ServiceStatus.Delivered, VersionTag: not null } record)
         {
-            using var dialog = new CentralQualityForm(session, record.TrackingNumber);
-            dialog.ShowDialog(this);
+            using var dialog = new CentralQualityForm(session, record);
+            if (dialog.ShowDialog(this) == DialogResult.Retry && ReferenceEquals(client, session))
+            {
+                await LoadAsync((active, token) => active.FindAsync(record.TrackingNumber, token), "Kayıt yüklendi.",
+                    $"Atölyeye dönüş kaydedildi · {record.TrackingNumber}.");
+            }
         }
     }
 
@@ -425,11 +431,24 @@ internal sealed class CentralIntakeForm : XtraForm
         snapshot = record;
         recordLabel.Text = $"{record.TrackingNumber}  ·  Cihaz #{record.DeviceId}  ·  {StatusLabel(record.Status)}";
         fault.Text = record.FaultDescription;
-        repairNote.Text = record.History.LastOrDefault(item => item.RepairNote is not null)?.RepairNote ?? "";
         foreach (var entry in record.History)
         {
             history.Items.Add($"{entry.ChangedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", Turkish)}  ·  {StatusLabel(entry.Status)}");
         }
+        ShowSelectedRepairNote();
+    }
+
+    private void ShowSelectedRepairNote()
+    {
+        if (snapshot is not { } record)
+        {
+            repairNote.Text = "";
+            return;
+        }
+
+        var index = history.SelectedIndex;
+        var selected = index >= 0 && index < record.History.Count ? record.History[index].RepairNote : null;
+        repairNote.Text = selected ?? record.History.LastOrDefault(item => item.RepairNote is not null)?.RepairNote ?? "";
     }
 
     private void ClearSnapshot()
@@ -459,8 +478,8 @@ internal sealed class CentralIntakeForm : XtraForm
         assignedQueueButton.Enabled = available;
         outcomeButton.Enabled = available;
         workOrderButton.Enabled = available && snapshot?.VersionTag is not null;
-        completeRepairButton.Enabled = available && snapshot is { Status: ServiceStatus.UnderInspection, VersionTag: not null };
-        qualityButton.Enabled = available && snapshot is { Status: ServiceStatus.Repaired or ServiceStatus.Delivered, VersionTag: not null };
+        completeRepairButton.Enabled = available && snapshot is { Status: ServiceStatus.UnderInspection or ServiceStatus.Rework, VersionTag: not null };
+        qualityButton.Enabled = available && snapshot is { Status: ServiceStatus.Repaired or ServiceStatus.Rework or ServiceStatus.Delivered, VersionTag: not null };
         deliverButton.Enabled = available && snapshot is { Status: ServiceStatus.Repaired, VersionTag: not null };
         inspectButton.Enabled = available && snapshot is { Status: ServiceStatus.Received, VersionTag: { IsWeak: false } tag } && tag.Tag != "*";
     }

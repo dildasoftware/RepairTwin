@@ -144,6 +144,8 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E2 merkezî okuma ve inceleme.** Ayrı WinForms pilotu aynı kabulü iki personel oturumunda açabilir. İşlem yetkisi API’de doğrulanır. Masaüstü PostgreSQL kaydından aldığı sürüm etiketini kullanır ve eski kopya sunucuda reddedildiğinde yeniden sorgulama ister. [Pilot testleri](tests/RepairTwin.Tests/CentralIntakeClientTests.cs)
 
+**E2 merkezî yeniden onarım ve teslim.** Bir kalite bulgusu, aynı takip numarası altında atölyeye dönüşü ve yeni onarım girişini tetikler. Yeni onarıma ait başarılı kontrol teslimi açar. Ayrı kayıtlar iş emri sürümünü, kararları ve notları izlenebilir tutar. [Akış testleri](tests/RepairTwin.Tests/PostgreSqlReworkTests.cs)
+
 ### Aşama kapılarında doğrulama
 
 - **Sürekli regresyon.** Core kuralları, SQLite entegrasyonu, sağlayıcıya özgü PostgreSQL entegrasyonu, API yetki ve idempotensi testleri ile Windows kiosk/masaüstü manuel senaryoları ayrı sonuç gösterir. Temel test koşulları geçmeden aynı aşamaya yeni özellik eklenmez.
