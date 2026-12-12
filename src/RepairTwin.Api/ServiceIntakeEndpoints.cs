@@ -19,9 +19,25 @@ internal static class ServiceIntakeEndpoints
         if (usePostgres)
         {
             requests.MapPost("/idempotent", RegisterWithKeyAsync).RequireAuthorization(DemoBranchAccess.CreateIntake);
+            requests.MapGet("/queue", ReadQueueAsync).RequireAuthorization(DemoBranchAccess.ReadQueue);
             requests.MapPatch("/{trackingNumber}", StartInspectionAsync).RequireAuthorization(DemoBranchAccess.StartInspection);
             requests.MapGet("/{trackingNumber}/audit", FindAuditAsync).RequireAuthorization(DemoBranchAccess.ReadAcceptanceAudit);
         }
+    }
+
+    private static async Task<IResult> ReadQueueAsync(int companyId, int branchId, int? limit, DateTimeOffset? beforeReceivedAt,
+        int? beforeId, ClaimsPrincipal user, PostgreSqlIntakeQueue queue, CancellationToken cancellationToken)
+    {
+        if (limit is < 1 or > 50 || beforeReceivedAt.HasValue != beforeId.HasValue || beforeId is <= 0)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest,
+                title: "Geçerli bir sayfa boyutu ve birlikte verilen tarih ile kayıt numarası gerekir");
+        }
+
+        var actor = DemoBranchAccess.Actor(user, companyId, branchId);
+        var cursor = beforeReceivedAt is { } time && beforeId is { } id ? new IntakeQueueCursor(time, id) : null;
+        var result = await queue.ReadAsync(actor, limit ?? 20, cursor, cancellationToken);
+        return result is null ? Results.Forbid() : Results.Ok(result);
     }
 
     private static Task<IResult> RegisterAsync(int companyId, int branchId, RegisterServiceRequest command,

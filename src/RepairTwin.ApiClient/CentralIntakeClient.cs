@@ -77,6 +77,24 @@ public sealed class CentralIntakeClient : IDisposable
         return new CentralIntakeSubmission(sessionId, new RegisterServiceRequest(validated.DeviceId, validated.FaultDescription, condition));
     }
 
+    public async Task<IntakeQueuePage> ReadQueueAsync(IntakeQueueCursor? cursor = null, int limit = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var route = FormattableString.Invariant($"{requestsPath}queue?limit={limit}");
+        if (cursor is not null)
+        {
+            var time = Uri.EscapeDataString(FormattableString.Invariant($"{cursor.ReceivedAt:O}"));
+            route += FormattableString.Invariant($"&beforeReceivedAt={time}&beforeId={cursor.RequestId}");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, route);
+        request.Headers.Authorization = authorization;
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var page = await response.Content.ReadFromJsonAsync<IntakeQueuePage>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        return page is { Items: not null } ? page : throw new InvalidDataException("İş kuyruğu sunucudan okunamadı.");
+    }
+
     public async Task<string> SubmitAcceptanceAsync(CentralIntakeSubmission submission, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(submission);

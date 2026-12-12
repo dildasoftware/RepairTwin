@@ -16,5 +16,6 @@
     <EmbeddedResource Include="PostgreSql/004_intake_idempotency.sql" />
     <EmbeddedResource Include="PostgreSql/005_inspection_version.sql" />
     <EmbeddedResource Include="PostgreSql/006_branch_warehouses.sql" />
+    <EmbeddedResource Include="PostgreSql/007_branch_intake_queue.sql" />
   </ItemGroup>
 </Project>
