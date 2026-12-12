@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../RepairTwin.Application/RepairTwin.Application.csproj" />
     <ProjectReference Include="../RepairTwin.Core/RepairTwin.Core.csproj" />
   </ItemGroup>
 </Project>

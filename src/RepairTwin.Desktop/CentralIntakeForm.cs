@@ -22,6 +22,10 @@ internal sealed class CentralIntakeForm : XtraForm
     private readonly TextEdit trackingInput = new() { Dock = DockStyle.Fill, AccessibleName = "Takip numarası" };
     private readonly SimpleButton findButton = new() { Dock = DockStyle.Fill, Text = "Kaydı getir" };
     private readonly SimpleButton inspectButton = new() { Dock = DockStyle.Fill, Text = "İncelemeye al" };
+    private readonly SimpleButton acceptanceButton = new()
+    {
+        Name = "centralAcceptanceButton", Dock = DockStyle.Fill, Text = "Yeni kabul", AccessibleName = "Yeni merkezî servis kabulü"
+    };
     private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
     private readonly LabelControl message = Label("");
     private readonly MemoEdit fault = new() { Dock = DockStyle.Fill, AccessibleName = "Arıza açıklaması" };
@@ -47,6 +51,7 @@ internal sealed class CentralIntakeForm : XtraForm
         sessionButton.Click += (_, _) => ToggleSession();
         findButton.Click += async (_, _) => await FindAsync();
         inspectButton.Click += async (_, _) => await InspectAsync();
+        acceptanceButton.Click += async (_, _) => await OpenAcceptanceAsync();
         trackingInput.EditValueChanged += (_, _) =>
         {
             if (snapshot is not null)
@@ -84,16 +89,18 @@ internal sealed class CentralIntakeForm : XtraForm
         layout.Controls.Add(title, 0, 0);
         layout.Controls.Add(BuildSessionPanel(), 0, 1);
 
-        var lookup = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2, Margin = new Padding(0, 8, 0, 0) };
+        var lookup = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 2, Margin = new Padding(0, 8, 0, 0) };
         lookup.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         lookup.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 118));
         lookup.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 132));
+        lookup.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         lookup.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
         lookup.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
         lookup.Controls.Add(Label("Takip numarası"), 0, 0);
         lookup.Controls.Add(trackingInput, 0, 1);
         lookup.Controls.Add(findButton, 1, 1);
         lookup.Controls.Add(inspectButton, 2, 1);
+        lookup.Controls.Add(acceptanceButton, 3, 1);
         layout.Controls.Add(lookup, 0, 2);
         layout.Controls.Add(recordLabel, 0, 3);
         layout.Controls.Add(message, 0, 4);
@@ -200,7 +207,26 @@ internal sealed class CentralIntakeForm : XtraForm
         }, "Kayıt incelemeye alındı.");
     }
 
-    private async Task LoadAsync(Func<CentralIntakeClient, CancellationToken, Task<CentralIntakeRecord>> load, string successMessage)
+    private async Task OpenAcceptanceAsync()
+    {
+        if (client is not { } session || pending is not null)
+        {
+            return;
+        }
+
+        using var dialog = new CentralAcceptanceForm(session, (int)companyInput.Value, (int)branchInput.Value);
+        if (dialog.ShowDialog(this) != DialogResult.OK || dialog.TrackingNumber is not { } trackingNumber ||
+            !ReferenceEquals(client, session))
+        {
+            return;
+        }
+
+        trackingInput.Text = trackingNumber;
+        await LoadAsync((active, token) => active.FindAsync(trackingNumber, token), "Kayıt yüklendi.", trackingNumber);
+    }
+
+    private async Task LoadAsync(Func<CentralIntakeClient, CancellationToken, Task<CentralIntakeRecord>> load, string successMessage,
+        string? acceptedTrackingNumber = null)
     {
         if (client is not { } session || pending is not null)
         {
@@ -210,21 +236,21 @@ internal sealed class CentralIntakeForm : XtraForm
         using var operation = new CancellationTokenSource();
         pending = operation;
         ClearSnapshot();
-        message.Text = "Sunucudan yanıt bekleniyor…";
+        SetMessage("Sunucudan yanıt bekleniyor…");
         try
         {
             var record = await load(session, operation.Token);
             if (IsCurrent(operation))
             {
                 ShowRecord(record);
-                message.Text = record.Status == ServiceStatus.Received && record.VersionTag is null
+                SetMessage(record.Status == ServiceStatus.Received && record.VersionTag is null
                     ? "Kayıt sürümü alınamadı. İnceleme için PostgreSQL pilot API’sini kullanın."
-                    : successMessage;
+                    : successMessage);
             }
         }
         catch (HttpRequestException error) when (IsCurrent(operation))
         {
-            message.Text = error.StatusCode switch
+            SetMessage(error.StatusCode switch
             {
                 HttpStatusCode.Unauthorized => "Oturum anahtarı reddedildi. Oturumu kapatıp geçerli bir anahtarla tekrar bağlanın.",
                 HttpStatusCode.Forbidden => "Bu şubede işlemi yapma yetkiniz yok.",
@@ -234,18 +260,18 @@ internal sealed class CentralIntakeForm : XtraForm
                 HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout =>
                     "Sunucu yanıtı zaman aşımına uğradı. Kaydı yeniden yükleyin.",
                 _ => "Sunucu işlemi tamamlanamadı. Bağlantıyı kontrol edip kaydı yeniden yükleyin."
-            };
+            });
         }
         catch (OperationCanceledException) when (IsCurrent(operation))
         {
-            message.Text = "Sunucu yanıtı zaman aşımına uğradı. Kaydı yeniden yükleyin.";
+            SetMessage("Sunucu yanıtı zaman aşımına uğradı. Kaydı yeniden yükleyin.");
         }
-        catch (Exception error) when (IsCurrent(operation) && error is InvalidOperationException or JsonException or ArgumentException)
+        catch (Exception error) when (IsCurrent(operation) && IsResponseError(error))
         {
-            message.Text = "Sunucudan geçerli kayıt veya sürüm bilgisi alınamadı. Kaydı yeniden yükleyin.";
+            SetMessage("Sunucudan geçerli kayıt veya sürüm bilgisi alınamadı. Kaydı yeniden yükleyin.");
         }
         catch (Exception error) when (!IsCurrent(operation) &&
-            error is HttpRequestException or OperationCanceledException or InvalidOperationException or JsonException or ArgumentException)
+            (error is HttpRequestException or OperationCanceledException || IsResponseError(error)))
         {
             // A closed session can no longer change this form or a replacement session.
         }
@@ -257,9 +283,16 @@ internal sealed class CentralIntakeForm : XtraForm
                 UpdateActions();
             }
         }
+
+        void SetMessage(string text) => message.Text = acceptedTrackingNumber is null
+            ? text
+            : $"Kabul kaydedildi · {acceptedTrackingNumber}. {text}";
     }
 
     private bool IsCurrent(CancellationTokenSource operation) => ReferenceEquals(pending, operation);
+
+    private static bool IsResponseError(Exception error) =>
+        error is InvalidOperationException or JsonException or ArgumentException or IOException or NotSupportedException or FormatException;
 
     private void ShowRecord(CentralIntakeRecord record)
     {
@@ -293,6 +326,7 @@ internal sealed class CentralIntakeForm : XtraForm
         var available = connected && pending is null;
         trackingInput.Enabled = available;
         findButton.Enabled = available;
+        acceptanceButton.Enabled = available;
         inspectButton.Enabled = available && snapshot is { Status: ServiceStatus.Received, VersionTag: { IsWeak: false } tag } && tag.Tag != "*";
     }
 
