@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Npgsql;
 using RepairTwin.Api;
 using Xunit;
@@ -11,6 +12,7 @@ public sealed class PostgreSqlIntakeIdempotencyTests
 {
     private const string BranchOne = "/api/companies/1/branches/1/service-requests";
     private const string BranchTwo = "/api/companies/1/branches/2/service-requests";
+    private const string StrictBranchOne = BranchOne + "/idempotent";
 
     [PostgreSqlFact]
     public async Task ConcurrentDuplicatesShareOneAcceptanceAndAuditEvenAfterRestart()
@@ -99,14 +101,75 @@ public sealed class PostgreSqlIntakeIdempotencyTests
         Assert.Equal((3L, 3L, 3L), await CountsAsync(database));
     }
 
+    [PostgreSqlFact]
+    public async Task StrictRegistrationRequiresAKeyAndSharesTheLegacyLedgerAcrossRestart()
+    {
+        const string key = "admission:strict";
+        const string fault = "Ekran açılmıyor";
+        var expected = Created(BranchOne, "RT-000001");
+        await using var database = await PostgreSqlTestDatabase.CreateAsync();
+        var (firstApp, firstLogins) = await ServiceIntakeDemo.CreateAsync(database.ConnectionString);
+        await using (firstApp)
+        {
+            await firstApp.StartAsync();
+            var address = Assert.Single(firstApp.Urls);
+            using var staff = Client(address, firstLogins, "e1-staff-1-1");
+            using var auditor = Client(address, firstLogins, "e1-auditor-1-1");
+            using var otherBranch = Client(address, firstLogins, "e1-staff-1-2");
+
+            Assert.Equal((HttpStatusCode.BadRequest, null), await PostAsync(staff, StrictBranchOne, null, fault));
+            Assert.Equal((HttpStatusCode.BadRequest, null), await PostAsync(staff, StrictBranchOne, "invalid,key", fault));
+            Assert.Equal((HttpStatusCode.Forbidden, null), await PostAsync(auditor, StrictBranchOne, key, fault));
+            Assert.Equal((HttpStatusCode.Forbidden, null), await PostAsync(otherBranch, StrictBranchOne, key, fault));
+            Assert.Equal((0L, 0L, 0L), await CountsAsync(database));
+
+            Assert.Equal(expected, await PostAsync(staff, StrictBranchOne, key, fault));
+            Assert.Equal(expected, await PostAsync(staff, BranchOne, key, fault));
+            Assert.Equal((1L, 1L, 1L), await CountsAsync(database));
+            await firstApp.StopAsync();
+        }
+
+        var (restarted, logins) = await ServiceIntakeDemo.CreateAsync(database.ConnectionString);
+        await using var server = restarted;
+        await server.StartAsync();
+        using var restartedStaff = Client(Assert.Single(server.Urls), logins, "e1-staff-1-1");
+        Assert.Equal(expected, await PostAsync(restartedStaff, StrictBranchOne, key, fault));
+        Assert.Equal((HttpStatusCode.Conflict, null), await PostAsync(restartedStaff, StrictBranchOne, key, "Cihaz ısınıyor"));
+        var record = await restartedStaff.GetFromJsonAsync<JsonElement>(expected.Location!);
+        Assert.Equal("RT-000001", record.GetProperty("trackingNumber").GetString());
+        Assert.Equal(fault, record.GetProperty("faultDescription").GetString());
+        Assert.Equal((1L, 1L, 1L), await CountsAsync(database));
+    }
+
+    [Fact]
+    public async Task SqliteRejectsStrictRegistrationWithoutCreatingAnAcceptance()
+    {
+        var (app, logins) = await ServiceIntakeDemo.CreateAsync();
+        await using var server = app;
+        await server.StartAsync();
+        using var staff = Client(Assert.Single(server.Urls), logins, "e1-staff-1-1");
+        var expected = Created(BranchOne, "RT-000001");
+        const string fault = "Sentetik arıza";
+
+        Assert.Equal((HttpStatusCode.MethodNotAllowed, null), await PostAsync(staff, StrictBranchOne, "sqlite:strict", fault));
+        using var before = await staff.GetAsync(expected.Location);
+        Assert.Equal(HttpStatusCode.NotFound, before.StatusCode);
+        Assert.Equal(expected, await PostAsync(staff, BranchOne, null, fault));
+        using var after = await staff.GetAsync(expected.Location);
+        Assert.Equal(HttpStatusCode.OK, after.StatusCode);
+    }
+
     private static (HttpStatusCode Status, string? Location) Created(string path, string trackingNumber) =>
         (HttpStatusCode.Created, $"{path}/{trackingNumber}");
 
-    private static async Task<(HttpStatusCode Status, string? Location)> PostAsync(HttpClient client, string path, string key,
+    private static async Task<(HttpStatusCode Status, string? Location)> PostAsync(HttpClient client, string path, string? key,
         string faultDescription, int deviceId = 1)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(new { deviceId, faultDescription }) };
-        Assert.True(request.Headers.TryAddWithoutValidation("Idempotency-Key", key));
+        if (key is not null)
+        {
+            Assert.True(request.Headers.TryAddWithoutValidation("Idempotency-Key", key));
+        }
         using var response = await client.SendAsync(request);
         return (response.StatusCode, response.Headers.Location?.OriginalString);
     }
