@@ -5,7 +5,7 @@ using RepairTwin.Core;
 
 namespace RepairTwin.Api.PostgreSql;
 
-internal enum WorkOrderPlanOutcome { Saved, MissingRequest, MissingTechnician, Stale }
+internal enum WorkOrderPlanOutcome { Saved, MissingRequest, MissingTechnician, Stale, RepairCompleted }
 
 internal sealed record WorkOrderPlanResult(WorkOrderPlanOutcome Outcome, CentralWorkOrder? Order = null);
 
@@ -109,14 +109,23 @@ internal sealed class PostgreSqlWorkOrderPlans(NpgsqlDataSource source, TimeProv
         }
 
         await using var revision = WithBranch(new NpgsqlCommand("""
-            SELECT revision FROM repairtwin_e1.work_order_assignments
-            WHERE company_id = $1 AND branch_id = $2 AND request_id = $3
+            SELECT COALESCE((SELECT revision FROM repairtwin_e1.work_order_assignments
+                    WHERE company_id = $1 AND branch_id = $2 AND request_id = $3), 0),
+                EXISTS (SELECT 1 FROM repairtwin_e1.service_request_repairs
+                    WHERE company_id = $1 AND branch_id = $2 AND request_id = $3)
             """, connection, transaction), actor);
         revision.Parameters.Add(new NpgsqlParameter { Value = requestId });
-        var currentRevision = (int?)await revision.ExecuteScalarAsync(cancellationToken) ?? 0;
-        if (currentRevision != expectedRevision)
+        await using (var row = await revision.ExecuteReaderAsync(cancellationToken))
         {
-            return new WorkOrderPlanResult(WorkOrderPlanOutcome.Stale);
+            await row.ReadAsync(cancellationToken);
+            if (row.GetBoolean(1))
+            {
+                return new WorkOrderPlanResult(WorkOrderPlanOutcome.RepairCompleted);
+            }
+            if (row.GetInt32(0) != expectedRevision)
+            {
+                return new WorkOrderPlanResult(WorkOrderPlanOutcome.Stale);
+            }
         }
 
         await using var technician = WithBranch(new NpgsqlCommand("""

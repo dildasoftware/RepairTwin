@@ -14,13 +14,16 @@ internal sealed class PostgreSqlIntakeQueue(NpgsqlDataSource source)
             WITH permission AS (
                 SELECT repairtwin_e1.has_branch_permission($1, $2, $3, $4) AS allowed
             )
-            SELECT permission.allowed, page.request_id, page.device_id, page.received_at, page.under_inspection, page.priority
+            SELECT permission.allowed, page.request_id, page.device_id, page.received_at, page.under_inspection, page.priority, page.repaired
             FROM permission
             LEFT JOIN LATERAL (
                 SELECT r.request_id, r.device_id, r.received_at, EXISTS (
                     SELECT 1 FROM repairtwin_e1.service_request_inspections i
                     WHERE i.company_id = r.company_id AND i.branch_id = r.branch_id AND i.request_id = r.request_id
-                ) AS under_inspection, w.priority
+                ) AS under_inspection, w.priority, EXISTS (
+                    SELECT 1 FROM repairtwin_e1.service_request_repairs p
+                    WHERE p.company_id = r.company_id AND p.branch_id = r.branch_id AND p.request_id = r.request_id
+                ) AS repaired
                 FROM repairtwin_e1.service_requests r
                 LEFT JOIN repairtwin_e1.work_order_assignments w
                     ON $8 AND w.company_id = r.company_id AND w.branch_id = r.branch_id AND w.request_id = r.request_id
@@ -64,7 +67,8 @@ internal sealed class PostgreSqlIntakeQueue(NpgsqlDataSource source)
             }
 
             lastId = reader.GetInt32(1);
-            var status = reader.GetBoolean(4) ? ServiceStatus.UnderInspection : ServiceStatus.Received;
+            var status = reader.GetBoolean(6) ? ServiceStatus.Repaired :
+                reader.GetBoolean(4) ? ServiceStatus.UnderInspection : ServiceStatus.Received;
             var priority = reader.IsDBNull(5) ? (WorkPriority?)null : (WorkPriority)reader.GetInt32(5);
             items.Add(new IntakeQueueItem(ServiceRequest.FormatTrackingNumber(lastId), reader.GetInt32(2),
                 reader.GetFieldValue<DateTimeOffset>(3), status, priority));

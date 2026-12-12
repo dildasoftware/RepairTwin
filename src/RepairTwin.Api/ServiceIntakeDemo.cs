@@ -42,6 +42,11 @@ public static class ServiceIntakeDemo
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.CreateIntake)));
             authorization.AddPolicy(DemoBranchAccess.StartInspection, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.StartInspection)));
+            authorization.AddPolicy(DemoBranchAccess.CompleteRepair, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.CompleteRepair)));
+            authorization.AddPolicy(DemoBranchAccess.EditServiceState, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(async context => await DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.StartInspection) ||
+                    await DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.CompleteRepair)));
             authorization.AddPolicy(DemoBranchAccess.ReadAcceptanceAudit, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadAcceptanceAudit)));
             authorization.AddPolicy(DemoBranchAccess.ReadQueue, policy => policy.RequireAuthenticatedUser()
@@ -57,6 +62,7 @@ public static class ServiceIntakeDemo
             builder.Services.AddScoped<PostgreSqlIntakeQueue>();
             builder.Services.AddScoped<PostgreSqlWorkshop>();
             builder.Services.AddScoped<PostgreSqlWorkOrderPlans>();
+            builder.Services.AddScoped<PostgreSqlRepairCompletion>();
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
         else
