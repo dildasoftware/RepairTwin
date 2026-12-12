@@ -99,6 +99,8 @@ internal static class WorkOrderPlanEndpoints
                     title: "Seçilen teknisyen bu şubede atamaya uygun değil"),
                 WorkOrderPlanOutcome.RepairCompleted => Results.Problem(statusCode: StatusCodes.Status409Conflict,
                     title: "Onarımı biten iş emri yeniden atanamaz"),
+                WorkOrderPlanOutcome.Closed => Results.Problem(statusCode: StatusCodes.Status409Conflict,
+                    title: "Kapanan kaydın ataması değiştirilemez"),
                 _ => Results.NotFound()
             };
         }

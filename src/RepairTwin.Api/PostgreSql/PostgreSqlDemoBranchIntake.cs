@@ -165,7 +165,8 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
 
         await using var sql = WithActor(source.CreateCommand("""
             SELECT r.device_id, r.fault_description, r.received_at, r.appearance, r.accessories, r.condition_note,
-                   r.version, i.started_at, cycle.changed_at, cycle.repair_note, cycle.repaired, delivery.delivered_at
+                   r.version, i.started_at, cycle.changed_at, cycle.repair_note, cycle.repaired, delivery.delivered_at,
+                   closure.outcome, closure.closed_at, closure.reason
             FROM repairtwin_e1.service_requests r
             JOIN repairtwin_e1.staff_memberships m USING (company_id, branch_id)
             LEFT JOIN repairtwin_e1.service_request_inspections i USING (company_id, branch_id, request_id)
@@ -180,6 +181,8 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
             ) cycle ON TRUE
             LEFT JOIN repairtwin_e1.service_request_deliveries delivery
                 ON delivery.company_id = r.company_id AND delivery.branch_id = r.branch_id AND delivery.request_id = r.request_id
+            LEFT JOIN repairtwin_e1.service_request_closures closure
+                ON closure.company_id = r.company_id AND closure.branch_id = r.branch_id AND closure.request_id = r.request_id
             WHERE r.company_id = $1 AND r.branch_id = $2 AND m.staff_id = $3 AND m.active AND r.request_id = $4
             ORDER BY cycle.request_version
             """), actor);
@@ -195,6 +198,8 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
         var version = row.GetInt32(6);
         var receivedAt = row.GetFieldValue<DateTimeOffset>(2);
         var deliveredAt = row.IsDBNull(11) ? (DateTimeOffset?)null : row.GetFieldValue<DateTimeOffset>(11);
+        DemoIntakeStatus? closure = row.IsDBNull(12) ? null :
+            new DemoIntakeStatus((ServiceStatus)row.GetInt32(12), row.GetFieldValue<DateTimeOffset>(13), ClosureReason: row.GetString(14));
         var condition = row.IsDBNull(3) ? null : new IntakeConditionInput((DeviceAppearance)row.GetInt32(3),
             row.IsDBNull(4) ? null : row.GetString(4), row.IsDBNull(5) ? null : row.GetString(5));
         var history = new List<DemoIntakeStatus> { new(ServiceStatus.Received, receivedAt) };
@@ -215,6 +220,10 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
         {
             history.Add(new DemoIntakeStatus(ServiceStatus.Delivered, time));
         }
+        if (closure is not null)
+        {
+            history.Add(closure);
+        }
 
         return new DemoIntakeDetails(ServiceRequest.FormatTrackingNumber(id), deviceId, fault,
             receivedAt, history[^1].Status, condition, history, version);
@@ -233,6 +242,8 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
                 WHERE company_id = $1 AND branch_id = $2 AND request_id = $4
                     AND version = $5 AND received_at <= $6
                     AND NOT EXISTS (SELECT 1 FROM repairtwin_e1.service_request_inspections i WHERE i.request_id = $4)
+                    AND NOT EXISTS (SELECT 1 FROM repairtwin_e1.service_request_closures c
+                        WHERE c.company_id = $1 AND c.branch_id = $2 AND c.request_id = $4)
                     AND repairtwin_e1.has_branch_permission($1, $2, $3, $7)
                 RETURNING request_id, company_id, branch_id
             )

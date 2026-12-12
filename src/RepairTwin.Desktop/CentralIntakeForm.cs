@@ -34,10 +34,12 @@ internal sealed class CentralIntakeForm : XtraForm
     private readonly SimpleButton qualityButton = new() { Dock = DockStyle.Fill, Text = "Kalite kontrol" };
     private readonly SimpleButton deliverButton = new() { Dock = DockStyle.Fill, Text = "Teslim et" };
     private readonly SimpleButton stockButton = new() { Dock = DockStyle.Fill, Text = "Depo stoku" };
+    private readonly SimpleButton closeIntakeButton = new() { Dock = DockStyle.Fill, Text = "Kaydı kapat" };
     private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
     private readonly LabelControl message = Label("");
     private readonly MemoEdit fault = new() { Dock = DockStyle.Fill, AccessibleName = "Arıza açıklaması" };
     private readonly MemoEdit repairNote = new() { Dock = DockStyle.Fill, AccessibleName = "Son onarım notu" };
+    private readonly LabelControl noteCaption = Label("Onarım notu", bold: true);
     private readonly ListBoxControl history = new() { Dock = DockStyle.Fill, AccessibleName = "Durum geçmişi" };
     private CentralIntakeClient? client;
     private CentralIntakeRecord? snapshot;
@@ -70,6 +72,7 @@ internal sealed class CentralIntakeForm : XtraForm
         qualityButton.Click += async (_, _) => await OpenQualityAsync();
         deliverButton.Click += async (_, _) => await OpenDeliveryAsync();
         stockButton.Click += (_, _) => OpenInventory();
+        closeIntakeButton.Click += async (_, _) => await OpenClosureAsync();
         history.SelectedIndexChanged += (_, _) => ShowSelectedRepairNote();
         trackingInput.EditValueChanged += (_, _) =>
         {
@@ -136,13 +139,15 @@ internal sealed class CentralIntakeForm : XtraForm
         lookup.Controls.Add(queueButton, 4, 1);
         lookup.Controls.Add(qualityButton, 5, 1);
         layout.Controls.Add(lookup, 0, 2);
-        var recordActions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
+        var recordActions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Margin = Padding.Empty };
         recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         recordActions.Controls.Add(recordLabel, 0, 0);
         recordActions.Controls.Add(stockButton, 1, 0);
         recordActions.Controls.Add(deliverButton, 2, 0);
+        recordActions.Controls.Add(closeIntakeButton, 3, 0);
         layout.Controls.Add(recordActions, 0, 3);
         layout.Controls.Add(message, 0, 4);
 
@@ -158,7 +163,7 @@ internal sealed class CentralIntakeForm : XtraForm
         notes.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
         notes.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
         notes.Controls.Add(fault, 0, 0);
-        notes.Controls.Add(Label("Onarım notu", bold: true), 0, 1);
+        notes.Controls.Add(noteCaption, 0, 1);
         notes.Controls.Add(repairNote, 0, 2);
         details.Controls.Add(notes, 0, 1);
         details.Controls.Add(history, 1, 1);
@@ -299,6 +304,29 @@ internal sealed class CentralIntakeForm : XtraForm
         dialog.ShowDialog(this);
     }
 
+    private async Task OpenClosureAsync()
+    {
+        if (client is not { } session || pending is not null || snapshot is not { VersionTag: not null } record ||
+            !ServiceRequest.CanCloseTo(record.Status, ServiceStatus.Cancelled))
+        {
+            return;
+        }
+
+        using var dialog = new ServiceClosureForm(record.TrackingNumber, ServiceRequest.CanCloseTo(record.Status, ServiceStatus.Unrepairable));
+        if (dialog.ShowDialog(this) != DialogResult.OK || !ReferenceEquals(client, session))
+        {
+            return;
+        }
+
+        var recorded = false;
+        await LoadAsync(async (active, token) =>
+        {
+            await active.CloseAsync(record, dialog.Outcome, dialog.Reason, token);
+            recorded = true;
+            return await active.FindAsync(record.TrackingNumber, token);
+        }, "Kapanış kaydedildi. Açık parça rezervasyonları çözüldü.", recordedBeforeRefresh: () => recorded);
+    }
+
     private async Task OpenOutcomeAsync()
     {
         if (client is not { } session || pending is not null)
@@ -347,8 +375,7 @@ internal sealed class CentralIntakeForm : XtraForm
 
     private async Task OpenQualityAsync()
     {
-        if (client is { } session && pending is null &&
-            snapshot is { Status: ServiceStatus.Repaired or ServiceStatus.Rework or ServiceStatus.Delivered, VersionTag: not null } record)
+        if (client is { } session && pending is null && snapshot is { } record && CanOpenQuality(record))
         {
             using var dialog = new CentralQualityForm(session, record);
             if (dialog.ShowDialog(this) == DialogResult.Retry && ReferenceEquals(client, session))
@@ -375,7 +402,7 @@ internal sealed class CentralIntakeForm : XtraForm
     }
 
     private async Task LoadAsync(Func<CentralIntakeClient, CancellationToken, Task<CentralIntakeRecord>> load, string successMessage,
-        string? confirmation = null)
+        string? confirmation = null, Func<bool>? recordedBeforeRefresh = null)
     {
         if (client is not { } session || pending is not null)
         {
@@ -399,7 +426,7 @@ internal sealed class CentralIntakeForm : XtraForm
         }
         catch (HttpRequestException error) when (IsCurrent(operation))
         {
-            SetMessage(error.StatusCode switch
+            SetError(error.StatusCode switch
             {
                 HttpStatusCode.Unauthorized => "Oturum anahtarı reddedildi. Oturumu kapatıp geçerli bir anahtarla tekrar bağlanın.",
                 HttpStatusCode.Forbidden => "Bu işlem için yetkiniz veya geçerli atamanız yok.",
@@ -413,11 +440,11 @@ internal sealed class CentralIntakeForm : XtraForm
         }
         catch (OperationCanceledException) when (IsCurrent(operation))
         {
-            SetMessage("Sunucu yanıtı zaman aşımına uğradı. Kaydı yeniden yükleyin.");
+            SetError("Sunucu yanıtı zaman aşımına uğradı. Kaydı yeniden yükleyin.");
         }
         catch (Exception error) when (IsCurrent(operation) && IsResponseError(error))
         {
-            SetMessage("Sunucudan geçerli kayıt veya sürüm bilgisi alınamadı. Kaydı yeniden yükleyin.");
+            SetError("Sunucudan geçerli kayıt veya sürüm bilgisi alınamadı. Kaydı yeniden yükleyin.");
         }
         catch (Exception error) when (!IsCurrent(operation) &&
             (error is HttpRequestException or OperationCanceledException || IsResponseError(error)))
@@ -434,6 +461,10 @@ internal sealed class CentralIntakeForm : XtraForm
         }
 
         void SetMessage(string text) => message.Text = confirmation is null ? text : $"{confirmation} {text}";
+
+        void SetError(string text) => SetMessage(recordedBeforeRefresh?.Invoke() == true
+            ? $"{successMessage} Güncel detay yüklenemedi. Kaydı yeniden sorgulayın."
+            : text);
     }
 
     private bool IsCurrent(CancellationTokenSource operation) => ReferenceEquals(pending, operation);
@@ -457,13 +488,22 @@ internal sealed class CentralIntakeForm : XtraForm
     {
         if (snapshot is not { } record)
         {
+            noteCaption.Text = "Onarım notu";
+            repairNote.AccessibleName = noteCaption.Text;
             repairNote.Text = "";
             return;
         }
 
         var index = history.SelectedIndex;
-        var selected = index >= 0 && index < record.History.Count ? record.History[index].RepairNote : null;
-        repairNote.Text = selected ?? record.History.LastOrDefault(item => item.RepairNote is not null)?.RepairNote ?? "";
+        var selected = index >= 0 && index < record.History.Count ? record.History[index] : null;
+        var reason = selected?.ClosureReason;
+        if (selected?.RepairNote is null && reason is null)
+        {
+            reason = record.History.LastOrDefault()?.ClosureReason;
+        }
+        noteCaption.Text = reason is not null ? "Kapanış gerekçesi" : "Onarım notu";
+        repairNote.AccessibleName = noteCaption.Text;
+        repairNote.Text = reason ?? selected?.RepairNote ?? record.History.LastOrDefault(item => item.RepairNote is not null)?.RepairNote ?? "";
     }
 
     private void ClearSnapshot()
@@ -471,7 +511,7 @@ internal sealed class CentralIntakeForm : XtraForm
         snapshot = null;
         recordLabel.Text = "Henüz kayıt yüklenmedi";
         fault.Text = "";
-        repairNote.Text = "";
+        ShowSelectedRepairNote();
         history.Items.Clear();
         UpdateActions();
     }
@@ -495,10 +535,15 @@ internal sealed class CentralIntakeForm : XtraForm
         outcomeButton.Enabled = available;
         workOrderButton.Enabled = available && snapshot?.VersionTag is not null;
         completeRepairButton.Enabled = available && snapshot is { Status: ServiceStatus.UnderInspection or ServiceStatus.Rework, VersionTag: not null };
-        qualityButton.Enabled = available && snapshot is { Status: ServiceStatus.Repaired or ServiceStatus.Rework or ServiceStatus.Delivered, VersionTag: not null };
+        qualityButton.Enabled = available && snapshot is { } qualityRecord && CanOpenQuality(qualityRecord);
         deliverButton.Enabled = available && snapshot is { Status: ServiceStatus.Repaired, VersionTag: not null };
+        closeIntakeButton.Enabled = available && snapshot is { VersionTag: not null } record &&
+            ServiceRequest.CanCloseTo(record.Status, ServiceStatus.Cancelled);
         inspectButton.Enabled = available && snapshot is { Status: ServiceStatus.Received, VersionTag: { IsWeak: false } tag } && tag.Tag != "*";
     }
+
+    private static bool CanOpenQuality(CentralIntakeRecord record) =>
+        record.VersionTag is not null && record.History.Any(item => item.Status == ServiceStatus.Repaired);
 
     private void ReleaseSession()
     {

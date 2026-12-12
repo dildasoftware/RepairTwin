@@ -5,7 +5,7 @@ using RepairTwin.Core;
 
 namespace RepairTwin.Api.PostgreSql;
 
-internal enum WorkOrderPlanOutcome { Saved, MissingRequest, MissingTechnician, Stale, RepairCompleted }
+internal enum WorkOrderPlanOutcome { Saved, MissingRequest, MissingTechnician, Stale, RepairCompleted, Closed }
 
 internal sealed record WorkOrderPlanResult(WorkOrderPlanOutcome Outcome, CentralWorkOrder? Order = null);
 
@@ -116,12 +116,18 @@ internal sealed class PostgreSqlWorkOrderPlans(NpgsqlDataSource source, TimeProv
                         AND NOT EXISTS (SELECT 1 FROM repairtwin_e1.service_request_reworks rework
                             JOIN repairtwin_e1.service_requests r USING (company_id, branch_id, request_id)
                             WHERE rework.company_id = p.company_id AND rework.branch_id = p.branch_id
-                                AND rework.request_id = p.request_id AND rework.request_version = r.version))
+                                AND rework.request_id = p.request_id AND rework.request_version = r.version)),
+                EXISTS (SELECT 1 FROM repairtwin_e1.service_request_closures c
+                    WHERE c.company_id = $1 AND c.branch_id = $2 AND c.request_id = $3)
             """, connection, transaction), actor);
         revision.Parameters.Add(new NpgsqlParameter { Value = requestId });
         await using (var row = await revision.ExecuteReaderAsync(cancellationToken))
         {
             await row.ReadAsync(cancellationToken);
+            if (row.GetBoolean(2))
+            {
+                return new WorkOrderPlanResult(WorkOrderPlanOutcome.Closed);
+            }
             if (row.GetBoolean(1))
             {
                 return new WorkOrderPlanResult(WorkOrderPlanOutcome.RepairCompleted);

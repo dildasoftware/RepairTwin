@@ -23,6 +23,7 @@ internal static class DemoBranchAccess
     public const string RecordQuality = "intake.quality.record";
     public const string ReadInventory = "inventory.read";
     public const string AllocateInventory = "inventory.allocate";
+    public const string CloseIntake = "intake.close";
 
     public static async Task<bool> MatchesRouteAsync(AuthorizationHandlerContext context, string? permission = null)
     {

@@ -154,7 +154,7 @@ internal static class ServiceIntakeEndpoints
 
     private static async Task<IResult> ChangeStateAsync(int companyId, int branchId, string trackingNumber,
         ServiceStateCommand command, ClaimsPrincipal user, HttpContext http, IAuthorizationService authorization,
-        PostgreSqlDemoBranchIntake intake, PostgreSqlRepairCompletion repairs, PostgreSqlQualityDisposition disposition,
+        PostgreSqlDemoBranchIntake intake, PostgreSqlRepairCompletion repairs, PostgreSqlQualityDisposition disposition, PostgreSqlServiceClosure closures,
         CancellationToken cancellationToken)
     {
         var permission = command.Status switch
@@ -163,6 +163,7 @@ internal static class ServiceIntakeEndpoints
             ServiceStatus.Repaired when command.RepairNote is not null => DemoBranchAccess.CompleteRepair,
             ServiceStatus.Delivered when command.RepairNote is null => DemoBranchAccess.Deliver,
             ServiceStatus.Rework when command.RepairNote is null => DemoBranchAccess.ReturnForRepair,
+            ServiceStatus.Cancelled or ServiceStatus.Unrepairable when command.RepairNote is null && command.ClosureReason is not null => DemoBranchAccess.CloseIntake,
             _ => null
         };
         if (permission is null)
@@ -200,6 +201,10 @@ internal static class ServiceIntakeEndpoints
         {
             return await ApplyQualityDispositionAsync(actor, id, version, command.Status == ServiceStatus.Delivered, disposition,
                 http.Response, cancellationToken);
+        }
+        if (command.Status is ServiceStatus.Cancelled or ServiceStatus.Unrepairable)
+        {
+            return await CloseServiceAsync(actor, id, version, command.Status, command.ClosureReason!, closures, http.Response, cancellationToken);
         }
 
         var result = await intake.StartInspectionAsync(actor, id, version, cancellationToken);
@@ -270,6 +275,35 @@ internal static class ServiceIntakeEndpoints
         };
     }
 
+    private static async Task<IResult> CloseServiceAsync(DemoIntakeActor actor, int id, int expectedVersion, ServiceStatus outcome,
+        string reason, PostgreSqlServiceClosure closures, HttpResponse response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            reason = ServiceRequest.NormalizeClosureReason(reason);
+        }
+        catch (ArgumentException error)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Geçerli bir kapanış gerekçesi gerekir", detail: error.Message);
+        }
+
+        var result = await closures.CloseAsync(actor, id, expectedVersion, outcome, reason, cancellationToken);
+        if (result.Version is int version)
+        {
+            response.Headers.ETag = VersionTag(id, version);
+            return Results.NoContent();
+        }
+
+        return result.Outcome switch
+        {
+            ServiceClosureOutcome.Forbidden => Results.Forbid(),
+            ServiceClosureOutcome.Stale => Results.Problem(statusCode: StatusCodes.Status412PreconditionFailed, title: "Servis kaydı sürümü değişti"),
+            ServiceClosureOutcome.InvalidTransition => Results.Problem(statusCode: StatusCodes.Status409Conflict,
+                title: "Servis kaydı bu sonuçla kapatılamaz"),
+            _ => Results.NotFound()
+        };
+    }
+
     internal static string VersionTag(int id, int version) => FormattableString.Invariant($"\"rt-{id}-v{version}\"");
 
     internal static bool TryParseVersionTag(string? header, out int id, out int version)
@@ -298,5 +332,5 @@ internal static class ServiceIntakeEndpoints
             : Results.Ok(audit);
     }
 
-    private sealed record ServiceStateCommand(ServiceStatus Status, string? RepairNote = null);
+    private sealed record ServiceStateCommand(ServiceStatus Status, string? RepairNote = null, string? ClosureReason = null);
 }

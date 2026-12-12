@@ -17,7 +17,7 @@ internal sealed class PostgreSqlWorkOrderStock(NpgsqlDataSource source)
                     repairtwin_e1.has_branch_permission($1, $2, $3, $5) AS can_allocate
             )
             SELECT permission.allowed, r.version,
-                permission.can_allocate AND (b.request_id IS NOT NULL OR (i.request_id IS NOT NULL AND NOT EXISTS (
+                permission.can_allocate AND closed.request_id IS NULL AND (b.request_id IS NOT NULL OR (i.request_id IS NOT NULL AND NOT EXISTS (
                     SELECT 1 FROM repairtwin_e1.service_request_repairs p
                     WHERE p.company_id = r.company_id AND p.branch_id = r.branch_id AND p.request_id = r.request_id
                 ))),
@@ -28,6 +28,8 @@ internal sealed class PostgreSqlWorkOrderStock(NpgsqlDataSource source)
                 ON permission.allowed AND r.company_id = $1 AND r.branch_id = $2 AND r.request_id = $6
             LEFT JOIN repairtwin_e1.work_order_assignments plan
                 ON plan.company_id = r.company_id AND plan.branch_id = r.branch_id AND plan.request_id = r.request_id
+            LEFT JOIN repairtwin_e1.service_request_closures closed
+                ON closed.company_id = r.company_id AND closed.branch_id = r.branch_id AND closed.request_id = r.request_id
             LEFT JOIN repairtwin_e1.service_request_inspections i
                 ON i.company_id = plan.company_id AND i.branch_id = plan.branch_id AND i.request_id = plan.request_id
             LEFT JOIN repairtwin_e1.service_request_reworks b
