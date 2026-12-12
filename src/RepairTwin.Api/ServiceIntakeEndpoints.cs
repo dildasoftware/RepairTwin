@@ -154,16 +154,20 @@ internal static class ServiceIntakeEndpoints
 
     private static async Task<IResult> ChangeStateAsync(int companyId, int branchId, string trackingNumber,
         ServiceStateCommand command, ClaimsPrincipal user, HttpContext http, IAuthorizationService authorization,
-        PostgreSqlDemoBranchIntake intake, PostgreSqlRepairCompletion repairs, CancellationToken cancellationToken)
+        PostgreSqlDemoBranchIntake intake, PostgreSqlRepairCompletion repairs, PostgreSqlServiceDelivery delivery,
+        CancellationToken cancellationToken)
     {
-        if (command.Status is not (ServiceStatus.UnderInspection or ServiceStatus.Repaired) ||
-            (command.Status == ServiceStatus.UnderInspection && command.RepairNote is not null) ||
-            (command.Status == ServiceStatus.Repaired && command.RepairNote is null))
+        var permission = command.Status switch
+        {
+            ServiceStatus.UnderInspection when command.RepairNote is null => DemoBranchAccess.StartInspection,
+            ServiceStatus.Repaired when command.RepairNote is not null => DemoBranchAccess.CompleteRepair,
+            ServiceStatus.Delivered when command.RepairNote is null => DemoBranchAccess.Deliver,
+            _ => null
+        };
+        if (permission is null)
         {
             return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Geçerli bir servis durumu gönderin");
         }
-        var completingRepair = command.Status == ServiceStatus.Repaired;
-        var permission = completingRepair ? DemoBranchAccess.CompleteRepair : DemoBranchAccess.StartInspection;
         if (!(await authorization.AuthorizeAsync(user, http, permission)).Succeeded)
         {
             return Results.Forbid();
@@ -186,13 +190,17 @@ internal static class ServiceIntakeEndpoints
         }
 
         var actor = DemoBranchAccess.Actor(user, companyId, branchId);
-        if (completingRepair)
+        var version = id == taggedId ? expectedVersion : 0;
+        if (command.Status == ServiceStatus.Repaired)
         {
-            return await CompleteRepairAsync(actor, id, id == taggedId ? expectedVersion : 0, command.RepairNote, repairs,
-                http.Response, cancellationToken);
+            return await CompleteRepairAsync(actor, id, version, command.RepairNote, repairs, http.Response, cancellationToken);
+        }
+        if (command.Status == ServiceStatus.Delivered)
+        {
+            return await DeliverAsync(actor, id, version, delivery, http.Response, cancellationToken);
         }
 
-        var result = await intake.StartInspectionAsync(actor, id, id == taggedId ? expectedVersion : 0, cancellationToken);
+        var result = await intake.StartInspectionAsync(actor, id, version, cancellationToken);
         switch (result)
         {
             case InspectionResult.Started:
@@ -205,6 +213,26 @@ internal static class ServiceIntakeEndpoints
             default:
                 return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Servis kaydı bulunamadı");
         }
+    }
+
+    private static async Task<IResult> DeliverAsync(DemoIntakeActor actor, int id, int expectedVersion,
+        PostgreSqlServiceDelivery delivery, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var result = await delivery.DeliverAsync(actor, id, expectedVersion, cancellationToken);
+        if (result.Version is int version)
+        {
+            response.Headers.ETag = VersionTag(id, version);
+            return Results.NoContent();
+        }
+
+        return result.Outcome switch
+        {
+            ServiceDeliveryOutcome.Forbidden => Results.Forbid(),
+            ServiceDeliveryOutcome.Stale => Results.Problem(statusCode: StatusCodes.Status412PreconditionFailed, title: "Servis kaydı sürümü değişti"),
+            ServiceDeliveryOutcome.QualityRequired => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Teslim için son onarımın kalite kontrolü başarılı olmalıdır"),
+            ServiceDeliveryOutcome.AlreadyDelivered => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Servis kaydı önceden teslim edildi"),
+            _ => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Servis kaydı bulunamadı")
+        };
     }
 
     private static async Task<IResult> CompleteRepairAsync(DemoIntakeActor actor, int id, int expectedVersion, string? repairNote,

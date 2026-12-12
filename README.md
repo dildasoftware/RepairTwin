@@ -159,6 +159,8 @@ Atanmış teknisyen incelenen kaydı açıp **Onarımı tamamla** ile yapılan i
 
 Onarımı biten kayıt için yetkili denetçi **Kalite kontrol** ekranından üç kontrolün sonucunu kaydeder. Başarısız bir adım varsa bulgu yazılır. Kayıtlı karar, onarım sürümü ve denetçi bilgisiyle yeniden okunabilir.
 
+Son onarımın kalite kontrolü başarılıysa yetkili operatör **Teslim et** ekranından müşteri teslimini onaylar. Teslim kaydı aynı takip numarasının durum geçmişinde görünür.
+
 PostgreSQL pilot istemcileri için aynı kapsamlı API yoluna `/idempotent` ekleyerek `POST` kullanılabilir. Bu uç nokta geçerli `Idempotency-Key` gerektirir. Başarılı kabul ve aynı içeriğin tekrarı `201` ile aynı takip numarasını ve normal sorgu yolunu döndürür. SQLite denemesinde ilk kabul yolu kullanılabilir.
 
 ## Yerel AI özeti

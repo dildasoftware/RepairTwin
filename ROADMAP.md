@@ -162,7 +162,7 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 | E3–E4 · Pilot işletimi | Yetkili kullanıcı, kurulum ve yükseltme provası, lisans, erişim günlüğü, şifreli yedek, izleme ve destek sorumluluğu belirlenir. Temsili iş hacminde yanıt süreleri, geri yükleme süresi ve kabul edilebilir veri kaybı ölçülür. |
 | E4 · Ticari yayın | Pilot işletme kabulü, dağıtım lisansı, paket ve sürüm desteği, müşteri verisi saklama ve dışa aktarma akışı tamamlanır. Gerçek veri geçişi ve dış yayına geçiş, mevcut onay sınırlarına göre ayrı değerlendirilir. |
 
-Merkezî pilot kabul, sorgulama, inceleme, sürümlü atama, rol bazlı kuyruklar, onarım ve ayrı denetçiyle kalite kontrolü adımlarını kapsar. Sıradaki adım son onarımın başarılı kalite sonucuna bağlı teslimdir. Tam atölye zinciri ve farklı bilgisayarlardan erişim kendi kabul koşullarıyla doğrulanacak.
+Merkezî pilotta kabul, inceleme, sürümlü atama, onarım, ayrı kalite kontrolü ve başarılı kontrol sonrası teslim aynı takip numarasıyla Windows’ta doğrulandı. Başarısız kalite teslimi engeller. Bu kayıtların atölyeye dönüşü ve yeni onarım döngüsü sıradaki adımdır. Farklı bilgisayarlardan erişim ve ticari işletim kendi kabul koşullarıyla doğrulanacak.
 
 ### Mevcut belgeleri güncelleme planı
 
