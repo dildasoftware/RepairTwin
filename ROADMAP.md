@@ -136,6 +136,8 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E1 depo kapsamı.** İki sentetik şubeye birer depo bağlandı. PostgreSQL, şirket ve şube eşleşmesini bileşik yabancı anahtarla, depo kodunu şube içi benzersizlikle denetler. Yükseltme ve yedekten geri yükleme sınandı. E2’nin ilk işi yerel kabul ve teslim belgeleridir. [Depo testleri](tests/RepairTwin.Tests/PostgreSqlWarehouseScopeTests.cs)
 
+**E2 RT-015 yerel PDF fişleri.** Kabul ve teslim belgeleri seçili takip numarasından okunur. Teslim belgesi kayıtlı son onarım, bağlı kalite kontrolü ve varsa garantiyi gösterir. Uzun Türkçe metin ve eski kayıt çıktısı doğrulandı. [Fiş testleri](tests/RepairTwin.Tests/ServiceReceiptTests.cs) · [Canlı demo](docs/teslim/CANLI_DEMO.md)
+
 ### Aşama kapılarında doğrulama
 
 - **Sürekli regresyon.** Core kuralları, SQLite entegrasyonu, sağlayıcıya özgü PostgreSQL entegrasyonu, API yetki ve idempotensi testleri ile Windows kiosk/masaüstü manuel senaryoları ayrı sonuç gösterir. Temel test koşulları geçmeden aynı aşamaya yeni özellik eklenmez.

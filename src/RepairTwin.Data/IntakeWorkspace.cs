@@ -11,6 +11,7 @@ public sealed record IntakeListItem(
 public sealed class IntakeWorkspace(RepairTwinDbContext db)
 {
     public ServiceIntake Intake { get; } = new(new SqliteServiceRequestStore(db), TimeProvider.System);
+    public ServiceReceiptWorkspace Receipts { get; } = new(db);
     public WorkshopWorkspace Workshop { get; } = new(db);
 
     public Task MigrateAsync(CancellationToken cancellationToken = default) =>

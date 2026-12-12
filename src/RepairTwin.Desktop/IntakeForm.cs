@@ -57,6 +57,8 @@ internal sealed partial class IntakeForm : XtraForm
         openButton.Click += async (_, _) => await OpenRequestAsync();
         captureConditionButton.Click += (_, _) => CaptureIntakeCondition();
         viewConditionButton.Click += (_, _) => ShowIntakeCondition();
+        acceptanceReceiptButton.Click += async (_, _) => await SaveReceiptAsync(ServiceReceiptKind.Acceptance);
+        deliveryReceiptButton.Click += async (_, _) => await SaveReceiptAsync(ServiceReceiptKind.Delivery);
         advanceButton.Click += async (_, _) => await AdvanceRequestAsync();
         summaryButton.Click += async (_, _) => await SummarizeAsync();
         newTechnicianButton.Click += async (_, _) => await AddTechnicianAsync();
@@ -583,6 +585,8 @@ internal sealed partial class IntakeForm : XtraForm
         captureConditionButton.Text = conditionDraft is null ? "Kabul bilgileri" : "Kabulü düzenle";
         viewConditionButton.Enabled = selectedRequest is not null;
         var status = selectedRequest?.Status;
+        acceptanceReceiptButton.Enabled = selectedRequest is not null;
+        deliveryReceiptButton.Enabled = status == ServiceStatus.Delivered;
         var canPlan = status.HasValue && WorkOrder.CanPlan(status.Value);
         technicianSelect.Properties.ReadOnly = !canPlan;
         workPrioritySelect.Properties.ReadOnly = !canPlan;

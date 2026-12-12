@@ -44,6 +44,8 @@ Onarımı tamamlamadan önce kaydedilmiş iş emrindeki **Teklifler** bölümün
 
 **Yeni kayıt** sekmesinde bir cihaz seç ve **Kabul bilgileri** bölümünü aç. **Görünür hasar var** seçiliyken notu boş bırakıp **Bilgileri kullan** düğmesine bas. Uyarıyı göster. Ardından `Sol menteşede çatlak` notunu ve `Şarj cihazı` aksesuarını kaydet. Servis kaydı açıldıktan sonra **Kayıt detayı → Kabul bilgileri** bölümünden kayıtlı bilgileri göster.
 
+**Kabul fişi PDF** ile sentetik kabulü bir dosyaya kaydet. Açılan PDF’de takip numarasını, fiziksel durumu ve aksesuarı kontrol et. Teslimden sonra **Teslim fişi PDF** ile onarım notunu, son kalite kontrolünü ve varsa garanti bitişini göster.
+
 ## Stok ve kalite kontrol gösterimi
 
 Genişletilmiş provada onarımdan önce **Parça stoku** ekranında `KBL-01` kodlu **Ekran kablosu** için üç adet giriş yap. Kaydedilmiş iş emrinde **Parçalar** düğmesine bas. Dört adet ayırmayı dene ve kullanılabilir stoğun aynı kaldığını göster. İki adet ayırıp birini **Kullan** ile tüket, kalan rezervasyonu çöz. Fiziksel stok iki, bu işte kullanılan adet bir görünür.
