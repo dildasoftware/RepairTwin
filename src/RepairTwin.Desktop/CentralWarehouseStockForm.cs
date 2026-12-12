@@ -196,7 +196,8 @@ internal sealed class CentralWarehouseStockForm : XtraForm
         }
 
         grid.DataSource = rows;
-        message.Text = confirmation ?? (rows.Count == 0 ? "Bu depoda gösterilecek parça yok." : $"{rows.Count} parça");
+        message.Text = confirmation ?? (workOrder?.Page.QuoteApprovalRequired == true ? "Parça kullanımı için güncel teklifin onayı gerekir." :
+            rows.Count == 0 ? "Bu depoda gösterilecek parça yok." : $"{rows.Count} parça");
     }
 
     private async Task SubmitMovementAsync(PartMovementKind? kind = null)
@@ -208,7 +209,8 @@ internal sealed class CentralWarehouseStockForm : XtraForm
         if (pendingMovement is null)
         {
             if (kind is not { } requested || workOrder is not { Page.CanMove: true } view ||
-                stock.GetFocusedRow() is not StockRow row || !HasQuantity(row, requested))
+                stock.GetFocusedRow() is not StockRow row || !HasQuantity(row, requested) ||
+                (requested == PartMovementKind.Consumption && view.Page.QuoteApprovalRequired))
             {
                 return;
             }
@@ -265,7 +267,8 @@ internal sealed class CentralWarehouseStockForm : XtraForm
         var row = stock.GetFocusedRow() as StockRow;
         quantity.Enabled = ready && workOrder?.Page.CanMove == true && row is not null;
         reserve.Enabled = quantity.Enabled && HasQuantity(row!, PartMovementKind.Reservation);
-        consume.Enabled = release.Enabled = quantity.Enabled && HasQuantity(row!, PartMovementKind.Consumption);
+        release.Enabled = quantity.Enabled && HasQuantity(row!, PartMovementKind.Release);
+        consume.Enabled = release.Enabled && workOrder?.Page.QuoteApprovalRequired == false;
         retryMovement.Visible = pendingMovement is not null;
         retryMovement.Enabled = !busy && pendingMovement is not null;
     }
