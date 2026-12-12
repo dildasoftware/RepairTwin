@@ -2,7 +2,7 @@ using Npgsql;
 
 namespace RepairTwin.Api.PostgreSql;
 
-internal enum RepairCompletionOutcome { Completed, MissingRequest, Forbidden, Stale, NotReady }
+internal enum RepairCompletionOutcome { Completed, MissingRequest, Forbidden, Stale, NotReady, PendingPartReservations }
 
 internal sealed record RepairCompletionResult(RepairCompletionOutcome Outcome, int? Version = null);
 
@@ -32,6 +32,9 @@ internal sealed class PostgreSqlRepairCompletion(NpgsqlDataSource source, TimePr
                 SELECT 1 FROM repairtwin_e1.service_request_repairs p
                 WHERE p.company_id = r.company_id AND p.branch_id = r.branch_id AND p.request_id = r.request_id
                     AND rework.request_id IS NULL
+            ), EXISTS (
+                SELECT 1 FROM repairtwin_e1.work_order_part_allocations a
+                WHERE a.company_id = r.company_id AND a.branch_id = r.branch_id AND a.request_id = r.request_id AND a.reserved > 0
             )
             FROM repairtwin_e1.service_requests r
             LEFT JOIN repairtwin_e1.service_request_inspections i USING (company_id, branch_id, request_id)
@@ -61,6 +64,10 @@ internal sealed class PostgreSqlRepairCompletion(NpgsqlDataSource source, TimePr
             if (row.IsDBNull(1) || row.GetFieldValue<DateTimeOffset>(1) > now || row.GetBoolean(4))
             {
                 return new RepairCompletionResult(RepairCompletionOutcome.NotReady);
+            }
+            if (row.GetBoolean(5))
+            {
+                return new RepairCompletionResult(RepairCompletionOutcome.PendingPartReservations);
             }
             assignmentRevision = row.GetInt32(2);
         }

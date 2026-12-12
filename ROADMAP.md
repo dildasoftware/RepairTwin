@@ -146,7 +146,9 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E2 merkezî yeniden onarım ve teslim.** Bir kalite bulgusu, aynı takip numarası altında atölyeye dönüşü ve yeni onarım girişini tetikler. Yeni onarıma ait başarılı kontrol teslimi açar. Ayrı kayıtlar iş emri sürümünü, kararları ve notları izlenebilir tutar. [Akış testleri](tests/RepairTwin.Tests/PostgreSqlReworkTests.cs)
 
-**E2 merkezî depo stoku.** Şirket kataloğu, şubelerin ayrı miktar ve ikmal eşiği taşıyan depo bakiyelerine bağlanır. Atölye iş emrine parça ayırmadan önce kendi deposundaki kullanılabilir miktarı görür. Bir sonraki kabul ölçütü son parçanın eşzamanlı isteklerde tek işe ayrılması ve rezervasyonun stok hareketiyle birlikte kaydedilmesidir. [Depo stok testleri](tests/RepairTwin.Tests/PostgreSqlWarehouseInventoryTests.cs)
+**E2 merkezî depo stoku.** Şirket kataloğu, şubelerin ayrı miktar ve ikmal eşiği taşıyan depo bakiyelerine bağlanır. Atölye iş emrine parça ayırmadan önce kendi deposundaki kullanılabilir miktarı görür. [Depo stok testleri](tests/RepairTwin.Tests/PostgreSqlWarehouseInventoryTests.cs)
+
+**E2 merkezî iş emri rezervasyonu.** Son parça eşzamanlı isteklerde tek işe ayrılır. Rezervasyon, kullanma ve serbest bırakma stok hareketiyle birlikte yazılır. API doğrulandı ve WinForms iş emri penceresine bağlanması sırada. [İş emri stok hareketi testleri](tests/RepairTwin.Tests/PostgreSqlWorkOrderPartMovementTests.cs)
 
 ### Aşama kapılarında doğrulama
 
@@ -166,7 +168,7 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 | E3–E4 · Pilot işletimi | Yetkili kullanıcı, kurulum ve yükseltme provası, lisans, erişim günlüğü, şifreli yedek, izleme ve destek sorumluluğu belirlenir. Temsili iş hacminde yanıt süreleri, geri yükleme süresi ve kabul edilebilir veri kaybı ölçülür. |
 | E4 · Ticari yayın | Pilot işletme kabulü, dağıtım lisansı, paket ve sürüm desteği, müşteri verisi saklama ve dışa aktarma akışı tamamlanır. Gerçek veri geçişi ve dış yayına geçiş, mevcut onay sınırlarına göre ayrı değerlendirilir. |
 
-Merkezî pilotta kabul, inceleme, sürümlü atama, onarım, ayrı kalite kontrolü ve başarılı kontrol sonrası teslim aynı takip numarasıyla Windows’ta doğrulandı. Başarısız kalite teslimi engeller. Bu kayıtların atölyeye dönüşü ve yeni onarım döngüsü sıradaki adımdır. Farklı bilgisayarlardan erişim ve ticari işletim kendi kabul koşullarıyla doğrulanacak.
+Merkezî pilotta kabul, inceleme, sürümlü atama, onarım, ayrı kalite kontrolü, başarısız kontrolden sonra atölyeye dönüş ve yeni onarımla teslim aynı takip numarasıyla Windows’ta doğrulandı. İki şubenin depo stokları ayrı görüntülendi. Farklı bilgisayarlardan erişim, dağıtım lisansı ve ticari işletim kendi kabul koşullarıyla doğrulanacak. [Güncel doğrulamalar](STATUS.md#son-doğrulama)
 
 ### Mevcut belgeleri güncelleme planı
 

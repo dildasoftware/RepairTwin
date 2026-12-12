@@ -22,7 +22,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         "service_request_idempotency", "service_request_inspections", "warehouses", "branch_technicians",
         "work_order_assignments", "work_order_assignment_events", "service_request_repairs",
         "service_quality_checks", "service_quality_check_items", "service_request_deliveries", "service_request_reworks",
-        "inventory_parts", "warehouse_stock"
+        "inventory_parts", "warehouse_stock", "work_order_part_allocations", "work_order_part_movements"
     ];
 
     [PostgreSqlBackupFact]
@@ -53,6 +53,8 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         plan.Headers.IfNoneMatch.Add(EntityTagHeaderValue.Any);
         using var assigned = await sourceOperator.SendAsync(plan);
         Assert.Equal(HttpStatusCode.Created, assigned.StatusCode);
+        await MoveStockAsync(sourceOperator, "Reservation");
+        await MoveStockAsync(sourceOperator, "Consumption");
         using var technician = Client(sourceAddress, sourceLogins, "e2-technician-1-1");
         using var repair = new HttpRequestMessage(HttpMethod.Patch, $"{BranchOne}/RT-000001")
         {
@@ -91,8 +93,6 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
             WHERE company_id = 1 AND branch_id = 2 AND staff_id = 'e1-auditor-1-2';
             UPDATE repairtwin_e1.branch_technicians SET display_name = 'Prova Teknisyeni'
             WHERE company_id = 1 AND branch_id = 1 AND staff_id = 'e2-technician-1-1';
-            UPDATE repairtwin_e1.warehouse_stock SET on_hand = 11
-            WHERE company_id = 1 AND branch_id = 1 AND warehouse_id = 1 AND part_id = 1;
             """);
         var sourceRights = await VerifyApiAsync(sourceAddress, sourceLogins);
         var expected = await SnapshotAsync(source);
@@ -100,6 +100,8 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         Assert.Equal(2, RowCount(expected["warehouses"]));
         Assert.Equal(3, RowCount(expected["inventory_parts"]));
         Assert.Equal(4, RowCount(expected["warehouse_stock"]));
+        Assert.Equal(1, RowCount(expected["work_order_part_allocations"]));
+        Assert.Equal(2, RowCount(expected["work_order_part_movements"]));
         Assert.Equal(2, RowCount(expected["branch_technicians"]));
         Assert.Equal(5, RowCount(expected["branch_roles"]));
         Assert.Equal(8, RowCount(expected["staff_membership_roles"]));
@@ -180,7 +182,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         var quality = await ReadAsync(firstOperator.GetAsync(BranchOne + "/RT-000001/quality"), HttpStatusCode.OK);
         const string stock = "/api/companies/1/branches/1/warehouses/1/stock";
         var inventory = await ReadAsync(firstOperator.GetAsync(stock), HttpStatusCode.OK);
-        Assert.Contains("\"onHand\":11", inventory);
+        Assert.Contains("\"onHand\":6", inventory);
         await ReadAsync(secondOperator.GetAsync(stock), HttpStatusCode.Forbidden);
         await ReadAsync(secondOperator.GetAsync(technicians), HttpStatusCode.Forbidden);
         await ReadAsync(firstOperator.GetAsync($"{BranchOne}/RT-000001/audit"), HttpStatusCode.Forbidden);
@@ -189,6 +191,17 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         await ReadAsync(auditor.GetAsync($"{BranchOne}/RT-000002/audit"), HttpStatusCode.NotFound);
         await ReadAsync(auditor.PostAsJsonAsync(BranchOne, new { deviceId = 1, faultDescription = "Yetkisiz kabul" }), HttpStatusCode.Forbidden);
         return [firstIntake, secondIntake, audit, roster, plan, assignmentHistory, assignedQueue, quality, inventory];
+    }
+
+    private static async Task MoveStockAsync(HttpClient staff, string kind)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Plan}/parts/movements")
+        {
+            Content = JsonContent.Create(new { operationId = Guid.NewGuid(), warehouseId = 1, partId = 1, kind, quantity = 2 })
+        };
+        request.Headers.IfMatch.Add(new EntityTagHeaderValue("\"rt-1-v2\""));
+        using var response = await staff.SendAsync(request);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
 
     private static async Task<Dictionary<string, string>> SnapshotAsync(PostgreSqlTestDatabase database)
