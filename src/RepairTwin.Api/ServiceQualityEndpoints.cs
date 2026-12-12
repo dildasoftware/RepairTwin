@@ -12,6 +12,7 @@ internal static class ServiceQualityEndpoints
     public static void Map(WebApplication app)
     {
         app.MapGet(Route, ReadAsync).RequireAuthorization(DemoBranchAccess.ReadQuality);
+        app.MapGet(Route + "/history", ReadHistoryAsync).RequireAuthorization(DemoBranchAccess.ReadQuality);
         app.MapPost(Route, RecordAsync).RequireAuthorization(DemoBranchAccess.RecordQuality);
     }
 
@@ -26,6 +27,25 @@ internal static class ServiceQualityEndpoints
 
         var current = await quality.ReadAsync(DemoBranchAccess.Actor(user, companyId, branchId), requestId, cancellationToken);
         return current.View is { } view ? Results.Ok(view) : Failure(current.Status);
+    }
+
+    private static async Task<IResult> ReadHistoryAsync(int companyId, int branchId, string trackingNumber, int? limit,
+        int? beforeRepairVersion, ClaimsPrincipal user, PostgreSqlServiceQuality quality, HttpResponse response,
+        CancellationToken cancellationToken)
+    {
+        response.Headers.CacheControl = "no-store";
+        if (limit is < 1 or > 50 || beforeRepairVersion is < 1)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Kalite geçmişi sayfa bilgisi geçersiz");
+        }
+        if (!ServiceRequest.TryParseTrackingNumber(trackingNumber, out var requestId))
+        {
+            return Results.NotFound();
+        }
+
+        var history = await quality.ReadHistoryAsync(DemoBranchAccess.Actor(user, companyId, branchId), requestId,
+            limit ?? 20, beforeRepairVersion, cancellationToken);
+        return history.Page is { } page ? Results.Ok(page) : Failure(history.Status);
     }
 
     private static async Task<IResult> RecordAsync(int companyId, int branchId, string trackingNumber, RecordCentralQualityCheck command,

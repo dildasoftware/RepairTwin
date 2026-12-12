@@ -161,6 +161,8 @@ Onarımı biten kayıt için yetkili denetçi **Kalite kontrol** ekranından ü�
 
 Son kalite kontrolü başarısızsa yetkili operatör **Kalite kontrol → Atölyeye geri al** ile kaydı aynı takip numarasıyla atölyeye gönderir. Atanan teknisyen yeni bir onarım notu kaydeder. Durum geçmişinde onarım satırı seçilerek o onarımın notu okunur. Son onarımın kalite kontrolü başarılıysa yetkili operatör **Teslim et** ekranından müşteri teslimini onaylar. Teslim de aynı geçmişe eklenir.
 
+**Kalite kontrol → Kalite geçmişi** penceresinde onarım sürümünü seçerek o denemenin kararını, kontrol eden personeli, tarihini, bulgusunu ve test sonuçlarını inceleyebilirsin. **Daha eski** önceki sayfaya geçer.
+
 PostgreSQL pilot istemcileri için aynı kapsamlı API yoluna `/idempotent` ekleyerek `POST` kullanılabilir. Bu uç nokta geçerli `Idempotency-Key` gerektirir. Başarılı kabul ve aynı içeriğin tekrarı `201` ile aynı takip numarasını ve normal sorgu yolunu döndürür. SQLite denemesinde ilk kabul yolu kullanılabilir.
 
 ## Yerel AI özeti
