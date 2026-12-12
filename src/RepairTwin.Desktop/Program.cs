@@ -6,10 +6,16 @@ namespace RepairTwin.Desktop;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
         UserLookAndFeel.Default.SetSkinStyle("Office 2019 Colorful");
+
+        if (args.Contains("--central-demo", StringComparer.OrdinalIgnoreCase))
+        {
+            System.Windows.Forms.Application.Run(new CentralIntakeForm());
+            return;
+        }
 
         string databasePath;
         try

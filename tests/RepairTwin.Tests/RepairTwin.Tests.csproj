@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/RepairTwin.Api/RepairTwin.Api.csproj" />
+    <ProjectReference Include="../../src/RepairTwin.ApiClient/RepairTwin.ApiClient.csproj" />
     <ProjectReference Include="../../src/RepairTwin.Application/RepairTwin.Application.csproj" />
     <ProjectReference Include="../../src/RepairTwin.Data/RepairTwin.Data.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

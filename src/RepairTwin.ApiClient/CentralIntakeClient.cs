@@ -1,0 +1,101 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using RepairTwin.Core;
+
+namespace RepairTwin.ApiClient;
+
+public sealed class CentralIntakeClient : IDisposable
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter<ServiceStatus>(allowIntegerValues: false) }
+    };
+
+    private readonly HttpClient http;
+    private readonly AuthenticationHeaderValue authorization;
+    private readonly string requestsPath;
+
+    public CentralIntakeClient(Uri endpoint, int companyId, int branchId, string token)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        if (!endpoint.IsAbsoluteUri || endpoint.Port is < 1 or > 65535)
+        {
+            throw new ArgumentException("API adresine 127.0.0.1 ve port numarası girin.", nameof(endpoint));
+        }
+
+        var origin = FormattableString.Invariant($"http://127.0.0.1:{endpoint.Port}");
+        if (!string.Equals(endpoint.OriginalString, origin, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(endpoint.OriginalString, origin + "/", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("API adresi http://127.0.0.1 ile başlamalı ve yalnızca port numarası içermelidir.", nameof(endpoint));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(companyId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(branchId);
+        if (token is not { Length: 64 } || !token.All(char.IsAsciiHexDigit))
+        {
+            throw new ArgumentException("Sentetik oturum anahtarı 64 onaltılık karakter içermelidir.", nameof(token));
+        }
+
+        authorization = new AuthenticationHeaderValue("Bearer", token);
+        requestsPath = FormattableString.Invariant($"api/companies/{companyId}/branches/{branchId}/service-requests/");
+        http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false })
+        {
+            BaseAddress = new Uri(origin + "/"),
+            Timeout = TimeSpan.FromSeconds(10)
+        };
+    }
+
+    public async Task<CentralIntakeRecord> FindAsync(string trackingNumber, CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Get, trackingNumber);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var details = await response.Content.ReadFromJsonAsync<IntakeDetails>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        if (details is null || details.History is null || string.IsNullOrWhiteSpace(details.TrackingNumber))
+        {
+            throw new InvalidOperationException("API geçerli bir servis kaydı döndürmedi.");
+        }
+
+        var tag = response.Headers.ETag;
+        return new CentralIntakeRecord(details.TrackingNumber, details.DeviceId, details.FaultDescription, details.Status,
+            details.History.AsReadOnly(), tag is { IsWeak: false } && !tag.Equals(EntityTagHeaderValue.Any) ? tag : null);
+    }
+
+    public async Task StartInspectionAsync(CentralIntakeRecord record, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        if (record.VersionTag is not { IsWeak: false } tag || tag.Equals(EntityTagHeaderValue.Any))
+        {
+            throw new InvalidOperationException("İncelemeye almak için sürümlü bir servis kaydı açın.");
+        }
+
+        using var request = CreateRequest(HttpMethod.Patch, record.TrackingNumber);
+        request.Headers.IfMatch.Add(tag);
+        request.Content = JsonContent.Create(new InspectionCommand(ServiceStatus.UnderInspection), options: JsonOptions);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private HttpRequestMessage CreateRequest(HttpMethod method, string trackingNumber)
+    {
+        if (!ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id))
+        {
+            throw new ArgumentException("Geçerli bir RT takip numarası girin.", nameof(trackingNumber));
+        }
+
+        var route = FormattableString.Invariant($"{requestsPath}RT-{id:D6}");
+        var request = new HttpRequestMessage(method, route);
+        request.Headers.Authorization = authorization;
+        return request;
+    }
+
+    public void Dispose() => http.Dispose();
+
+    private sealed record IntakeDetails(string TrackingNumber, int DeviceId, string FaultDescription, ServiceStatus Status,
+        List<CentralIntakeStatus> History);
+
+    private sealed record InspectionCommand(ServiceStatus Status);
+}

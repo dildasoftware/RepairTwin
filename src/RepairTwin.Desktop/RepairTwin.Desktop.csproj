@@ -7,6 +7,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../RepairTwin.ApiClient/RepairTwin.ApiClient.csproj" />
     <ProjectReference Include="../RepairTwin.Application/RepairTwin.Application.csproj" />
     <ProjectReference Include="../RepairTwin.Data/RepairTwin.Data.csproj" />
     <PackageReference Include="DevExpress.Win.Grid" Version="25.2.12" />
