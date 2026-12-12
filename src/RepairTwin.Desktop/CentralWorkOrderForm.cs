@@ -23,6 +23,7 @@ internal sealed class CentralWorkOrderForm : XtraForm
     private readonly SimpleButton save = new() { Text = "Atamayı kaydet", Width = 124, Height = 32 };
     private readonly SimpleButton reload = new() { Text = "Yenile", Width = 90, Height = 32 };
     private readonly SimpleButton history = new() { Text = "Atama geçmişi", Width = 120, Height = 32 };
+    private readonly SimpleButton parts = new() { Text = "İş emri parçaları", Dock = DockStyle.Fill };
     private readonly SimpleButton close = new() { Text = "Kapat", Width = 90, Height = 32, DialogResult = DialogResult.Cancel };
     private CentralWorkOrderView? snapshot;
     private bool busy;
@@ -57,7 +58,12 @@ internal sealed class CentralWorkOrderForm : XtraForm
         {
             layout.RowStyles.Add(height < 0 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.Absolute, height));
         }
-        layout.Controls.Add(new LabelControl { Text = $"Şirket {companyId}  ·  Şube {branchId}", Dock = DockStyle.Fill }, 0, 0);
+        var scope = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        scope.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        scope.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
+        scope.Controls.Add(new LabelControl { Text = $"Şirket {companyId}  ·  Şube {branchId}", Dock = DockStyle.Fill }, 0, 0);
+        scope.Controls.Add(parts, 1, 0);
+        layout.Controls.Add(scope, 0, 0);
         layout.Controls.Add(current, 0, 1);
         layout.Controls.Add(new LabelControl { Text = "Şubedeki aktif teknisyen", Dock = DockStyle.Fill }, 0, 2);
         layout.Controls.Add(technician, 0, 3);
@@ -75,6 +81,11 @@ internal sealed class CentralWorkOrderForm : XtraForm
         history.Click += (_, _) =>
         {
             using var dialog = new CentralWorkOrderHistoryForm(client, trackingNumber, companyId, branchId);
+            dialog.ShowDialog(this);
+        };
+        parts.Click += (_, _) =>
+        {
+            using var dialog = new CentralWarehouseStockForm(client, companyId, branchId, trackingNumber);
             dialog.ShowDialog(this);
         };
         technician.EditValueChanged += (_, _) => UpdateActions();
@@ -180,6 +191,7 @@ internal sealed class CentralWorkOrderForm : XtraForm
     private void UpdateActions()
     {
         reload.Enabled = close.Enabled = history.Enabled = !busy;
+        parts.Enabled = !busy && snapshot?.Order is not null;
         technician.Enabled = priority.Enabled = !busy && planningAllowed && snapshot is not null;
         save.Enabled = !busy && planningAllowed && snapshot is not null && technician.EditValue is int && priority.SelectedIndex >= 0;
     }

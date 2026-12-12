@@ -17,7 +17,8 @@ public sealed class CentralIntakeClient : IDisposable
             new JsonStringEnumConverter<ServiceStatus>(allowIntegerValues: false),
             new JsonStringEnumConverter<DeviceAppearance>(allowIntegerValues: false),
             new JsonStringEnumConverter<WorkPriority>(allowIntegerValues: false),
-            new JsonStringEnumConverter<QualityTestKind>(allowIntegerValues: false)
+            new JsonStringEnumConverter<QualityTestKind>(allowIntegerValues: false),
+            new JsonStringEnumConverter<PartMovementKind>(allowIntegerValues: false)
         }
     };
 
@@ -356,6 +357,48 @@ public sealed class CentralIntakeClient : IDisposable
         var page = await response.Content.ReadFromJsonAsync<CentralWarehouseStockPage>(JsonOptions, cancellationToken).ConfigureAwait(false);
         return page is { Warehouse.Id: var id, Items: not null } && id == warehouseId
             ? page : throw new InvalidDataException("Sunucudan alınan stok sayfası seçilen depoyla eşleşmedi.");
+    }
+
+    public async Task<CentralWorkOrderStockView> ReadWorkOrderStockAsync(string trackingNumber, int warehouseId, int? afterPartId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(warehouseId);
+        var suffix = FormattableString.Invariant($"/work-order/parts?warehouseId={warehouseId}");
+        if (afterPartId is int cursor)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cursor);
+            suffix += FormattableString.Invariant($"&afterPartId={cursor}");
+        }
+
+        using var request = CreateRequest(HttpMethod.Get, trackingNumber, suffix);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var page = await response.Content.ReadFromJsonAsync<CentralWorkOrderStockPage>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        var tag = response.Headers.ETag;
+        if (page is not { Warehouse.Id: var actualWarehouse, RequestVersion: > 0, Items: not null } || actualWarehouse != warehouseId ||
+            !ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id) || page.TrackingNumber != ServiceRequest.FormatTrackingNumber(id) ||
+            tag is not { IsWeak: false } || tag.Tag != FormattableString.Invariant($"\"rt-{id}-v{page.RequestVersion}\""))
+        {
+            throw new InvalidDataException("Sunucudan alınan parça sayfası servis kaydıyla eşleşmedi.");
+        }
+
+        return new CentralWorkOrderStockView(page, tag);
+    }
+
+    public async Task RecordPartMovementAsync(string trackingNumber, EntityTagHeaderValue versionTag, RecordCentralPartMovement movement,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(versionTag);
+        using var request = CreateRequest(HttpMethod.Post, trackingNumber, "/work-order/parts/movements");
+        request.Headers.IfMatch.Add(versionTag);
+        request.Content = JsonContent.Create(movement, options: JsonOptions);
+
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        if (response.StatusCode != HttpStatusCode.NoContent)
+        {
+            throw new InvalidDataException("Parça hareketinin kaydı doğrulanamadı.");
+        }
     }
 
     public void Dispose() => http.Dispose();

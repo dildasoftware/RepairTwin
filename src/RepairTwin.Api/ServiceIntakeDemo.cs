@@ -83,6 +83,7 @@ public static class ServiceIntakeDemo
             builder.Services.AddScoped<PostgreSqlQualityDisposition>();
             builder.Services.AddScoped<PostgreSqlWarehouseInventory>();
             builder.Services.AddScoped<PostgreSqlWorkOrderPartMovements>();
+            builder.Services.AddScoped<PostgreSqlWorkOrderStock>();
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
         else
@@ -105,6 +106,7 @@ public static class ServiceIntakeDemo
             ServiceQualityEndpoints.Map(app);
             WarehouseInventoryEndpoints.Map(app);
             WorkOrderPartMovementEndpoints.Map(app);
+            WorkOrderStockEndpoints.Map(app);
         }
 
         try

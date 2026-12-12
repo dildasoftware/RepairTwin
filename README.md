@@ -165,6 +165,8 @@ Son kalite kontrolü başarısızsa yetkili operatör **Kalite kontrol → Atöl
 
 **Depo stoku** penceresinde oturumun şubesine ait depoları seçebilirsin. Her satır fiziksel, ayrılan ve kullanılabilir adedi gösterir. Kullanılabilir adet tanımlanan ikmal eşiğine ulaştığında ikmal uyarısı görünür.
 
+**İş emri → İş emri parçaları** ekranında depo ve parça satırını seçip **Ayır**, **Kullan** veya **Ayırmayı kaldır** işlemini yapabilirsin. Sonuç doğrulanamazsa pencere açıkken tutulan aynı işlem için **Aynı işlemi yeniden dene** düğmesini kullan.
+
 PostgreSQL pilot istemcileri için aynı kapsamlı API yoluna `/idempotent` ekleyerek `POST` kullanılabilir. Bu uç nokta geçerli `Idempotency-Key` gerektirir. Başarılı kabul ve aynı içeriğin tekrarı `201` ile aynı takip numarasını ve normal sorgu yolunu döndürür. SQLite denemesinde ilk kabul yolu kullanılabilir.
 
 ## Yerel AI özeti
