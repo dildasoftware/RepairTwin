@@ -27,6 +27,7 @@ internal sealed class CentralIntakeForm : XtraForm
         Name = "centralAcceptanceButton", Dock = DockStyle.Fill, Text = "Yeni kabul", AccessibleName = "Yeni merkezî servis kabulü"
     };
     private readonly SimpleButton queueButton = new() { Dock = DockStyle.Fill, Text = "İş kuyruğu" };
+    private readonly SimpleButton outcomeButton = new() { Dock = DockStyle.Fill, Text = "Kabul sonucunu bul" };
     private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
     private readonly LabelControl message = Label("");
     private readonly MemoEdit fault = new() { Dock = DockStyle.Fill, AccessibleName = "Arıza açıklaması" };
@@ -54,6 +55,7 @@ internal sealed class CentralIntakeForm : XtraForm
         inspectButton.Click += async (_, _) => await InspectAsync();
         acceptanceButton.Click += async (_, _) => await OpenAcceptanceAsync();
         queueButton.Click += async (_, _) => await OpenQueueAsync();
+        outcomeButton.Click += async (_, _) => await OpenOutcomeAsync();
         trackingInput.EditValueChanged += (_, _) =>
         {
             if (snapshot is not null)
@@ -88,7 +90,12 @@ internal sealed class CentralIntakeForm : XtraForm
 
         var title = Label("Merkezî servis kaydı", bold: true);
         title.Appearance.FontSizeDelta = 7;
-        layout.Controls.Add(title, 0, 0);
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 155));
+        header.Controls.Add(title, 0, 0);
+        header.Controls.Add(outcomeButton, 1, 0);
+        layout.Controls.Add(header, 0, 0);
         layout.Controls.Add(BuildSessionPanel(), 0, 1);
 
         var lookup = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 2, Margin = new Padding(0, 8, 0, 0) };
@@ -244,6 +251,21 @@ internal sealed class CentralIntakeForm : XtraForm
         }
     }
 
+    private async Task OpenOutcomeAsync()
+    {
+        if (client is not { } session || pending is not null)
+        {
+            return;
+        }
+
+        using var dialog = new CentralAcceptanceOutcomeForm(session, (int)companyInput.Value, (int)branchInput.Value);
+        if (dialog.ShowDialog(this) == DialogResult.OK && dialog.TrackingNumber is { } trackingNumber && ReferenceEquals(client, session))
+        {
+            trackingInput.Text = trackingNumber;
+            await LoadAsync((active, token) => active.FindAsync(trackingNumber, token), "Kayıt yüklendi.", trackingNumber);
+        }
+    }
+
     private async Task LoadAsync(Func<CentralIntakeClient, CancellationToken, Task<CentralIntakeRecord>> load, string successMessage,
         string? acceptedTrackingNumber = null)
     {
@@ -347,6 +369,7 @@ internal sealed class CentralIntakeForm : XtraForm
         findButton.Enabled = available;
         acceptanceButton.Enabled = available;
         queueButton.Enabled = available;
+        outcomeButton.Enabled = available;
         inspectButton.Enabled = available && snapshot is { Status: ServiceStatus.Received, VersionTag: { IsWeak: false } tag } && tag.Tag != "*";
     }
 

@@ -105,7 +105,7 @@ public sealed class CentralIntakeClient : IDisposable
 
         using var request = new HttpRequestMessage(HttpMethod.Post, requestsPath + "idempotent");
         request.Headers.Authorization = authorization;
-        request.Headers.Add("Idempotency-Key", submission.Key);
+        request.Headers.Add("Idempotency-Key", submission.RecoveryReference);
         request.Content = JsonContent.Create(submission.Command, options: JsonOptions);
 
         using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
@@ -115,14 +115,48 @@ public sealed class CentralIntakeClient : IDisposable
             throw new InvalidDataException("Sunucu kabulün oluşturulduğunu doğrulamadı.");
         }
 
-        var result = await response.Content.ReadFromJsonAsync<AcceptanceResult>(JsonOptions, cancellationToken).ConfigureAwait(false);
-        var trackingNumber = result?.TrackingNumber;
+        var trackingNumber = await ReadTrackingNumberAsync(response, cancellationToken).ConfigureAwait(false);
         var location = response.Headers.Location;
-        if (!ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id) ||
-            trackingNumber != ServiceRequest.FormatTrackingNumber(id) || location is null || location.IsAbsoluteUri ||
-            location.OriginalString != "/" + requestsPath + trackingNumber)
+        if (location is null || location.IsAbsoluteUri || location.OriginalString != "/" + requestsPath + trackingNumber)
         {
             throw new InvalidDataException("Sunucu takip numarasını ve kabul adresini doğrulamadı.");
+        }
+
+        return trackingNumber;
+    }
+
+    public async Task<string?> FindAcceptanceOutcomeAsync(string reference, CancellationToken cancellationToken = default)
+    {
+        if (reference is not { Length: > 0 and <= 128 } ||
+            reference.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('.' or '_' or ':' or '-')))
+        {
+            throw new ArgumentException("Geçerli bir kabul işlem referansı girin.", nameof(reference));
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, requestsPath + "acceptance-outcome");
+        request.Headers.Authorization = authorization;
+        request.Headers.Add("Idempotency-Key", reference);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+        response.EnsureSuccessStatusCode();
+        if (response.StatusCode != HttpStatusCode.OK)
+        {
+            throw new InvalidDataException("Sunucu kabul sonucunu doğrulamadı.");
+        }
+
+        return await ReadTrackingNumberAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<string> ReadTrackingNumberAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var result = await response.Content.ReadFromJsonAsync<AcceptanceResult>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        var trackingNumber = result?.TrackingNumber;
+        if (!ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id) || trackingNumber != ServiceRequest.FormatTrackingNumber(id))
+        {
+            throw new InvalidDataException("Sunucu geçerli bir takip numarası döndürmedi.");
         }
 
         return trackingNumber;

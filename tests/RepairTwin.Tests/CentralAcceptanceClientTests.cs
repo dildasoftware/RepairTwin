@@ -103,6 +103,66 @@ public sealed class CentralAcceptanceClientTests
         Assert.Equal(FirstLocation, created.Headers.Location?.OriginalString);
     }
 
+    [PostgreSqlFact]
+    public async Task OnlyTheAuthorizedOriginalActorCanRecoverTheTrackingNumberAfterRestart()
+    {
+        await using var database = await PostgreSqlTestDatabase.CreateAsync();
+        var (initial, loginList) = await ServiceIntakeDemo.CreateAsync(database.ConnectionString);
+        string reference;
+        string oldToken;
+        await using (initial)
+        {
+            await initial.StartAsync();
+            var login = Assert.Single(loginList, person => person.StaffId == "e1-staff-1-1");
+            oldToken = login.Token;
+            using var client = new CentralIntakeClient(new Uri(Assert.Single(initial.Urls)), 1, 1, oldToken);
+            var submission = client.PrepareAcceptance(login.DeviceId, "Sentetik sonucu kurtarma kaydı");
+            reference = submission.RecoveryReference;
+            Assert.Null(await client.FindAcceptanceOutcomeAsync(reference));
+            Assert.Equal((0L, 0L, 0L), await CountsAsync(database));
+            Assert.Equal(FirstTrackingNumber, await client.SubmitAcceptanceAsync(submission));
+        }
+
+        await PostgreSqlTestDatabase.ExecuteAsync(database.ConnectionString, """
+            INSERT INTO repairtwin_e1.staff_membership_roles VALUES (1, 1, 'e1-auditor-1-1', 'intake_operator');
+            """);
+        var (restarted, currentLogins) = await ServiceIntakeDemo.CreateAsync(database.ConnectionString);
+        await using var server = restarted;
+        await server.StartAsync();
+        var endpoint = new Uri(Assert.Single(server.Urls));
+        var currentToken = Assert.Single(currentLogins, person => person.StaffId == "e1-staff-1-1").Token;
+        using var original = new CentralIntakeClient(endpoint, 1, 1, currentToken);
+        using var expired = new CentralIntakeClient(endpoint, 1, 1, oldToken);
+        using var colleague = new CentralIntakeClient(endpoint, 1, 1,
+            Assert.Single(currentLogins, person => person.StaffId == "e1-auditor-1-1").Token);
+        using var outside = new CentralIntakeClient(endpoint, 1, 2,
+            Assert.Single(currentLogins, person => person.StaffId == "e1-staff-1-2").Token);
+
+        Assert.Equal(FirstTrackingNumber, await original.FindAcceptanceOutcomeAsync(reference));
+        Assert.Null(await colleague.FindAcceptanceOutcomeAsync(reference));
+        Assert.Null(await outside.FindAcceptanceOutcomeAsync(reference));
+        var unauthorized = await Assert.ThrowsAsync<HttpRequestException>(() => expired.FindAcceptanceOutcomeAsync(reference));
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
+
+        using var http = new HttpClient { BaseAddress = endpoint };
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", currentToken);
+        using var missing = await http.GetAsync(BranchOne + "/acceptance-outcome");
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        using var lookup = new HttpRequestMessage(HttpMethod.Get, BranchOne + "/acceptance-outcome");
+        lookup.Headers.Add("Idempotency-Key", reference);
+        using var confirmed = await http.SendAsync(lookup);
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+        Assert.True(confirmed.Headers.CacheControl?.NoStore);
+
+        await PostgreSqlTestDatabase.ExecuteAsync(database.ConnectionString, """
+            UPDATE repairtwin_e1.staff_memberships SET active = false
+            WHERE company_id = 1 AND branch_id = 1 AND staff_id = 'e1-staff-1-1';
+            """);
+        var revoked = await Assert.ThrowsAsync<HttpRequestException>(() => original.FindAcceptanceOutcomeAsync(reference));
+        Assert.Equal(HttpStatusCode.Forbidden, revoked.StatusCode);
+        Assert.Equal((1L, 1L, 1L), await CountsAsync(database));
+    }
+
     [Theory]
     [InlineData(200, FirstTrackingNumber, FirstLocation)]
     [InlineData(201, null, FirstLocation)]
