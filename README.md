@@ -147,6 +147,8 @@ API konsolundaki `http://127.0.0.1:<port>` adresini, sentetik personelin şirket
 
 **Yeni kabul** ile sentetik cihaz numarasını, arıza açıklamasını ve varsa fiziksel teslim bilgilerini gir. Bağlantı kesilirse **Aynı isteği yeniden dene** seçeneği mevcut taslağı aynı anahtarla gönderir. Taslak pencere açıkken ve ilk oturuma bağlıyken bellekte tutulur. Kabulün takip numarası gösterildikten sonra detay yüklenemezse **Kaydı getir** ile sorguyu yenile.
 
+**İş kuyruğu** yetkili operatörün şubesindeki kabulleri en yeniden en eskiye listeler. **Kaydı aç** seçili kabulün ayrıntısını getirir. **Önceki** ve **Sonraki** ile sayfalar arasında geç, yeni kabulleri görmek için **Yenile** ile başa dön.
+
 PostgreSQL pilot istemcileri için aynı kapsamlı API yoluna `/idempotent` ekleyerek `POST` kullanılabilir. Bu uç nokta geçerli `Idempotency-Key` gerektirir. Başarılı kabul ve aynı içeriğin tekrarı `201` ile aynı takip numarasını ve normal sorgu yolunu döndürür. SQLite denemesinde ilk kabul yolu kullanılabilir.
 
 ## Yerel AI özeti

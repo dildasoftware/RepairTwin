@@ -33,6 +33,7 @@ internal static class PostgreSqlDemo
         await ApplyMigrationAsync(connection, transaction, 4, "004_intake_idempotency.sql");
         await ApplyMigrationAsync(connection, transaction, 5, "005_inspection_version.sql");
         await ApplyMigrationAsync(connection, transaction, 6, "006_branch_warehouses.sql");
+        await ApplyMigrationAsync(connection, transaction, 7, "007_branch_intake_queue.sql");
 
         await transaction.CommitAsync();
 
