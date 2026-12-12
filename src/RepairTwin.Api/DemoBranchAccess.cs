@@ -24,6 +24,9 @@ internal static class DemoBranchAccess
     public const string ReadInventory = "inventory.read";
     public const string AllocateInventory = "inventory.allocate";
     public const string CloseIntake = "intake.close";
+    public const string ReadQuotes = "quote.read";
+    public const string SubmitQuote = "quote.submit";
+    public const string DecideQuote = "quote.decide";
 
     public static async Task<bool> MatchesRouteAsync(AuthorizationHandlerContext context, string? permission = null)
     {

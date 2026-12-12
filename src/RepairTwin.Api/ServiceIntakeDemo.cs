@@ -5,6 +5,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using RepairTwin.Api.PostgreSql;
+using RepairTwin.Application;
 using RepairTwin.Core;
 using RepairTwin.Data;
 
@@ -35,6 +36,8 @@ public static class ServiceIntakeDemo
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<WorkPriority>(allowIntegerValues: false));
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<QualityTestKind>(allowIntegerValues: false));
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<PartMovementKind>(allowIntegerValues: false));
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<QuoteLineKind>(allowIntegerValues: false));
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<CentralQuoteDecisionChannel>(allowIntegerValues: false));
         });
 
         var usePostgres = !string.IsNullOrWhiteSpace(postgres);
@@ -76,6 +79,12 @@ public static class ServiceIntakeDemo
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadInventory)));
             authorization.AddPolicy(DemoBranchAccess.AllocateInventory, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.AllocateInventory)));
+            authorization.AddPolicy(DemoBranchAccess.ReadQuotes, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadQuotes)));
+            authorization.AddPolicy(DemoBranchAccess.SubmitQuote, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.SubmitQuote)));
+            authorization.AddPolicy(DemoBranchAccess.DecideQuote, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.DecideQuote)));
             builder.Services.AddSingleton(_ => PostgreSqlDemo.CreateDataSource(postgres!));
             builder.Services.AddScoped<PostgreSqlDemoBranchIntake>();
             builder.Services.AddScoped<PostgreSqlIntakeQueue>();
@@ -88,6 +97,7 @@ public static class ServiceIntakeDemo
             builder.Services.AddScoped<PostgreSqlWarehouseInventory>();
             builder.Services.AddScoped<PostgreSqlWorkOrderPartMovements>();
             builder.Services.AddScoped<PostgreSqlWorkOrderStock>();
+            builder.Services.AddScoped<PostgreSqlWorkOrderQuotes>();
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
         else
@@ -111,6 +121,7 @@ public static class ServiceIntakeDemo
             WarehouseInventoryEndpoints.Map(app);
             WorkOrderPartMovementEndpoints.Map(app);
             WorkOrderStockEndpoints.Map(app);
+            WorkOrderQuoteEndpoints.Map(app);
         }
 
         try

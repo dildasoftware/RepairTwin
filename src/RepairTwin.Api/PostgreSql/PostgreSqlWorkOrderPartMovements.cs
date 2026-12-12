@@ -4,7 +4,7 @@ using RepairTwin.Core;
 
 namespace RepairTwin.Api.PostgreSql;
 
-internal enum PartMovementOutcome { Recorded, MissingRequest, Forbidden, Stale, WorkNotOpen, ConflictingOperation, InsufficientStock }
+internal enum PartMovementOutcome { Recorded, MissingRequest, Forbidden, Stale, WorkNotOpen, ConflictingOperation, InsufficientStock, QuoteApprovalRequired }
 
 internal sealed class PostgreSqlWorkOrderPartMovements(NpgsqlDataSource source, TimeProvider clock)
 {
@@ -34,7 +34,8 @@ internal sealed class PostgreSqlWorkOrderPartMovements(NpgsqlDataSource source, 
                 SELECT 1 FROM repairtwin_e1.service_request_repairs p
                 WHERE p.company_id = r.company_id AND p.branch_id = r.branch_id AND p.request_id = r.request_id
             ))),
-                old.staff_id, old.warehouse_id, old.part_id, old.kind, old.quantity, old.request_version, r.version
+                old.staff_id, old.warehouse_id, old.part_id, old.kind, old.quantity, old.request_version, r.version,
+                repairtwin_e1.has_unapproved_latest_quote(r.company_id, r.branch_id, r.request_id)
             FROM repairtwin_e1.service_requests r
             LEFT JOIN repairtwin_e1.work_order_assignments w USING (company_id, branch_id, request_id)
             LEFT JOIN repairtwin_e1.service_request_inspections i USING (company_id, branch_id, request_id)
@@ -68,6 +69,10 @@ internal sealed class PostgreSqlWorkOrderPartMovements(NpgsqlDataSource source, 
             if (row.IsDBNull(0) || !row.GetBoolean(0))
             {
                 return PartMovementOutcome.WorkNotOpen;
+            }
+            if (movement.Kind == PartMovementKind.Consumption && row.GetBoolean(8))
+            {
+                return PartMovementOutcome.QuoteApprovalRequired;
             }
         }
 
