@@ -20,14 +20,23 @@ internal static class ServiceIntakeEndpoints
         {
             requests.MapPost("/idempotent", RegisterWithKeyAsync).RequireAuthorization(DemoBranchAccess.CreateIntake);
             requests.MapGet("/queue", ReadQueueAsync).RequireAuthorization(DemoBranchAccess.ReadQueue);
+            requests.MapGet("/assigned-queue", ReadAssignedQueueAsync).RequireAuthorization(DemoBranchAccess.ReadAssignedQueue);
             requests.MapGet("/acceptance-outcome", ReadAcceptanceOutcomeAsync).RequireAuthorization(DemoBranchAccess.CreateIntake);
             requests.MapPatch("/{trackingNumber}", StartInspectionAsync).RequireAuthorization(DemoBranchAccess.StartInspection);
             requests.MapGet("/{trackingNumber}/audit", FindAuditAsync).RequireAuthorization(DemoBranchAccess.ReadAcceptanceAudit);
         }
     }
 
-    private static async Task<IResult> ReadQueueAsync(int companyId, int branchId, int? limit, DateTimeOffset? beforeReceivedAt,
-        int? beforeId, ClaimsPrincipal user, PostgreSqlIntakeQueue queue, CancellationToken cancellationToken)
+    private static Task<IResult> ReadQueueAsync(int companyId, int branchId, int? limit, DateTimeOffset? beforeReceivedAt,
+        int? beforeId, ClaimsPrincipal user, PostgreSqlIntakeQueue queue, CancellationToken cancellationToken) =>
+        ReadQueueCoreAsync(companyId, branchId, limit, beforeReceivedAt, beforeId, user, queue, assignedOnly: false, cancellationToken);
+
+    private static Task<IResult> ReadAssignedQueueAsync(int companyId, int branchId, int? limit, DateTimeOffset? beforeReceivedAt,
+        int? beforeId, ClaimsPrincipal user, PostgreSqlIntakeQueue queue, CancellationToken cancellationToken) =>
+        ReadQueueCoreAsync(companyId, branchId, limit, beforeReceivedAt, beforeId, user, queue, assignedOnly: true, cancellationToken);
+
+    private static async Task<IResult> ReadQueueCoreAsync(int companyId, int branchId, int? limit, DateTimeOffset? beforeReceivedAt,
+        int? beforeId, ClaimsPrincipal user, PostgreSqlIntakeQueue queue, bool assignedOnly, CancellationToken cancellationToken)
     {
         if (limit is < 1 or > 50 || beforeReceivedAt.HasValue != beforeId.HasValue || beforeId is <= 0)
         {
@@ -37,7 +46,7 @@ internal static class ServiceIntakeEndpoints
 
         var actor = DemoBranchAccess.Actor(user, companyId, branchId);
         var cursor = beforeReceivedAt is { } time && beforeId is { } id ? new IntakeQueueCursor(time, id) : null;
-        var result = await queue.ReadAsync(actor, limit ?? 20, cursor, cancellationToken);
+        var result = await queue.ReadAsync(actor, limit ?? 20, cursor, assignedOnly, cancellationToken);
         return result is null ? Results.Forbid() : Results.Ok(result);
     }
 

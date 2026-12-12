@@ -27,6 +27,7 @@ internal sealed class CentralIntakeForm : XtraForm
         Name = "centralAcceptanceButton", Dock = DockStyle.Fill, Text = "Yeni kabul", AccessibleName = "Yeni merkezî servis kabulü"
     };
     private readonly SimpleButton queueButton = new() { Dock = DockStyle.Fill, Text = "İş kuyruğu" };
+    private readonly SimpleButton assignedQueueButton = new() { Dock = DockStyle.Fill, Text = "Bana atananlar" };
     private readonly SimpleButton outcomeButton = new() { Dock = DockStyle.Fill, Text = "Kabul sonucunu bul" };
     private readonly SimpleButton workOrderButton = new() { Dock = DockStyle.Fill, Text = "İş emri" };
     private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
@@ -55,7 +56,8 @@ internal sealed class CentralIntakeForm : XtraForm
         findButton.Click += async (_, _) => await FindAsync();
         inspectButton.Click += async (_, _) => await InspectAsync();
         acceptanceButton.Click += async (_, _) => await OpenAcceptanceAsync();
-        queueButton.Click += async (_, _) => await OpenQueueAsync();
+        queueButton.Click += async (_, _) => await OpenQueueAsync(assignedOnly: false);
+        assignedQueueButton.Click += async (_, _) => await OpenQueueAsync(assignedOnly: true);
         outcomeButton.Click += async (_, _) => await OpenOutcomeAsync();
         workOrderButton.Click += (_, _) => OpenWorkOrder();
         trackingInput.EditValueChanged += (_, _) =>
@@ -92,13 +94,15 @@ internal sealed class CentralIntakeForm : XtraForm
 
         var title = Label("Merkezî servis kaydı", bold: true);
         title.Appearance.FontSizeDelta = 7;
-        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Margin = Padding.Empty };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 155));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 135));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 128));
         header.Controls.Add(title, 0, 0);
         header.Controls.Add(outcomeButton, 1, 0);
         header.Controls.Add(workOrderButton, 2, 0);
+        header.Controls.Add(assignedQueueButton, 3, 0);
         layout.Controls.Add(header, 0, 0);
         layout.Controls.Add(BuildSessionPanel(), 0, 1);
 
@@ -240,14 +244,14 @@ internal sealed class CentralIntakeForm : XtraForm
         await LoadAsync((active, token) => active.FindAsync(trackingNumber, token), "Kayıt yüklendi.", trackingNumber);
     }
 
-    private async Task OpenQueueAsync()
+    private async Task OpenQueueAsync(bool assignedOnly)
     {
         if (client is not { } session || pending is not null)
         {
             return;
         }
 
-        using var dialog = new CentralQueueForm(session, (int)companyInput.Value, (int)branchInput.Value);
+        using var dialog = new CentralQueueForm(session, (int)companyInput.Value, (int)branchInput.Value, assignedOnly);
         if (dialog.ShowDialog(this) == DialogResult.OK && dialog.TrackingNumber is { } trackingNumber && ReferenceEquals(client, session))
         {
             trackingInput.Text = trackingNumber;
@@ -382,6 +386,7 @@ internal sealed class CentralIntakeForm : XtraForm
         findButton.Enabled = available;
         acceptanceButton.Enabled = available;
         queueButton.Enabled = available;
+        assignedQueueButton.Enabled = available;
         outcomeButton.Enabled = available;
         workOrderButton.Enabled = available && snapshot is { VersionTag: not null } record && WorkOrder.CanPlan(record.Status);
         inspectButton.Enabled = available && snapshot is { Status: ServiceStatus.Received, VersionTag: { IsWeak: false } tag } && tag.Tag != "*";
@@ -426,7 +431,7 @@ internal sealed class CentralIntakeForm : XtraForm
         return label;
     }
 
-    private static string StatusLabel(ServiceStatus status) => status switch
+    internal static string StatusLabel(ServiceStatus status) => status switch
     {
         ServiceStatus.Received => "Alındı",
         ServiceStatus.UnderInspection => "İnceleniyor",

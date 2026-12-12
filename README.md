@@ -151,6 +151,8 @@ Yanıtı belirsiz kabul penceresinde işlem referansını kopyalayabilirsin. Son
 
 **İş kuyruğu** yetkili operatörün şubesindeki kabulleri en yeniden en eskiye listeler. **Kaydı aç** seçili kabulün ayrıntısını getirir. **Önceki** ve **Sonraki** ile sayfalar arasında geç, yeni kabulleri görmek için **Yenile** ile başa dön.
 
+Teknisyen oturumunda **Bana atananlar** kişisel kuyruğu açar. Liste güncel iş emrindeki teknisyene göre oluşur ve işin önceliğini gösterir. Başka bir teknisyene aktarılan kayıt, liste yenilendiğinde yeni sahibinin kuyruğunda görünür.
+
 Açık kayıtta **İş emri** ile şubenin aktif teknisyenini ve önceliğini seçip kaydet. Başka bir oturum planı değiştirdiyse **Yenile** ile güncel sürümü aç. **Atama geçmişi**, ayrı okuma izni olan personele kayıtlı sürümleri, teknisyenleri, öncelikleri, işlemi yapan kişiyi ve zamanı gösterir.
 
 PostgreSQL pilot istemcileri için aynı kapsamlı API yoluna `/idempotent` ekleyerek `POST` kullanılabilir. Bu uç nokta geçerli `Idempotency-Key` gerektirir. Başarılı kabul ve aynı içeriğin tekrarı `201` ile aynı takip numarasını ve normal sorgu yolunu döndürür. SQLite denemesinde ilk kabul yolu kullanılabilir.

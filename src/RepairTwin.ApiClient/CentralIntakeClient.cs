@@ -80,10 +80,16 @@ public sealed class CentralIntakeClient : IDisposable
         return new CentralIntakeSubmission(sessionId, new RegisterServiceRequest(validated.DeviceId, validated.FaultDescription, condition));
     }
 
-    public async Task<IntakeQueuePage> ReadQueueAsync(IntakeQueueCursor? cursor = null, int limit = 20,
-        CancellationToken cancellationToken = default)
+    public Task<IntakeQueuePage> ReadQueueAsync(IntakeQueueCursor? cursor = null, int limit = 20,
+        CancellationToken cancellationToken = default) => ReadQueuePageAsync("queue", cursor, limit, cancellationToken);
+
+    public Task<IntakeQueuePage> ReadAssignedQueueAsync(IntakeQueueCursor? cursor = null, int limit = 20,
+        CancellationToken cancellationToken = default) => ReadQueuePageAsync("assigned-queue", cursor, limit, cancellationToken);
+
+    private async Task<IntakeQueuePage> ReadQueuePageAsync(string queue, IntakeQueueCursor? cursor, int limit,
+        CancellationToken cancellationToken)
     {
-        var route = FormattableString.Invariant($"{requestsPath}queue?limit={limit}");
+        var route = FormattableString.Invariant($"{requestsPath}{queue}?limit={limit}");
         if (cursor is not null)
         {
             var time = Uri.EscapeDataString(FormattableString.Invariant($"{cursor.ReceivedAt:O}"));
