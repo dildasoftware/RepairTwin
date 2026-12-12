@@ -106,22 +106,16 @@ public sealed class PostgreSqlWarehouseScopeTests
     public async Task WarehouseMigrationKeepsExistingIntakeWhenAnOptionalDemoBranchWasRemoved()
     {
         await using var database = await PostgreSqlTestDatabase.CreateAsync();
-        var (existing, _) = await ServiceIntakeDemo.CreateAsync(database.ConnectionString);
-        await using (existing)
-        {
-            // Recreate the version 5 state in this disposable test database.
-            await PostgreSqlTestDatabase.ExecuteAsync(database.ConnectionString, """
-                DROP TABLE repairtwin_e1.warehouses;
-                DELETE FROM repairtwin_e1.schema_versions WHERE version = 6;
-                DELETE FROM repairtwin_e1.staff_membership_roles WHERE company_id = 1 AND branch_id = 2;
-                DELETE FROM repairtwin_e1.staff_memberships WHERE company_id = 1 AND branch_id = 2;
-                DELETE FROM repairtwin_e1.devices WHERE company_id = 1 AND branch_id = 2;
-                DELETE FROM repairtwin_e1.branches WHERE company_id = 1 AND branch_id = 2;
-                INSERT INTO repairtwin_e1.service_requests
-                    (company_id, branch_id, device_id, received_by_staff_id, fault_description, received_at)
-                VALUES (1, 1, 1, 'e1-staff-1-1', 'Existing intake', now());
-                """);
-        }
+        await database.InstallThroughAsync(5);
+        await PostgreSqlTestDatabase.ExecuteAsync(database.ConnectionString, """
+            DELETE FROM repairtwin_e1.staff_membership_roles WHERE company_id = 1 AND branch_id = 2;
+            DELETE FROM repairtwin_e1.staff_memberships WHERE company_id = 1 AND branch_id = 2;
+            DELETE FROM repairtwin_e1.devices WHERE company_id = 1 AND branch_id = 2;
+            DELETE FROM repairtwin_e1.branches WHERE company_id = 1 AND branch_id = 2;
+            INSERT INTO repairtwin_e1.service_requests
+                (company_id, branch_id, device_id, received_by_staff_id, fault_description, received_at)
+            VALUES (1, 1, 1, 'e1-staff-1-1', 'Existing intake', now());
+            """);
 
         var (upgraded, _) = await ServiceIntakeDemo.CreateAsync(database.ConnectionString);
         await using var app = upgraded;

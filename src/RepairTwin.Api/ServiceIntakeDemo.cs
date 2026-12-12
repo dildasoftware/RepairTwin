@@ -45,9 +45,12 @@ public static class ServiceIntakeDemo
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadAcceptanceAudit)));
             authorization.AddPolicy(DemoBranchAccess.ReadQueue, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadQueue)));
+            authorization.AddPolicy(DemoBranchAccess.PlanWorkOrder, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.PlanWorkOrder)));
             builder.Services.AddSingleton(_ => PostgreSqlDemo.CreateDataSource(postgres!));
             builder.Services.AddScoped<PostgreSqlDemoBranchIntake>();
             builder.Services.AddScoped<PostgreSqlIntakeQueue>();
+            builder.Services.AddScoped<PostgreSqlWorkshop>();
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
         else
@@ -63,6 +66,10 @@ public static class ServiceIntakeDemo
         app.UseAuthentication();
         app.UseAuthorization();
         ServiceIntakeEndpoints.Map(app, usePostgres);
+        if (usePostgres)
+        {
+            WorkshopEndpoints.Map(app);
+        }
 
         try
         {

@@ -1,4 +1,6 @@
+using System.Text;
 using Npgsql;
+using RepairTwin.Api;
 using Xunit;
 
 namespace RepairTwin.Tests;
@@ -36,6 +38,28 @@ internal sealed class PostgreSqlTestDatabase(string adminConnectionString, strin
     }
 
     public async ValueTask DisposeAsync() => await ExecuteAsync(adminConnectionString, $"DROP DATABASE {databaseName}");
+
+    public async Task InstallThroughAsync(int lastVersion)
+    {
+        var assembly = typeof(ServiceIntakeDemo).Assembly;
+        var names = assembly.GetManifestResourceNames();
+        var script = new StringBuilder("""
+            CREATE SCHEMA repairtwin_e1;
+            CREATE TABLE repairtwin_e1.schema_versions (version integer PRIMARY KEY);
+            """);
+        for (var version = 1; version <= lastVersion; version++)
+        {
+            var prefix = FormattableString.Invariant($"RepairTwin.Api.PostgreSql.{version:D3}_");
+            var name = names.Single(item => item.StartsWith(prefix, StringComparison.Ordinal));
+            await using var migration = assembly.GetManifestResourceStream(name)
+                ?? throw new InvalidOperationException($"Migration {name} is missing from the test assembly.");
+            using var reader = new StreamReader(migration);
+            script.AppendLine().AppendLine(await reader.ReadToEndAsync());
+            script.AppendLine(FormattableString.Invariant($"INSERT INTO repairtwin_e1.schema_versions VALUES ({version});"));
+        }
+
+        await ExecuteAsync(ConnectionString, script.ToString());
+    }
 
     public static async Task ExecuteAsync(string connectionString, string statement)
     {

@@ -12,6 +12,7 @@ internal static class DemoBranchAccess
     public const string StartInspection = "intake.inspect";
     public const string ReadAcceptanceAudit = "intake.audit.read";
     public const string ReadQueue = "intake.queue.read";
+    public const string PlanWorkOrder = "work_order.plan";
 
     public static async Task<bool> MatchesRouteAsync(AuthorizationHandlerContext context, string? permission = null)
     {
