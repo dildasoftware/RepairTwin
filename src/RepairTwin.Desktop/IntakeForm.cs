@@ -59,6 +59,7 @@ internal sealed partial class IntakeForm : XtraForm
         viewConditionButton.Click += (_, _) => ShowIntakeCondition();
         acceptanceReceiptButton.Click += async (_, _) => await SaveReceiptAsync(ServiceReceiptKind.Acceptance);
         deliveryReceiptButton.Click += async (_, _) => await SaveReceiptAsync(ServiceReceiptKind.Delivery);
+        closureButton.Click += async (_, _) => await CloseOrShowReasonAsync();
         advanceButton.Click += async (_, _) => await AdvanceRequestAsync();
         summaryButton.Click += async (_, _) => await SummarizeAsync();
         newTechnicianButton.Click += async (_, _) => await AddTechnicianAsync();
@@ -373,7 +374,7 @@ internal sealed partial class IntakeForm : XtraForm
     {
         var requests = await workspace.ListRequestsAsync();
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var openCount = requests.Count(item => item.Status != ServiceStatus.Delivered);
+        var openCount = requests.Count(item => !ServiceRequest.IsTerminal(item.Status));
         var lateCount = requests.Count(item => WorkOrder.IsOverdue(item.Status, item.TargetDate, today));
         openTotal.Text = openCount.ToString(CultureInfo.InvariantCulture);
         lateTotal.Text = lateCount.ToString(CultureInfo.InvariantCulture);
@@ -381,7 +382,7 @@ internal sealed partial class IntakeForm : XtraForm
 
         var filtered = queueFilter.SelectedIndex switch
         {
-            1 => requests.Where(item => item.Status != ServiceStatus.Delivered),
+            1 => requests.Where(item => !ServiceRequest.IsTerminal(item.Status)),
             2 => requests.Where(item => WorkOrder.IsOverdue(item.Status, item.TargetDate, today)),
             3 => requests.Where(item => item.Status == ServiceStatus.Delivered),
             _ => requests
@@ -587,6 +588,9 @@ internal sealed partial class IntakeForm : XtraForm
         var status = selectedRequest?.Status;
         acceptanceReceiptButton.Enabled = selectedRequest is not null;
         deliveryReceiptButton.Enabled = status == ServiceStatus.Delivered;
+        var hasClosureReason = selectedRequest?.History.LastOrDefault()?.ClosureReason is not null;
+        closureButton.Enabled = hasClosureReason || (status is { } current && ServiceRequest.CanCloseTo(current, ServiceStatus.Cancelled));
+        closureButton.Text = hasClosureReason ? "Kapanış notu" : "Kaydı kapat";
         var canPlan = status.HasValue && WorkOrder.CanPlan(status.Value);
         technicianSelect.Properties.ReadOnly = !canPlan;
         workPrioritySelect.Properties.ReadOnly = !canPlan;
@@ -606,6 +610,7 @@ internal sealed partial class IntakeForm : XtraForm
             ServiceStatus.UnderInspection or ServiceStatus.Rework => "Onarımı tamamla",
             ServiceStatus.Repaired => "Teslim et",
             ServiceStatus.Delivered => "Teslim edildi",
+            ServiceStatus.Cancelled or ServiceStatus.Unrepairable => StatusText(status.Value),
             _ => "İncelemeyi başlat"
         };
     }
@@ -626,6 +631,8 @@ internal sealed partial class IntakeForm : XtraForm
         ServiceStatus.Rework => "Yeniden onarım",
         ServiceStatus.Repaired => "Onarım tamamlandı",
         ServiceStatus.Delivered => "Teslim edildi",
+        ServiceStatus.Cancelled => "İptal edildi",
+        ServiceStatus.Unrepairable => "Onarılamaz",
         _ => status.ToString()
     };
 

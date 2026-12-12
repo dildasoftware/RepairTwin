@@ -6,5 +6,7 @@ public enum ServiceStatus
     UnderInspection = 2,
     Repaired = 3,
     Delivered = 4,
-    Rework = 5
+    Rework = 5,
+    Cancelled = 6,
+    Unrepairable = 7
 }

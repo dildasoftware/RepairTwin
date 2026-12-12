@@ -88,6 +88,27 @@ public sealed class ServiceIntake(IServiceRequestStore store, TimeProvider clock
             return true;
         }, cancellationToken);
 
+    public Task<bool> CloseAsync(string? trackingNumber, int expectedHistoryId, ServiceStatus outcome, string reason,
+        CancellationToken cancellationToken = default) =>
+        store.InWriteTransactionAsync(async () =>
+        {
+            var request = await FindAsync(trackingNumber, cancellationToken);
+            if (request is null)
+            {
+                return false;
+            }
+            if (expectedHistoryId <= 0 || request.History.LastOrDefault()?.Id != expectedHistoryId)
+            {
+                throw new InvalidOperationException("Servis kaydı değişti. Güncel bilgileri yeniden açın.");
+            }
+
+            var changedAt = clock.GetUtcNow();
+            request.Close(outcome, reason, changedAt);
+            await store.ReleaseOpenReservationsForClosureAsync(request.Id, changedAt, cancellationToken);
+            await store.SaveChangesAsync(cancellationToken);
+            return true;
+        }, cancellationToken);
+
     private async Task<bool> ChangeStatusAsync(string? trackingNumber,
         Action<ServiceRequest, DateTimeOffset> change, CancellationToken cancellationToken)
     {

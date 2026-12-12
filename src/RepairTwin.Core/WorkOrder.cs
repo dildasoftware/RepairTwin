@@ -48,7 +48,7 @@ public sealed class WorkOrder
         }
         if (!CanPlan(request.Status))
         {
-            throw new InvalidOperationException("Onarımı tamamlanan kaydın iş emri değiştirilemez.");
+            throw new InvalidOperationException("İş emri yalnızca açık ve çalışılabilir servis kayıtlarında değiştirilebilir.");
         }
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(technicianId);
         if (!Enum.IsDefined(priority))

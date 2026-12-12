@@ -291,6 +291,10 @@ namespace RepairTwin.Data.Migrations
                     b.Property<long>("ChangedAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ClosureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("RepairNote")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");

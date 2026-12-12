@@ -6,6 +6,7 @@ public sealed class ServiceRequest
 {
     public const int DescriptionLimit = 2000;
     public const int RepairNoteLimit = 2000;
+    public const int ClosureReasonLimit = 500;
     private const string TrackingPrefix = "RT-";
 
     private readonly List<ServiceStatusChange> _history = [];
@@ -76,10 +77,31 @@ public sealed class ServiceRequest
     public void Deliver(DateTimeOffset changedAt) =>
         Advance(ServiceStatus.Repaired, ServiceStatus.Delivered, changedAt);
 
+    public static bool CanCloseTo(ServiceStatus current, ServiceStatus outcome) => outcome switch
+    {
+        ServiceStatus.Cancelled => current is ServiceStatus.Received or ServiceStatus.UnderInspection or ServiceStatus.Rework,
+        ServiceStatus.Unrepairable => current is ServiceStatus.UnderInspection or ServiceStatus.Rework,
+        _ => false
+    };
+
+    public static bool IsTerminal(ServiceStatus status) =>
+        status is ServiceStatus.Delivered or ServiceStatus.Cancelled or ServiceStatus.Unrepairable;
+
+    public void Close(ServiceStatus outcome, string reason, DateTimeOffset changedAt)
+    {
+        if (!CanCloseTo(Status, outcome))
+        {
+            throw new InvalidOperationException("Servis kaydı mevcut durumunda bu sonuçla kapatılamaz.");
+        }
+
+        Advance(Status, outcome, changedAt, closureReason: TextField.Required(reason, ClosureReasonLimit, nameof(reason)));
+    }
+
     public bool IsCurrentRepairCheck(QualityCheck check) => Status == ServiceStatus.Repaired &&
         check.ServiceRequestId == Id && check.RepairStatusChangeId == _history[^1].Id;
 
-    private void Advance(ServiceStatus requiredStatus, ServiceStatus nextStatus, DateTimeOffset changedAt, string? repairNote = null)
+    private void Advance(ServiceStatus requiredStatus, ServiceStatus nextStatus, DateTimeOffset changedAt,
+        string? repairNote = null, string? closureReason = null)
     {
         if (Status != requiredStatus)
         {
@@ -91,12 +113,12 @@ public sealed class ServiceRequest
             throw new ArgumentOutOfRangeException(nameof(changedAt), "İşlem zamanı önceki durum kaydından eski olamaz.");
         }
 
-        RecordStatus(nextStatus, changedAt, repairNote);
+        RecordStatus(nextStatus, changedAt, repairNote, closureReason);
     }
 
-    private void RecordStatus(ServiceStatus status, DateTimeOffset changedAt, string? repairNote = null)
+    private void RecordStatus(ServiceStatus status, DateTimeOffset changedAt, string? repairNote = null, string? closureReason = null)
     {
         Status = status;
-        _history.Add(new ServiceStatusChange(status, changedAt, repairNote));
+        _history.Add(new ServiceStatusChange(status, changedAt, repairNote, closureReason));
     }
 }
