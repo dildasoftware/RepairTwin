@@ -146,6 +146,8 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E2 merkezî yeniden onarım ve teslim.** Bir kalite bulgusu, aynı takip numarası altında atölyeye dönüşü ve yeni onarım girişini tetikler. Yeni onarıma ait başarılı kontrol teslimi açar. Ayrı kayıtlar iş emri sürümünü, kararları ve notları izlenebilir tutar. [Akış testleri](tests/RepairTwin.Tests/PostgreSqlReworkTests.cs)
 
+**E2 merkezî depo stoku.** Şirket kataloğu, şubelerin ayrı miktar ve ikmal eşiği taşıyan depo bakiyelerine bağlanır. Atölye iş emrine parça ayırmadan önce kendi deposundaki kullanılabilir miktarı görür. Bir sonraki kabul ölçütü son parçanın eşzamanlı isteklerde tek işe ayrılması ve rezervasyonun stok hareketiyle birlikte kaydedilmesidir. [Depo stok testleri](tests/RepairTwin.Tests/PostgreSqlWarehouseInventoryTests.cs)
+
 ### Aşama kapılarında doğrulama
 
 - **Sürekli regresyon.** Core kuralları, SQLite entegrasyonu, sağlayıcıya özgü PostgreSQL entegrasyonu, API yetki ve idempotensi testleri ile Windows kiosk/masaüstü manuel senaryoları ayrı sonuç gösterir. Temel test koşulları geçmeden aynı aşamaya yeni özellik eklenmez.

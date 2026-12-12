@@ -110,6 +110,11 @@ public sealed class ServiceIntakeApiTests
         var address = Assert.Single(app.Urls);
         using var firstStaff = CreateClient(address, first.Token);
         using var secondStaff = CreateClient(address, second.Token);
+        if (postgres is null)
+        {
+            using var inventory = await firstStaff.GetAsync($"/api/companies/{first.CompanyId}/branches/{first.BranchId}/warehouses");
+            Assert.Equal(HttpStatusCode.NotFound, inventory.StatusCode);
+        }
         var firstIntake = new { deviceId = first.DeviceId, faultDescription = "Ekran açılmıyor" };
         var secondIntake = new { deviceId = second.DeviceId, faultDescription = "Güç düğmesi çalışmıyor" };
 

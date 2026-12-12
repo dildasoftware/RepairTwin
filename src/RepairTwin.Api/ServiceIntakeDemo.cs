@@ -68,6 +68,8 @@ public static class ServiceIntakeDemo
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadQuality)));
             authorization.AddPolicy(DemoBranchAccess.RecordQuality, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.RecordQuality)));
+            authorization.AddPolicy(DemoBranchAccess.ReadInventory, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadInventory)));
             builder.Services.AddSingleton(_ => PostgreSqlDemo.CreateDataSource(postgres!));
             builder.Services.AddScoped<PostgreSqlDemoBranchIntake>();
             builder.Services.AddScoped<PostgreSqlIntakeQueue>();
@@ -76,6 +78,7 @@ public static class ServiceIntakeDemo
             builder.Services.AddScoped<PostgreSqlRepairCompletion>();
             builder.Services.AddScoped<PostgreSqlServiceQuality>();
             builder.Services.AddScoped<PostgreSqlQualityDisposition>();
+            builder.Services.AddScoped<PostgreSqlWarehouseInventory>();
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
         else
@@ -96,6 +99,7 @@ public static class ServiceIntakeDemo
             WorkshopEndpoints.Map(app);
             WorkOrderPlanEndpoints.Map(app);
             ServiceQualityEndpoints.Map(app);
+            WarehouseInventoryEndpoints.Map(app);
         }
 
         try

@@ -21,7 +21,8 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         "branch_role_permissions", "staff_membership_roles", "service_requests", "service_request_acceptance_audit",
         "service_request_idempotency", "service_request_inspections", "warehouses", "branch_technicians",
         "work_order_assignments", "work_order_assignment_events", "service_request_repairs",
-        "service_quality_checks", "service_quality_check_items", "service_request_deliveries", "service_request_reworks"
+        "service_quality_checks", "service_quality_check_items", "service_request_deliveries", "service_request_reworks",
+        "inventory_parts", "warehouse_stock"
     ];
 
     [PostgreSqlBackupFact]
@@ -90,11 +91,15 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
             WHERE company_id = 1 AND branch_id = 2 AND staff_id = 'e1-auditor-1-2';
             UPDATE repairtwin_e1.branch_technicians SET display_name = 'Prova Teknisyeni'
             WHERE company_id = 1 AND branch_id = 1 AND staff_id = 'e2-technician-1-1';
+            UPDATE repairtwin_e1.warehouse_stock SET on_hand = 11
+            WHERE company_id = 1 AND branch_id = 1 AND warehouse_id = 1 AND part_id = 1;
             """);
         var sourceRights = await VerifyApiAsync(sourceAddress, sourceLogins);
         var expected = await SnapshotAsync(source);
         Assert.Equal(2, RowCount(expected["branches"]));
         Assert.Equal(2, RowCount(expected["warehouses"]));
+        Assert.Equal(3, RowCount(expected["inventory_parts"]));
+        Assert.Equal(4, RowCount(expected["warehouse_stock"]));
         Assert.Equal(2, RowCount(expected["branch_technicians"]));
         Assert.Equal(5, RowCount(expected["branch_roles"]));
         Assert.Equal(8, RowCount(expected["staff_membership_roles"]));
@@ -173,13 +178,17 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         var assignmentHistory = await ReadAsync(firstOperator.GetAsync(Plan + "/history"), HttpStatusCode.OK);
         var assignedQueue = await ReadAsync(technician.GetAsync(BranchOne + "/assigned-queue"), HttpStatusCode.OK);
         var quality = await ReadAsync(firstOperator.GetAsync(BranchOne + "/RT-000001/quality"), HttpStatusCode.OK);
+        const string stock = "/api/companies/1/branches/1/warehouses/1/stock";
+        var inventory = await ReadAsync(firstOperator.GetAsync(stock), HttpStatusCode.OK);
+        Assert.Contains("\"onHand\":11", inventory);
+        await ReadAsync(secondOperator.GetAsync(stock), HttpStatusCode.Forbidden);
         await ReadAsync(secondOperator.GetAsync(technicians), HttpStatusCode.Forbidden);
         await ReadAsync(firstOperator.GetAsync($"{BranchOne}/RT-000001/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(inactiveAuditor.GetAsync($"{BranchTwo}/RT-000002/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(auditor.GetAsync($"{BranchTwo}/RT-000002/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(auditor.GetAsync($"{BranchOne}/RT-000002/audit"), HttpStatusCode.NotFound);
         await ReadAsync(auditor.PostAsJsonAsync(BranchOne, new { deviceId = 1, faultDescription = "Yetkisiz kabul" }), HttpStatusCode.Forbidden);
-        return [firstIntake, secondIntake, audit, roster, plan, assignmentHistory, assignedQueue, quality];
+        return [firstIntake, secondIntake, audit, roster, plan, assignmentHistory, assignedQueue, quality, inventory];
     }
 
     private static async Task<Dictionary<string, string>> SnapshotAsync(PostgreSqlTestDatabase database)
