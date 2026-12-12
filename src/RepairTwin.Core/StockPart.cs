@@ -18,6 +18,18 @@ public sealed class StockPart
     public int OnHand { get; private set; }
     public int Reserved { get; private set; }
     public int Available => OnHand - Reserved;
+    public int? ReorderThreshold { get; private set; }
+    public bool NeedsReorder => ReorderThreshold is int threshold && Available <= threshold;
+
+    public void SetReorderThreshold(int? threshold)
+    {
+        if (threshold is < 0 or > StockLimit)
+        {
+            throw new ArgumentOutOfRangeException(nameof(threshold), $"İkmal eşiği 0 ile {StockLimit} arasında olmalıdır.");
+        }
+
+        ReorderThreshold = threshold;
+    }
 
     public void Receive(int quantity)
     {

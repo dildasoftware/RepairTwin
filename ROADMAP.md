@@ -140,6 +140,8 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E2 yerel kapanış.** İptal ve onarılamaz kapanışlarında gerekçe, durum olayı ve açık rezervasyonların çözülmesi aynı SQLite işleminde yazılır. Eski sürüm, eşzamanlı rezervasyon ve ara adımda geri alma sınandı. [Kapanış testleri](tests/RepairTwin.Tests/ServiceClosureTests.cs)
 
+**E2 yerel kritik stok.** Katalogda ikmal eşiği, ayrılan miktar düşüldükten sonraki stokla karşılaştırılır. Rezervasyon değişiklikleri kritik sonucu etkiler. Sonraki merkezî masaüstü bağlantısı iki kullanıcılı pilotun temelidir. Kısmi tedarik, stok hareketi ve açık sipariş adedini aynı süreçte birleştirecek. [Stok testleri](tests/RepairTwin.Tests/StockThresholdTests.cs)
+
 ### Aşama kapılarında doğrulama
 
 - **Sürekli regresyon.** Core kuralları, SQLite entegrasyonu, sağlayıcıya özgü PostgreSQL entegrasyonu, API yetki ve idempotensi testleri ile Windows kiosk/masaüstü manuel senaryoları ayrı sonuç gösterir. Temel test koşulları geçmeden aynı aşamaya yeni özellik eklenmez.
@@ -158,7 +160,7 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 | E3–E4 · Pilot işletimi | Yetkili kullanıcı, kurulum ve yükseltme provası, lisans, erişim günlüğü, şifreli yedek, izleme ve destek sorumluluğu belirlenir. Temsili iş hacminde yanıt süreleri, geri yükleme süresi ve kabul edilebilir veri kaybı ölçülür. |
 | E4 · Ticari yayın | Pilot işletme kabulü, dağıtım lisansı, paket ve sürüm desteği, müşteri verisi saklama ve dışa aktarma akışı tamamlanır. Gerçek veri geçişi ve dış yayına geçiş, mevcut onay sınırlarına göre ayrı değerlendirilir. |
 
-E1’de doğrulanmış olan veritabanı güvenlik ve eşzamanlılık kuralları, E2’de masaüstünün merkezî iş akışına taşınacak. Yerel kapanışın ardından pilotta ikmal kararına temel olacak kritik stok görünümü ele alınır. Yeni işler pilot akışındaki somut ihtiyaca ve yukarıdaki çıkış koşullarına göre sıraya alınır.
+E1’de doğrulanmış olan veritabanı güvenlik ve eşzamanlılık kuralları, E2’de masaüstünün merkezî iş akışına taşınacak. Yerel kapanış ve kritik stok dilimlerinden sonra aynı kabulün iki masaüstü oturumunda açılması ve sürümlü inceleme sınanır. Yeni işler pilot akışındaki somut ihtiyaca ve yukarıdaki çıkış koşullarına göre sıraya alınır.
 
 ### Mevcut belgeleri güncelleme planı
 

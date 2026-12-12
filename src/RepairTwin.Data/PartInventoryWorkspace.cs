@@ -40,6 +40,13 @@ public sealed class PartInventoryWorkspace(RepairTwinDbContext db, TimeProvider 
         await transaction.CommitAsync(cancellationToken);
     }
 
+    public async Task SetReorderThresholdAsync(int partId, int? threshold, CancellationToken cancellationToken = default)
+    {
+        var part = await LoadPartAsync(partId, cancellationToken);
+        part.SetReorderThreshold(threshold);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task ApplyToWorkOrderAsync(int workOrderId, int partId, PartMovementKind kind, int quantity,
         CancellationToken cancellationToken = default)
     {

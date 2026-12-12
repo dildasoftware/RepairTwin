@@ -20,6 +20,8 @@ internal sealed class InventoryForm : XtraForm
     private readonly SpinEdit quantity = new() { Width = 83, AccessibleName = "İşlem adedi" };
     private readonly SimpleButton addPart = MakeButton("Parça ekle");
     private readonly SimpleButton receive = MakeButton("Stok girişi");
+    private readonly SimpleButton setThreshold = MakeButton("İkmal eşiği", 115);
+    private readonly CheckEdit criticalOnly = new() { Width = 155, Text = "Yalnız kritik stok", AccessibleName = "Yalnız kritik stok" };
     private readonly SimpleButton reserve = MakeButton("Parça ayır");
     private readonly SimpleButton release = MakeButton("Rezervasyonu çöz", 130);
     private readonly SimpleButton consume = MakeButton("Kullan");
@@ -46,6 +48,8 @@ internal sealed class InventoryForm : XtraForm
         partsView.FocusedRowChanged += async (_, _) => await RunAsync(LoadMovementsAsync);
         addPart.Click += async (_, _) => await AddPartAsync();
         receive.Click += async (_, _) => await ApplyAsync(PartMovementKind.Receipt);
+        setThreshold.Click += async (_, _) => await SetThresholdAsync();
+        criticalOnly.CheckedChanged += async (_, _) => await RunAsync(workspace => ReloadAsync(workspace));
         reserve.Click += async (_, _) => await ApplyAsync(PartMovementKind.Reservation);
         release.Click += async (_, _) => await ApplyAsync(PartMovementKind.Release);
         consume.Click += async (_, _) => await ApplyAsync(PartMovementKind.Consumption);
@@ -79,6 +83,10 @@ internal sealed class InventoryForm : XtraForm
         quantity.Value = 1;
         var mainActions = Row(new LabelControl { Text = "İşlem adedi", Margin = new Padding(2, 8, 7, 0) },
             quantity, addPart, receive);
+        if (!workOrderId.HasValue)
+        {
+            mainActions.Controls.AddRange([setThreshold, criticalOnly]);
+        }
         layout.Controls.Add(mainActions, 0, 1);
 
         BindGrid(partsGrid, partsView);
@@ -91,6 +99,11 @@ internal sealed class InventoryForm : XtraForm
         {
             partsView.Columns.AddVisible(nameof(PartRow.OrderReserved), "Bu işe ayrılan").Width = 104;
             partsView.Columns.AddVisible(nameof(PartRow.OrderUsed), "Bu işte kullanılan").Width = 112;
+        }
+        else
+        {
+            partsView.Columns.AddVisible(nameof(PartRow.ReorderThreshold), "İkmal eşiği").Width = 94;
+            partsView.Columns.AddVisible(nameof(PartRow.ReorderStatus), "Stok durumu").Width = 108;
         }
         layout.Controls.Add(partsGrid, 0, 2);
         movementTitle.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
@@ -117,15 +130,18 @@ internal sealed class InventoryForm : XtraForm
             ? (await workspace.ListAllocationsAsync(orderId)).ToDictionary(item => item.StockPartId)
             : new Dictionary<int, PartAllocation>();
         var parts = await workspace.ListPartsAsync();
-        partsGrid.DataSource = parts.Select(part =>
+        var visibleParts = criticalOnly.Checked ? parts.Where(part => part.NeedsReorder) : parts;
+        var rows = visibleParts.Select(part =>
         {
             var allocation = allocations.GetValueOrDefault(part.Id);
             return new PartRow(part.Id, part.Code, part.Name, part.OnHand, part.Reserved, part.Available,
-                allocation?.Reserved ?? 0, allocation?.Used ?? 0);
+                allocation?.Reserved ?? 0, allocation?.Used ?? 0, part.ReorderThreshold,
+                part.NeedsReorder ? "Kritik" : part.ReorderThreshold.HasValue ? "Yeterli" : "Eşik yok");
         }).ToList();
-        if (partId is int id)
+        partsGrid.DataSource = rows;
+        if (partId is int id && rows.SingleOrDefault(part => part.Id == id) is { } previous)
         {
-            var row = partsView.LocateByValue(nameof(PartRow.Code), parts.SingleOrDefault(part => part.Id == id)?.Code);
+            var row = partsView.LocateByValue(nameof(PartRow.Code), previous.Code);
             if (row >= 0)
             {
                 partsView.FocusedRowHandle = row;
@@ -153,8 +169,28 @@ internal sealed class InventoryForm : XtraForm
             await RunAsync(async workspace =>
             {
                 var id = await workspace.AddPartAsync(dialog.RequiredValue, dialog.OptionalValue);
+                criticalOnly.Checked = false;
                 await ReloadAsync(workspace, id);
                 SetMessage("Parça kataloğa eklendi.");
+            });
+        }
+    }
+
+    private async Task SetThresholdAsync()
+    {
+        if (SelectedPart is not { } part)
+        {
+            return;
+        }
+
+        using var dialog = new StockThresholdForm(part.Code, part.ReorderThreshold);
+        if (dialog.ShowDialog(this) == DialogResult.OK)
+        {
+            await RunAsync(async workspace =>
+            {
+                await workspace.SetReorderThresholdAsync(part.Id, dialog.Threshold);
+                await ReloadAsync(workspace, part.Id);
+                SetMessage($"{part.Code} · İkmal eşiği güncellendi.");
             });
         }
     }
@@ -216,6 +252,8 @@ internal sealed class InventoryForm : XtraForm
         var selected = SelectedPart;
         addPart.Enabled = !busy;
         receive.Enabled = !busy && selected is not null;
+        setThreshold.Enabled = !busy && selected is not null;
+        criticalOnly.Enabled = !busy;
         var canEditOrder = !busy && workOrderOpen && selected is not null;
         reserve.Enabled = canEditOrder && selected!.Available > 0;
         release.Enabled = canEditOrder && selected!.OrderReserved > 0;
@@ -260,6 +298,6 @@ internal sealed class InventoryForm : XtraForm
     };
 
     private sealed record PartRow(int Id, string Code, string Name, int OnHand, int Reserved, int Available,
-        int OrderReserved, int OrderUsed);
+        int OrderReserved, int OrderUsed, int? ReorderThreshold, string ReorderStatus);
     private sealed record MovementRow(string Time, string Kind, int Quantity, string Order);
 }
