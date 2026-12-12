@@ -163,6 +163,8 @@ Son kalite kontrolü başarısızsa yetkili operatör **Kalite kontrol → Atöl
 
 **Kalite kontrol → Kalite geçmişi** penceresinde onarım sürümünü seçerek o denemenin kararını, kontrol eden personeli, tarihini, bulgusunu ve test sonuçlarını inceleyebilirsin. **Daha eski** önceki sayfaya geçer.
 
+**Depo stoku** penceresinde oturumun şubesine ait depoları seçebilirsin. Her satır fiziksel, ayrılan ve kullanılabilir adedi gösterir. Kullanılabilir adet tanımlanan ikmal eşiğine ulaştığında ikmal uyarısı görünür.
+
 PostgreSQL pilot istemcileri için aynı kapsamlı API yoluna `/idempotent` ekleyerek `POST` kullanılabilir. Bu uç nokta geçerli `Idempotency-Key` gerektirir. Başarılı kabul ve aynı içeriğin tekrarı `201` ile aynı takip numarasını ve normal sorgu yolunu döndürür. SQLite denemesinde ilk kabul yolu kullanılabilir.
 
 ## Yerel AI özeti

@@ -42,6 +42,7 @@ internal static class PostgreSqlDemo
         await ApplyMigrationAsync(connection, transaction, 13, "013_service_quality_check.sql");
         await ApplyMigrationAsync(connection, transaction, 14, "014_quality_gated_delivery.sql");
         await ApplyMigrationAsync(connection, transaction, 15, "015_quality_gated_rework.sql");
+        await ApplyMigrationAsync(connection, transaction, 16, "016_warehouse_inventory.sql");
 
         await transaction.CommitAsync();
 

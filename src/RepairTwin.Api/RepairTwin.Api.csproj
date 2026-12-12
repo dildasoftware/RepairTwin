@@ -25,5 +25,6 @@
     <EmbeddedResource Include="PostgreSql/013_service_quality_check.sql" />
     <EmbeddedResource Include="PostgreSql/014_quality_gated_delivery.sql" />
     <EmbeddedResource Include="PostgreSql/015_quality_gated_rework.sql" />
+    <EmbeddedResource Include="PostgreSql/016_warehouse_inventory.sql" />
   </ItemGroup>
 </Project>

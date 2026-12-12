@@ -33,6 +33,7 @@ internal sealed class CentralIntakeForm : XtraForm
     private readonly SimpleButton completeRepairButton = new() { Dock = DockStyle.Fill, Text = "Onarımı tamamla" };
     private readonly SimpleButton qualityButton = new() { Dock = DockStyle.Fill, Text = "Kalite kontrol" };
     private readonly SimpleButton deliverButton = new() { Dock = DockStyle.Fill, Text = "Teslim et" };
+    private readonly SimpleButton stockButton = new() { Dock = DockStyle.Fill, Text = "Depo stoku" };
     private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
     private readonly LabelControl message = Label("");
     private readonly MemoEdit fault = new() { Dock = DockStyle.Fill, AccessibleName = "Arıza açıklaması" };
@@ -68,6 +69,7 @@ internal sealed class CentralIntakeForm : XtraForm
         completeRepairButton.Click += async (_, _) => await CompleteRepairAsync();
         qualityButton.Click += async (_, _) => await OpenQualityAsync();
         deliverButton.Click += async (_, _) => await OpenDeliveryAsync();
+        stockButton.Click += (_, _) => OpenInventory();
         history.SelectedIndexChanged += (_, _) => ShowSelectedRepairNote();
         trackingInput.EditValueChanged += (_, _) =>
         {
@@ -134,11 +136,13 @@ internal sealed class CentralIntakeForm : XtraForm
         lookup.Controls.Add(queueButton, 4, 1);
         lookup.Controls.Add(qualityButton, 5, 1);
         layout.Controls.Add(lookup, 0, 2);
-        var recordActions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        var recordActions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
         recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
+        recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         recordActions.Controls.Add(recordLabel, 0, 0);
-        recordActions.Controls.Add(deliverButton, 1, 0);
+        recordActions.Controls.Add(stockButton, 1, 0);
+        recordActions.Controls.Add(deliverButton, 2, 0);
         layout.Controls.Add(recordActions, 0, 3);
         layout.Controls.Add(message, 0, 4);
 
@@ -282,6 +286,17 @@ internal sealed class CentralIntakeForm : XtraForm
             trackingInput.Text = trackingNumber;
             await FindAsync();
         }
+    }
+
+    private void OpenInventory()
+    {
+        if (client is not { } session || pending is not null)
+        {
+            return;
+        }
+
+        using var dialog = new CentralWarehouseStockForm(session, (int)companyInput.Value, (int)branchInput.Value);
+        dialog.ShowDialog(this);
     }
 
     private async Task OpenOutcomeAsync()
@@ -476,6 +491,7 @@ internal sealed class CentralIntakeForm : XtraForm
         acceptanceButton.Enabled = available;
         queueButton.Enabled = available;
         assignedQueueButton.Enabled = available;
+        stockButton.Enabled = available;
         outcomeButton.Enabled = available;
         workOrderButton.Enabled = available && snapshot?.VersionTag is not null;
         completeRepairButton.Enabled = available && snapshot is { Status: ServiceStatus.UnderInspection or ServiceStatus.Rework, VersionTag: not null };

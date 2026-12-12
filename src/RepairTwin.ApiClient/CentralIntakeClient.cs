@@ -328,6 +328,36 @@ public sealed class CentralIntakeClient : IDisposable
         return request;
     }
 
+    public async Task<IReadOnlyList<CentralWarehouse>> ListWarehousesAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, branchPath + "warehouses");
+        request.Headers.Authorization = authorization;
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var warehouses = await response.Content.ReadFromJsonAsync<CentralWarehouse[]>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        return warehouses ?? throw new InvalidDataException("Şube depoları okunamadı.");
+    }
+
+    public async Task<CentralWarehouseStockPage> ReadWarehouseStockAsync(int warehouseId, int? afterPartId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(warehouseId);
+        var path = FormattableString.Invariant($"{branchPath}warehouses/{warehouseId}/stock");
+        if (afterPartId is int cursor)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cursor);
+            path += FormattableString.Invariant($"?afterPartId={cursor}");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Authorization = authorization;
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var page = await response.Content.ReadFromJsonAsync<CentralWarehouseStockPage>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        return page is { Warehouse.Id: var id, Items: not null } && id == warehouseId
+            ? page : throw new InvalidDataException("Sunucudan alınan stok sayfası seçilen depoyla eşleşmedi.");
+    }
+
     public void Dispose() => http.Dispose();
 
     private sealed record IntakeDetails(string TrackingNumber, int DeviceId, string FaultDescription, ServiceStatus Status,
