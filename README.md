@@ -27,6 +27,8 @@ Uygulama ilk açılışta `%LocalAppData%\RepairTwin\repairtwin.sqlite` dosyası
 
 Servis kaydını açmadan önce **Kabul bilgileri** ile cihazın fiziksel durumunu ve teslim alınan aksesuarları girebilirsin. Görünür hasar seçilirse açıklama gerekir. Kayıt açıldıktan sonra bu bilgiler cihazın o kabulüne ait olur ve **Kayıt detayı → Kabul bilgileri** bölümünde okunur.
 
+**Kayıt detayı → Kabul fişi PDF** seçili kaydın takip numarası, müşteri, cihaz ve fiziksel kabul bilgilerini A4 belgeye aktarır. Teslim kaydedildikten sonra **Teslim fişi PDF** ile son onarım, son onarıma ait kalite kontrolü ve varsa garanti bitişi de belgede yer alır. Dosyayı kaydedeceğin yer Windows kaydetme penceresinden seçilir.
+
 İncelenen kayıtta yapılan işlemi **Onarım notu** alanına yazıp **Onarımı tamamla** düğmesine bas. **Kalite kontrol** ekranındaki her adım için bir sonuç seç ve kontrolü kaydet. Bir adım başarısızsa bulguyu yaz ve **Atölyeye geri al** ile yeni onarıma başla. Her onarımın notu ve testleri kalite ekranındaki geçmişte görünür. Son onarımın kontrolü başarılıysa **Teslim et** ile işlemi doğrula.
 
 **Yeni kayıt** sekmesinde bir cihaz seçip model ve seri numarasını düzenleyebilirsin. **Cihazı sil** işlemi, servis geçmişi bulunmayan cihazlarda onay alarak uygulanır.

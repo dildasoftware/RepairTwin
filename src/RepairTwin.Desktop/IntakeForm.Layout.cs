@@ -64,6 +64,8 @@ internal sealed partial class IntakeForm
     private readonly ListBoxControl historyList = new() { AccessibleName = "Durum geçmişi" };
     private readonly SimpleButton advanceButton = Button("İncelemeyi başlat", primary: true);
     private readonly SimpleButton summaryButton = Button("AI özeti");
+    private readonly SimpleButton acceptanceReceiptButton = Button("Kabul fişi PDF");
+    private readonly SimpleButton deliveryReceiptButton = Button("Teslim fişi PDF");
 
     private void BuildLayout()
     {
@@ -201,7 +203,7 @@ internal sealed partial class IntakeForm
         repairNoteInput.Properties.MaxLength = ServiceRequest.RepairNoteLimit;
         repairNoteInput.Properties.NullValuePrompt = "Yapılan işlemi yazın";
         historyList.Dock = DockStyle.Fill;
-        var details = Column(Color.White, new Padding(14, 10, 14, 14), 37, 25, 24, 24, 69, 25, 68, 34, -1, 48);
+        var details = Column(Color.White, new Padding(14, 10, 14, 14), 37, 25, 24, 24, 69, 25, 68, 34, -1, 48, 36);
         details.Controls.Add(FieldAndButton(detailNumber, deviceHistoryButton, 116), 0, 0);
         details.Controls.Add(detailStatus, 0, 1);
         details.Controls.Add(detailReceived, 0, 2);
@@ -212,6 +214,7 @@ internal sealed partial class IntakeForm
         details.Controls.Add(FieldAndButton(Label("Durum geçmişi", 10, Ink, bold: true), viewConditionButton, 112), 0, 7);
         details.Controls.Add(historyList, 0, 8);
         details.Controls.Add(FieldAndButton(FieldAndButton(advanceButton, summaryButton, 75), qualityButton, 100), 0, 9);
+        details.Controls.Add(FieldAndButton(acceptanceReceiptButton, deliveryReceiptButton, 120), 0, 10);
         detailsPage.Controls.Add(details);
         workshopPage.Controls.Add(BuildWorkshop());
         return card;
