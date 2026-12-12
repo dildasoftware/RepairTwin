@@ -1,7 +1,9 @@
 # RepairTwin AI — Güncel durum
 
-**11 Aralık 2026 · E1 PostgreSQL şirket ve şube depo kapsamı doğrulandı**
+**12 Aralık 2026 · E2 kabul ve teslim fişleri geliştiriliyor**
 
+- **Ticari çıkış koşulları yol haritasına eklendi.** Çok kullanıcılı merkezî WinForms/API akışı, iki şube yetkisi, eşzamanlı işlem güvenliği, ölçülmüş geri yükleme, kurulum, lisans ve destek koşulları pilot kabulüne bağlandı. [Satışa hazır çok kullanıcılı ürün](ROADMAP.md#satışa-hazır-çok-kullanıcılı-ürün)
+- **E2 RT-015 sürüyor.** Eski yerel şemayı kullanarak kabul ve teslim verisi için okuma modeli ve WinForms düğmeleri geliştiriliyor. Veri sorgusu, PDF çıktısı ve regresyon ayrı doğrulanacak.
 - **E1 depo temeli uygulandı.** İki sentetik şubeye birer `MAIN` deposu bağlandı. Depo kimliği ve kodu şube kapsamında, şube ilişkisi ise şirketle birlikte doğrulanır. Geçerli bir şirketle başka şirkete ait şube numarasının birleşimi reddedildi. [Migration](src/RepairTwin.Api/PostgreSql/006_branch_warehouses.sql) · [Depo testleri](tests/RepairTwin.Tests/PostgreSqlWarehouseScopeTests.cs)
 - **E1 inceleme sürümü uygulandı.** PostgreSQL takip sorgusu güçlü `ETag` döndürür. Aynı adrese `PATCH` ile gelen inceleme isteği `If-Match`, güncel şube yetkisi ve durum üzerinden doğrulanır. Sürüm artışı ve inceleme olayı atomiktir. İki yetkili personelin yarışında tek olay yazıldı. [Migration](src/RepairTwin.Api/PostgreSql/005_inspection_version.sql) · [HTTP testleri](tests/RepairTwin.Tests/PostgreSqlInspectionVersionTests.cs)
 - **E1 tekrar güvenliği uygulandı.** PostgreSQL kabul API’si isteğe bağlı `Idempotency-Key` başlığını şirket, şube ve personel kapsamında işler. Aynı anahtar ve veri aynı takip numarasına bağlanır. Aynı anahtarla farklı veri `409` döndürür. Kabul, denetim kaydı ve anahtar eşlemesi tek PostgreSQL işlemi içinde yazılır. [Migration](src/RepairTwin.Api/PostgreSql/004_intake_idempotency.sql) · [API testleri](tests/RepairTwin.Tests/PostgreSqlIntakeIdempotencyTests.cs)
