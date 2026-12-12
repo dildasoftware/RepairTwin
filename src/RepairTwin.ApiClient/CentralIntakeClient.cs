@@ -18,7 +18,9 @@ public sealed class CentralIntakeClient : IDisposable
             new JsonStringEnumConverter<DeviceAppearance>(allowIntegerValues: false),
             new JsonStringEnumConverter<WorkPriority>(allowIntegerValues: false),
             new JsonStringEnumConverter<QualityTestKind>(allowIntegerValues: false),
-            new JsonStringEnumConverter<PartMovementKind>(allowIntegerValues: false)
+            new JsonStringEnumConverter<PartMovementKind>(allowIntegerValues: false),
+            new JsonStringEnumConverter<QuoteLineKind>(allowIntegerValues: false),
+            new JsonStringEnumConverter<CentralQuoteDecisionChannel>(allowIntegerValues: false)
         }
     };
 
@@ -409,6 +411,53 @@ public sealed class CentralIntakeClient : IDisposable
         if (response.StatusCode != HttpStatusCode.NoContent)
         {
             throw new InvalidDataException("Parça hareketinin kaydı doğrulanamadı.");
+        }
+    }
+
+    public async Task<CentralQuote?> ReadQuoteAsync(string trackingNumber, int? version = null, CancellationToken cancellationToken = default)
+    {
+        var path = version is int value ? FormattableString.Invariant($"/work-order/quotes/{value}") : "/work-order/quotes";
+        using var request = CreateRequest(HttpMethod.Get, trackingNumber, path);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        if (response.StatusCode == HttpStatusCode.NoContent && version is null)
+        {
+            return null;
+        }
+
+        var quote = await response.Content.ReadFromJsonAsync<CentralQuote>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        if (quote is not { Version: > 0, Lines.Count: > 0 } || (version.HasValue && quote.Version != version) ||
+            !ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id) || quote.TrackingNumber != ServiceRequest.FormatTrackingNumber(id))
+        {
+            throw new InvalidDataException("Sunucudan alınan teklif servis kaydıyla eşleşmedi.");
+        }
+
+        return quote;
+    }
+
+    public async Task SubmitQuoteAsync(string trackingNumber, SubmitCentralQuote quote, CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Post, trackingNumber, "/work-order/quotes");
+        request.Content = JsonContent.Create(quote, options: JsonOptions);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        if (response.StatusCode != HttpStatusCode.Created)
+        {
+            throw new InvalidDataException("Teklifin kaydı doğrulanamadı.");
+        }
+    }
+
+    public async Task RecordQuoteDecisionAsync(string trackingNumber, int version, RecordCentralQuoteDecision decision,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(version);
+        using var request = CreateRequest(HttpMethod.Post, trackingNumber, FormattableString.Invariant($"/work-order/quotes/{version}/decision"));
+        request.Content = JsonContent.Create(decision, options: JsonOptions);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        if (response.StatusCode != HttpStatusCode.NoContent)
+        {
+            throw new InvalidDataException("Müşteri kararının kaydı doğrulanamadı.");
         }
     }
 

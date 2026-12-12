@@ -22,7 +22,8 @@ internal sealed class PostgreSqlWorkOrderStock(NpgsqlDataSource source)
                     WHERE p.company_id = r.company_id AND p.branch_id = r.branch_id AND p.request_id = r.request_id
                 ))),
                 w.warehouse_id, w.code, w.name, page.part_id, p.sku, p.name, page.on_hand, page.reserved, page.reorder_point,
-                COALESCE(a.reserved, 0), COALESCE(a.used, 0)
+                COALESCE(a.reserved, 0), COALESCE(a.used, 0),
+                repairtwin_e1.has_unapproved_latest_quote(r.company_id, r.branch_id, r.request_id)
             FROM permission
             LEFT JOIN repairtwin_e1.service_requests r
                 ON permission.allowed AND r.company_id = $1 AND r.branch_id = $2 AND r.request_id = $6
@@ -73,6 +74,7 @@ internal sealed class PostgreSqlWorkOrderStock(NpgsqlDataSource source)
 
         var version = row.GetInt32(1);
         var canMove = row.GetBoolean(2);
+        var quoteApprovalRequired = row.GetBoolean(14);
         var warehouse = new CentralWarehouse(row.GetInt32(3), row.GetString(4), row.GetString(5));
         var items = new List<CentralWorkOrderStockItem>(limit);
         int? nextPartId = null;
@@ -95,6 +97,6 @@ internal sealed class PostgreSqlWorkOrderStock(NpgsqlDataSource source)
         while (await row.ReadAsync(cancellationToken));
 
         return new WorkOrderStockRead(true, new CentralWorkOrderStockPage(ServiceRequest.FormatTrackingNumber(requestId), version,
-            canMove, warehouse, items, nextPartId));
+            canMove, warehouse, items, nextPartId, quoteApprovalRequired));
     }
 }

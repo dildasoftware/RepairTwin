@@ -64,6 +64,7 @@ public sealed class PostgreSqlWorkOrderQuoteTests
         Assert.Equal(33500L, first.TotalMinor);
         Assert.Equal("TRY", first.CurrencyCode);
         Assert.Null(first.Decision);
+        Assert.True((await desk.ReadWorkOrderStockAsync(order.TrackingNumber, 1)).Page.QuoteApprovalRequired);
         Assert.Equal(new[] { "Sentetik işçilik", "Fan" }, first.Lines.Select(line => line.Description));
         await AssertStatusAsync(writer.PostAsJsonAsync(path, initial with { ExpectedLatestVersion = 1 }, Json), HttpStatusCode.Conflict);
         var deniedRepair = await Assert.ThrowsAsync<HttpRequestException>(
@@ -95,6 +96,7 @@ public sealed class PostgreSqlWorkOrderQuoteTests
         Assert.Equal(CentralQuoteDecisionChannel.Email, second.Decision.Channel);
         Assert.Equal(operatorLogin.StaffId, second.Decision.RecordedBy);
         Assert.Equal(12000L, second.TotalMinor);
+        Assert.False((await desk.ReadWorkOrderStockAsync(order.TrackingNumber, 1)).Page.QuoteApprovalRequired);
         await MoveAsync(writer, order, PartMovementKind.Consumption, HttpStatusCode.NoContent);
         await technician.CompleteRepairAsync(order, "Onaydan sonra sentetik onarım tamamlandı");
         Assert.Equal(ServiceStatus.Repaired, (await desk.FindAsync(order.TrackingNumber)).Status);
