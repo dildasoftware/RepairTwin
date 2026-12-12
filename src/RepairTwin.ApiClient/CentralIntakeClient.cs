@@ -15,12 +15,14 @@ public sealed class CentralIntakeClient : IDisposable
         Converters =
         {
             new JsonStringEnumConverter<ServiceStatus>(allowIntegerValues: false),
-            new JsonStringEnumConverter<DeviceAppearance>(allowIntegerValues: false)
+            new JsonStringEnumConverter<DeviceAppearance>(allowIntegerValues: false),
+            new JsonStringEnumConverter<WorkPriority>(allowIntegerValues: false)
         }
     };
 
     private readonly HttpClient http;
     private readonly AuthenticationHeaderValue authorization;
+    private readonly string branchPath;
     private readonly string requestsPath;
     private readonly Guid sessionId = Guid.NewGuid();
 
@@ -47,7 +49,8 @@ public sealed class CentralIntakeClient : IDisposable
         }
 
         authorization = new AuthenticationHeaderValue("Bearer", token);
-        requestsPath = FormattableString.Invariant($"api/companies/{companyId}/branches/{branchId}/service-requests/");
+        branchPath = FormattableString.Invariant($"api/companies/{companyId}/branches/{branchId}/");
+        requestsPath = branchPath + "service-requests/";
         http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false })
         {
             BaseAddress = new Uri(origin + "/"),
@@ -177,14 +180,83 @@ public sealed class CentralIntakeClient : IDisposable
         response.EnsureSuccessStatusCode();
     }
 
-    private HttpRequestMessage CreateRequest(HttpMethod method, string trackingNumber)
+    public async Task<IReadOnlyList<WorkshopTechnician>> ListWorkshopTechniciansAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, branchPath + "workshop/technicians");
+        request.Headers.Authorization = authorization;
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<WorkshopTechnician[]>(JsonOptions, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidDataException("İş emrine atanabilir teknisyen listesi alınamadı.");
+    }
+
+    public async Task<CentralWorkOrderView> ReadWorkOrderAsync(string trackingNumber, CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Get, trackingNumber, "/work-order");
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        if (response.StatusCode == HttpStatusCode.NoContent)
+        {
+            return new CentralWorkOrderView(null, null);
+        }
+
+        return await ReadWorkOrderViewAsync(response, trackingNumber, HttpStatusCode.OK, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<CentralWorkOrderView> AssignWorkOrderAsync(string trackingNumber, AssignWorkOrder assignment,
+        CentralWorkOrderView previous, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(assignment);
+        ArgumentNullException.ThrowIfNull(previous);
+        using var request = CreateRequest(HttpMethod.Put, trackingNumber, "/work-order");
+        var creating = previous.Order is null;
+        if (creating)
+        {
+            request.Headers.IfNoneMatch.Add(EntityTagHeaderValue.Any);
+        }
+        else if (previous.VersionTag is { IsWeak: false } tag && !tag.Equals(EntityTagHeaderValue.Any))
+        {
+            request.Headers.IfMatch.Add(tag);
+        }
+        else
+        {
+            throw new InvalidOperationException("Atamadan önce iş emri sürümünü yenileyin.");
+        }
+
+        request.Content = JsonContent.Create(assignment, options: JsonOptions);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        return await ReadWorkOrderViewAsync(response, trackingNumber, creating ? HttpStatusCode.Created : HttpStatusCode.OK,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<CentralWorkOrderView> ReadWorkOrderViewAsync(HttpResponseMessage response, string trackingNumber,
+        HttpStatusCode expectedStatus, CancellationToken cancellationToken)
+    {
+        if (response.StatusCode != expectedStatus || response.Headers.ETag is not { IsWeak: false } tag ||
+            tag.Equals(EntityTagHeaderValue.Any))
+        {
+            throw new InvalidDataException("Sunucu geçerli iş emri sürümünü döndürmedi.");
+        }
+
+        var order = await response.Content.ReadFromJsonAsync<CentralWorkOrder>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        if (order is null || order.Revision < 1 || !ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id) ||
+            order.TrackingNumber != ServiceRequest.FormatTrackingNumber(id))
+        {
+            throw new InvalidDataException("Sunucudan alınan iş emri servis kaydıyla eşleşmedi.");
+        }
+
+        return new CentralWorkOrderView(order, tag);
+    }
+
+    private HttpRequestMessage CreateRequest(HttpMethod method, string trackingNumber, string suffix = "")
     {
         if (!ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id))
         {
             throw new ArgumentException("Geçerli bir RT takip numarası girin.", nameof(trackingNumber));
         }
 
-        var route = FormattableString.Invariant($"{requestsPath}RT-{id:D6}");
+        var route = FormattableString.Invariant($"{requestsPath}RT-{id:D6}{suffix}");
         var request = new HttpRequestMessage(method, route);
         request.Headers.Authorization = authorization;
         return request;
