@@ -144,6 +144,18 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
         return row.GetInt32(0);
     }
 
+    public async Task<string?> FindAcceptanceOutcomeAsync(DemoIntakeActor actor, string reference, CancellationToken cancellationToken)
+    {
+        await using var query = WithActor(source.CreateCommand("""
+            SELECT request_id FROM repairtwin_e1.service_request_idempotency
+            WHERE company_id = $1 AND branch_id = $2 AND staff_id = $3 AND idempotency_key = $4
+              AND repairtwin_e1.has_branch_permission($1, $2, $3, $5)
+            """), actor);
+        query.Parameters.Add(new NpgsqlParameter { Value = reference });
+        query.Parameters.Add(new NpgsqlParameter { Value = DemoBranchAccess.CreateIntake });
+        return await query.ExecuteScalarAsync(cancellationToken) is int id ? ServiceRequest.FormatTrackingNumber(id) : null;
+    }
+
     public async Task<DemoIntakeDetails?> FindAsync(DemoIntakeActor actor, string trackingNumber, CancellationToken cancellationToken)
     {
         if (!ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id))

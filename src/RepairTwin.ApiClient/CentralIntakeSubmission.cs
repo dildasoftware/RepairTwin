@@ -11,6 +11,6 @@ public sealed class CentralIntakeSubmission
     }
 
     internal Guid SessionId { get; }
-    internal string Key { get; } = Guid.NewGuid().ToString("N");
+    public string RecoveryReference { get; } = Guid.NewGuid().ToString("N");
     internal RegisterServiceRequest Command { get; }
 }

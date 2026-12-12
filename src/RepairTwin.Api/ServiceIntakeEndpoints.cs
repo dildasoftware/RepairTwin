@@ -20,6 +20,7 @@ internal static class ServiceIntakeEndpoints
         {
             requests.MapPost("/idempotent", RegisterWithKeyAsync).RequireAuthorization(DemoBranchAccess.CreateIntake);
             requests.MapGet("/queue", ReadQueueAsync).RequireAuthorization(DemoBranchAccess.ReadQueue);
+            requests.MapGet("/acceptance-outcome", ReadAcceptanceOutcomeAsync).RequireAuthorization(DemoBranchAccess.CreateIntake);
             requests.MapPatch("/{trackingNumber}", StartInspectionAsync).RequireAuthorization(DemoBranchAccess.StartInspection);
             requests.MapGet("/{trackingNumber}/audit", FindAuditAsync).RequireAuthorization(DemoBranchAccess.ReadAcceptanceAudit);
         }
@@ -97,6 +98,31 @@ internal static class ServiceIntakeEndpoints
         }
 
         return key;
+    }
+
+    private static async Task<IResult> ReadAcceptanceOutcomeAsync(int companyId, int branchId, ClaimsPrincipal user,
+        HttpRequest request, HttpResponse response, PostgreSqlDemoBranchIntake intake, CancellationToken cancellationToken)
+    {
+        response.Headers.CacheControl = "no-store";
+        string? reference;
+        try
+        {
+            reference = ReadIdempotencyKey(request);
+        }
+        catch (ArgumentException error)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: error.Message);
+        }
+        if (reference is null)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Kabul sonucunu bulmak için işlem referansı gerekir");
+        }
+
+        var actor = DemoBranchAccess.Actor(user, companyId, branchId);
+        var trackingNumber = await intake.FindAcceptanceOutcomeAsync(actor, reference, cancellationToken);
+        return trackingNumber is null
+            ? Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Bu oturum kapsamındaki kabul sonucu bulunamadı")
+            : Results.Ok(new { trackingNumber });
     }
 
     private static async Task<IResult> FindAsync(int companyId, int branchId, string trackingNumber,

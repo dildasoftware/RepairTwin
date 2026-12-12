@@ -31,6 +31,9 @@ internal sealed class CentralAcceptanceForm : XtraForm
         Name = "statusMessage", AccessibleName = "Kabul işlemi sonucu", Dock = DockStyle.Fill, AutoSizeMode = LabelAutoSizeMode.None
     };
     private readonly LabelControl conditionStatus = new() { AutoSizeMode = LabelAutoSizeMode.None, Width = 265, Height = 32 };
+    private readonly TextEdit recoveryReference = new() { Dock = DockStyle.Fill, AccessibleName = "Kabul işlem referansı" };
+    private readonly TableLayoutPanel recoveryArea = new() { Dock = DockStyle.Fill, ColumnCount = 2, Visible = false };
+    private readonly RowStyle recoveryRow = new(SizeType.Absolute, 0);
     private IntakeConditionInput? condition;
     private CentralIntakeSubmission? submission;
     private bool sending;
@@ -42,7 +45,7 @@ internal sealed class CentralAcceptanceForm : XtraForm
     {
         this.client = client;
         Text = "Yeni merkezî servis kabulü";
-        ClientSize = new Size(640, 420);
+        ClientSize = new Size(640, 450);
         MinimumSize = new Size(610, 430);
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = false;
@@ -55,6 +58,7 @@ internal sealed class CentralAcceptanceForm : XtraForm
         deviceInput.Properties.MaxValue = int.MaxValue;
         deviceInput.Value = 1;
         faultInput.Properties.MaxLength = ServiceRequest.DescriptionLimit;
+        recoveryReference.Properties.ReadOnly = true;
         message.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         conditionStatus.Text = "Fiziksel bilgi isteğe bağlıdır.";
         message.Text = "Sunucudaki cihaz numarasını ve arıza açıklamasını girin.";
@@ -69,11 +73,13 @@ internal sealed class CentralAcceptanceForm : XtraForm
 
     private Control BuildLayout(int companyId, int branchId)
     {
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 8, Padding = new Padding(18) };
-        foreach (var height in new[] { 35, 23, 32, 24, -1, 44, 58, 42 })
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 9, Padding = new Padding(18) };
+        foreach (var height in new[] { 35, 23, 32, 24, -1, 44, 58 })
         {
             layout.RowStyles.Add(height < 0 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.Absolute, height));
         }
+        layout.RowStyles.Add(recoveryRow);
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         var scope = new LabelControl
         {
             Text = $"Oturum kapsamı  ·  Şirket {companyId}  ·  Şube {branchId}", Dock = DockStyle.Fill,
@@ -90,9 +96,14 @@ internal sealed class CentralAcceptanceForm : XtraForm
         conditionArea.Controls.AddRange([conditionButton, conditionStatus]);
         layout.Controls.Add(conditionArea, 0, 5);
         layout.Controls.Add(message, 0, 6);
+        recoveryArea.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 218));
+        recoveryArea.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        recoveryArea.Controls.Add(new LabelControl { Text = "Sonucu sorgulamak için referans", Dock = DockStyle.Fill }, 0, 0);
+        recoveryArea.Controls.Add(recoveryReference, 1, 0);
+        layout.Controls.Add(recoveryArea, 0, 7);
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
         actions.Controls.AddRange([submitButton, closeButton]);
-        layout.Controls.Add(actions, 0, 7);
+        layout.Controls.Add(actions, 0, 8);
         return layout;
     }
 
@@ -131,12 +142,13 @@ internal sealed class CentralAcceptanceForm : XtraForm
             }
         }
 
+        var draft = submission;
         sending = true;
         UpdateActions();
         message.Text = "Kabul isteği gönderildi. Sunucudan yanıt bekleniyor…";
         try
         {
-            TrackingNumber = await client.SubmitAcceptanceAsync(submission);
+            TrackingNumber = await client.SubmitAcceptanceAsync(draft);
         }
         catch (HttpRequestException error)
         {
@@ -152,7 +164,7 @@ internal sealed class CentralAcceptanceForm : XtraForm
             };
             if (refusal is null || hadAmbiguousResponse)
             {
-                KeepForRetry(refusal);
+                KeepForRetry(draft, refusal);
             }
             else
             {
@@ -163,7 +175,7 @@ internal sealed class CentralAcceptanceForm : XtraForm
         catch (Exception error) when (error is OperationCanceledException or IOException or InvalidDataException or
             JsonException or InvalidOperationException or FormatException or NotSupportedException)
         {
-            KeepForRetry();
+            KeepForRetry(draft);
         }
         finally
         {
@@ -177,11 +189,14 @@ internal sealed class CentralAcceptanceForm : XtraForm
         }
     }
 
-    private void KeepForRetry(string? lastResponse = null)
+    private void KeepForRetry(CentralIntakeSubmission draft, string? lastResponse = null)
     {
         hadAmbiguousResponse = true;
         message.Text = (lastResponse is null ? "" : $"{lastResponse} ") +
-            "Kabul sunucuda kaydedilmiş olabilir. Aynı isteği yeniden deneyebilir veya pencereyi kapatabilirsiniz.";
+            "Kabul sunucuda kaydedilmiş olabilir. Aynı isteği yeniden deneyin veya daha sonra sorgulamak için referansı kopyalayın.";
+        recoveryReference.Text = draft.RecoveryReference;
+        recoveryArea.Visible = true;
+        recoveryRow.Height = 34;
     }
 
     private void UpdateActions()
@@ -199,7 +214,7 @@ internal sealed class CentralAcceptanceForm : XtraForm
     {
         if (sending || (hadAmbiguousResponse && TrackingNumber is null && !args.Cancel &&
             XtraMessageBox.Show(this,
-                "Kabul sunucuda kaydedilmiş olabilir. Bu pencereyi kapatırsanız aynı anahtarla yeniden deneme olanağı sona erer. Kapatmak istiyor musunuz?",
+                "Kabul sunucuda kaydedilmiş olabilir. Sonucunu daha sonra sorgulamak için işlem referansını kopyalayın. Pencereyi kapatmak istiyor musunuz?",
                 "Belirsiz kabul isteği", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes))
         {
             args.Cancel = true;
