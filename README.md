@@ -143,7 +143,9 @@ Yukarıdaki sentetik PostgreSQL profiliyle API’yi yerelde başlat. Aynı bilgi
 dotnet run --project src/RepairTwin.Desktop -- --central-demo
 ```
 
-API konsolundaki `http://127.0.0.1:<port>` adresini, sentetik personelin şirket ve şube numarasını ve anahtar değerini gir. Anahtar alanı maskelidir ve anahtar oturum boyunca bellekte tutulur. Mevcut bir kabulün `RT-` takip numarasıyla kaydı aç. Yetkili operatör **İncelemeye al** işlemini kullanabilir. Eski sürümde ekrandaki kayıt temizlenir ve yeniden sorgulama gerekir. İkinci masaüstü oturumunda başka bir sentetik personelle aynı veya başka şubenin yetkilerini karşılaştırabilirsin. Pilotun normal açılışı `--central-demo` olmadan yerel SQLite profiline gider. Pilot şu anda aynı bilgisayardaki demo API’ye bağlanır ve merkezî kayıt sorgulama ile incelemeyi kapsar.
+API konsolundaki `http://127.0.0.1:<port>` adresini, sentetik personelin şirket ve şube numarasını ve anahtar değerini gir. Anahtar alanı maskelidir ve anahtar oturum boyunca bellekte tutulur. Mevcut bir kabulün `RT-` takip numarasıyla kaydı aç. Yetkili operatör **İncelemeye al** işlemini kullanabilir. Eski sürümde ekrandaki kayıt temizlenir ve yeniden sorgulama gerekir. İkinci masaüstü oturumunda başka bir sentetik personelle aynı veya başka şubenin yetkilerini karşılaştırabilirsin. `--central-demo` olmadan masaüstü yerel SQLite profiliyle açılır.
+
+**Yeni kabul** ile sentetik cihaz numarasını, arıza açıklamasını ve varsa fiziksel teslim bilgilerini gir. Bağlantı kesilirse **Aynı isteği yeniden dene** seçeneği mevcut taslağı aynı anahtarla gönderir. Taslak pencere açıkken ve ilk oturuma bağlıyken bellekte tutulur. Kabulün takip numarası gösterildikten sonra detay yüklenemezse **Kaydı getir** ile sorguyu yenile.
 
 PostgreSQL pilot istemcileri için aynı kapsamlı API yoluna `/idempotent` ekleyerek `POST` kullanılabilir. Bu uç nokta geçerli `Idempotency-Key` gerektirir. Başarılı kabul ve aynı içeriğin tekrarı `201` ile aynı takip numarasını ve normal sorgu yolunu döndürür. SQLite denemesinde ilk kabul yolu kullanılabilir.
 

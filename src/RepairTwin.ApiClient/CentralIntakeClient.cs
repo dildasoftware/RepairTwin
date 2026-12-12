@@ -1,7 +1,9 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using RepairTwin.Application;
 using RepairTwin.Core;
 
 namespace RepairTwin.ApiClient;
@@ -10,12 +12,17 @@ public sealed class CentralIntakeClient : IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new JsonStringEnumConverter<ServiceStatus>(allowIntegerValues: false) }
+        Converters =
+        {
+            new JsonStringEnumConverter<ServiceStatus>(allowIntegerValues: false),
+            new JsonStringEnumConverter<DeviceAppearance>(allowIntegerValues: false)
+        }
     };
 
     private readonly HttpClient http;
     private readonly AuthenticationHeaderValue authorization;
     private readonly string requestsPath;
+    private readonly Guid sessionId = Guid.NewGuid();
 
     public CentralIntakeClient(Uri endpoint, int companyId, int branchId, string token)
     {
@@ -64,6 +71,45 @@ public sealed class CentralIntakeClient : IDisposable
             details.History.AsReadOnly(), tag is { IsWeak: false } && !tag.Equals(EntityTagHeaderValue.Any) ? tag : null);
     }
 
+    public CentralIntakeSubmission PrepareAcceptance(int deviceId, string faultDescription, IntakeConditionInput? condition = null)
+    {
+        var validated = ServiceRequest.Receive(deviceId, faultDescription, DateTimeOffset.UnixEpoch, condition);
+        return new CentralIntakeSubmission(sessionId, new RegisterServiceRequest(validated.DeviceId, validated.FaultDescription, condition));
+    }
+
+    public async Task<string> SubmitAcceptanceAsync(CentralIntakeSubmission submission, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(submission);
+        if (submission.SessionId != sessionId)
+        {
+            throw new InvalidOperationException("Kabul taslağı yalnız oluşturulduğu oturumdan gönderilebilir.");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, requestsPath + "idempotent");
+        request.Headers.Authorization = authorization;
+        request.Headers.Add("Idempotency-Key", submission.Key);
+        request.Content = JsonContent.Create(submission.Command, options: JsonOptions);
+
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        if (response.StatusCode != HttpStatusCode.Created)
+        {
+            throw new InvalidDataException("Sunucu kabulün oluşturulduğunu doğrulamadı.");
+        }
+
+        var result = await response.Content.ReadFromJsonAsync<AcceptanceResult>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        var trackingNumber = result?.TrackingNumber;
+        var location = response.Headers.Location;
+        if (!ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id) ||
+            trackingNumber != ServiceRequest.FormatTrackingNumber(id) || location is null || location.IsAbsoluteUri ||
+            location.OriginalString != "/" + requestsPath + trackingNumber)
+        {
+            throw new InvalidDataException("Sunucu takip numarasını ve kabul adresini doğrulamadı.");
+        }
+
+        return trackingNumber;
+    }
+
     public async Task StartInspectionAsync(CentralIntakeRecord record, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(record);
@@ -98,4 +144,6 @@ public sealed class CentralIntakeClient : IDisposable
         List<CentralIntakeStatus> History);
 
     private sealed record InspectionCommand(ServiceStatus Status);
+
+    private sealed record AcceptanceResult(string TrackingNumber);
 }
