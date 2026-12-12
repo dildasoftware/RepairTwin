@@ -348,6 +348,9 @@ namespace RepairTwin.Data.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("ReorderThreshold")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Reserved")
                         .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
