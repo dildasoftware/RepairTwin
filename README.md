@@ -167,6 +167,8 @@ Son kalite kontrolü başarısızsa yetkili operatör **Kalite kontrol → Atöl
 
 **İş emri → İş emri parçaları** ekranında depo ve parça satırını seçip **Ayır**, **Kullan** veya **Ayırmayı kaldır** işlemini yapabilirsin. Sonuç doğrulanamazsa pencere açıkken tutulan aynı işlem için **Aynı işlemi yeniden dene** düğmesini kullan.
 
+**Kaydı kapat** penceresinden izin verilen iptal veya onarılamaz sonucunu seçip gerekçeyi kaydet. Sistemde bu işe ayrılmış parçalar serbest kalır. Kapanış gerekçesi aynı takip numarasının durum geçmişinde görülür.
+
 PostgreSQL pilot istemcileri için aynı kapsamlı API yoluna `/idempotent` ekleyerek `POST` kullanılabilir. Bu uç nokta geçerli `Idempotency-Key` gerektirir. Başarılı kabul ve aynı içeriğin tekrarı `201` ile aynı takip numarasını ve normal sorgu yolunu döndürür. SQLite denemesinde ilk kabul yolu kullanılabilir.
 
 ## Yerel AI özeti

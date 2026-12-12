@@ -150,6 +150,8 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E2 merkezî iş emri rezervasyonu.** Son parça eşzamanlı isteklerde tek işe ayrılır. Rezervasyon, kullanma ve serbest bırakma stok hareketiyle birlikte yazılır. WinForms, işin kendi tahsisini depodaki miktardan ayrı sütunlarda gösterir ve yanıt kaybında açık tekrar sunar. [İş emri stok hareketi testleri](tests/RepairTwin.Tests/PostgreSqlWorkOrderPartMovementTests.cs)
 
+**E2 gerekçeli merkezî kapanış.** İptal ve onarılamaz adımları ayrı izinle yönetilir. Kapanış gerekçesi, çözülmüş rezervasyonlar ve kapanış sürümü aynı PostgreSQL işleminde kalıcılaşır. Sonraki iş emri yazma girişimleri reddedilir. [Kapanış testleri](tests/RepairTwin.Tests/PostgreSqlServiceClosureTests.cs)
+
 ### Aşama kapılarında doğrulama
 
 - **Sürekli regresyon.** Core kuralları, SQLite entegrasyonu, sağlayıcıya özgü PostgreSQL entegrasyonu, API yetki ve idempotensi testleri ile Windows kiosk/masaüstü manuel senaryoları ayrı sonuç gösterir. Temel test koşulları geçmeden aynı aşamaya yeni özellik eklenmez.

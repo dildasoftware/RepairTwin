@@ -96,8 +96,10 @@ public sealed class ServiceRequest
             throw new InvalidOperationException("Servis kaydı mevcut durumunda bu sonuçla kapatılamaz.");
         }
 
-        Advance(Status, outcome, changedAt, closureReason: TextField.Required(reason, ClosureReasonLimit, nameof(reason)));
+        Advance(Status, outcome, changedAt, closureReason: NormalizeClosureReason(reason));
     }
+
+    public static string NormalizeClosureReason(string reason) => TextField.Required(reason, ClosureReasonLimit, nameof(reason));
 
     public bool IsCurrentRepairCheck(QualityCheck check) => Status == ServiceStatus.Repaired &&
         check.ServiceRequestId == Id && check.RepairStatusChangeId == _history[^1].Id;

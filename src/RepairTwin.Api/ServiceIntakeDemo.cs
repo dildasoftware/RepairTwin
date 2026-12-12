@@ -50,11 +50,14 @@ public static class ServiceIntakeDemo
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.Deliver)));
             authorization.AddPolicy(DemoBranchAccess.ReturnForRepair, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReturnForRepair)));
+            authorization.AddPolicy(DemoBranchAccess.CloseIntake, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.CloseIntake)));
             authorization.AddPolicy(DemoBranchAccess.EditServiceState, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(async context => await DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.StartInspection) ||
                     await DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.CompleteRepair) ||
                     await DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.Deliver) ||
-                    await DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReturnForRepair)));
+                    await DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReturnForRepair) ||
+                    await DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.CloseIntake)));
             authorization.AddPolicy(DemoBranchAccess.ReadAcceptanceAudit, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadAcceptanceAudit)));
             authorization.AddPolicy(DemoBranchAccess.ReadQueue, policy => policy.RequireAuthenticatedUser()
@@ -81,6 +84,7 @@ public static class ServiceIntakeDemo
             builder.Services.AddScoped<PostgreSqlRepairCompletion>();
             builder.Services.AddScoped<PostgreSqlServiceQuality>();
             builder.Services.AddScoped<PostgreSqlQualityDisposition>();
+            builder.Services.AddScoped<PostgreSqlServiceClosure>();
             builder.Services.AddScoped<PostgreSqlWarehouseInventory>();
             builder.Services.AddScoped<PostgreSqlWorkOrderPartMovements>();
             builder.Services.AddScoped<PostgreSqlWorkOrderStock>();

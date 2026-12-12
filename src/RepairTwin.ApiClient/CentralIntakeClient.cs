@@ -185,6 +185,17 @@ public sealed class CentralIntakeClient : IDisposable
     public Task ReturnForRepairAsync(CentralIntakeRecord record, CancellationToken cancellationToken = default) =>
         ChangeStateAsync(record, new ServiceStateCommand(ServiceStatus.Rework), cancellationToken);
 
+    public Task CloseAsync(CentralIntakeRecord record, ServiceStatus outcome, string reason, CancellationToken cancellationToken = default)
+    {
+        if (outcome is not (ServiceStatus.Cancelled or ServiceStatus.Unrepairable))
+        {
+            throw new ArgumentOutOfRangeException(nameof(outcome));
+        }
+
+        return ChangeStateAsync(record, new ServiceStateCommand(outcome, ClosureReason: ServiceRequest.NormalizeClosureReason(reason)),
+            cancellationToken);
+    }
+
     private async Task ChangeStateAsync(CentralIntakeRecord record, ServiceStateCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(record);
@@ -407,7 +418,8 @@ public sealed class CentralIntakeClient : IDisposable
         List<CentralIntakeStatus> History);
 
     private sealed record ServiceStateCommand(ServiceStatus Status,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RepairNote = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RepairNote = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ClosureReason = null);
 
     private sealed record AcceptanceResult(string TrackingNumber);
 }

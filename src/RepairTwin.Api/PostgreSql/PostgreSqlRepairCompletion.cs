@@ -35,6 +35,9 @@ internal sealed class PostgreSqlRepairCompletion(NpgsqlDataSource source, TimePr
             ), EXISTS (
                 SELECT 1 FROM repairtwin_e1.work_order_part_allocations a
                 WHERE a.company_id = r.company_id AND a.branch_id = r.branch_id AND a.request_id = r.request_id AND a.reserved > 0
+            ), EXISTS (
+                SELECT 1 FROM repairtwin_e1.service_request_closures c
+                WHERE c.company_id = r.company_id AND c.branch_id = r.branch_id AND c.request_id = r.request_id
             )
             FROM repairtwin_e1.service_requests r
             LEFT JOIN repairtwin_e1.service_request_inspections i USING (company_id, branch_id, request_id)
@@ -61,7 +64,7 @@ internal sealed class PostgreSqlRepairCompletion(NpgsqlDataSource source, TimePr
             {
                 return new RepairCompletionResult(RepairCompletionOutcome.Stale);
             }
-            if (row.IsDBNull(1) || row.GetFieldValue<DateTimeOffset>(1) > now || row.GetBoolean(4))
+            if (row.IsDBNull(1) || row.GetFieldValue<DateTimeOffset>(1) > now || row.GetBoolean(4) || row.GetBoolean(6))
             {
                 return new RepairCompletionResult(RepairCompletionOutcome.NotReady);
             }

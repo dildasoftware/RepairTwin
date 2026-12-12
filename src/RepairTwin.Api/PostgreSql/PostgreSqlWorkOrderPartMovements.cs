@@ -29,7 +29,8 @@ internal sealed class PostgreSqlWorkOrderPartMovements(NpgsqlDataSource source, 
         }
 
         await using var state = WithScope(new NpgsqlCommand("""
-            SELECT w.request_id IS NOT NULL AND (b.request_id IS NOT NULL OR (i.request_id IS NOT NULL AND NOT EXISTS (
+            SELECT closed.request_id IS NULL AND w.request_id IS NOT NULL
+                AND (b.request_id IS NOT NULL OR (i.request_id IS NOT NULL AND NOT EXISTS (
                 SELECT 1 FROM repairtwin_e1.service_request_repairs p
                 WHERE p.company_id = r.company_id AND p.branch_id = r.branch_id AND p.request_id = r.request_id
             ))),
@@ -37,6 +38,7 @@ internal sealed class PostgreSqlWorkOrderPartMovements(NpgsqlDataSource source, 
             FROM repairtwin_e1.service_requests r
             LEFT JOIN repairtwin_e1.work_order_assignments w USING (company_id, branch_id, request_id)
             LEFT JOIN repairtwin_e1.service_request_inspections i USING (company_id, branch_id, request_id)
+            LEFT JOIN repairtwin_e1.service_request_closures closed USING (company_id, branch_id, request_id)
             LEFT JOIN repairtwin_e1.service_request_reworks b
                 ON b.company_id = r.company_id AND b.branch_id = r.branch_id AND b.request_id = r.request_id AND b.request_version = r.version
             LEFT JOIN repairtwin_e1.work_order_part_movements old

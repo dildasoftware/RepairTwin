@@ -22,7 +22,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         "service_request_idempotency", "service_request_inspections", "warehouses", "branch_technicians",
         "work_order_assignments", "work_order_assignment_events", "service_request_repairs",
         "service_quality_checks", "service_quality_check_items", "service_request_deliveries", "service_request_reworks",
-        "inventory_parts", "warehouse_stock", "work_order_part_allocations", "work_order_part_movements"
+        "inventory_parts", "warehouse_stock", "work_order_part_allocations", "work_order_part_movements", "service_request_closures"
     ];
 
     [PostgreSqlBackupFact]
@@ -82,6 +82,13 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         delivery.Headers.IfMatch.Add(new EntityTagHeaderValue("\"rt-1-v3\""));
         using var delivered = await sourceOperator.SendAsync(delivery);
         Assert.Equal(HttpStatusCode.NoContent, delivered.StatusCode);
+        using var closure = new HttpRequestMessage(HttpMethod.Patch, $"{BranchTwo}/RT-000002")
+        {
+            Content = JsonContent.Create(new { status = "Cancelled", closureReason = "Sentetik yedek iptali" })
+        };
+        closure.Headers.IfMatch.Add(new EntityTagHeaderValue("\"rt-2-v1\""));
+        using var closed = await secondOperator.SendAsync(closure);
+        Assert.Equal(HttpStatusCode.NoContent, closed.StatusCode);
 
         // Verify backup of post-seed authorization changes, not just the migration's initial grants.
         await PostgreSqlTestDatabase.ExecuteAsync(source.ConnectionString, """
@@ -102,6 +109,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         Assert.Equal(4, RowCount(expected["warehouse_stock"]));
         Assert.Equal(1, RowCount(expected["work_order_part_allocations"]));
         Assert.Equal(2, RowCount(expected["work_order_part_movements"]));
+        Assert.Equal(1, RowCount(expected["service_request_closures"]));
         Assert.Equal(2, RowCount(expected["branch_technicians"]));
         Assert.Equal(5, RowCount(expected["branch_roles"]));
         Assert.Equal(8, RowCount(expected["staff_membership_roles"]));
