@@ -136,13 +136,14 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         const string technicians = "/api/companies/1/branches/1/workshop/technicians";
         var roster = await ReadAsync(firstOperator.GetAsync(technicians), HttpStatusCode.OK);
         var plan = await ReadAsync(firstOperator.GetAsync(Plan), HttpStatusCode.OK);
+        var assignmentHistory = await ReadAsync(firstOperator.GetAsync(Plan + "/history"), HttpStatusCode.OK);
         await ReadAsync(secondOperator.GetAsync(technicians), HttpStatusCode.Forbidden);
         await ReadAsync(firstOperator.GetAsync($"{BranchOne}/RT-000001/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(inactiveAuditor.GetAsync($"{BranchTwo}/RT-000002/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(auditor.GetAsync($"{BranchTwo}/RT-000002/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(auditor.GetAsync($"{BranchOne}/RT-000002/audit"), HttpStatusCode.NotFound);
         await ReadAsync(auditor.PostAsJsonAsync(BranchOne, new { deviceId = 1, faultDescription = "Yetkisiz kabul" }), HttpStatusCode.Forbidden);
-        return [firstIntake, secondIntake, audit, roster, plan];
+        return [firstIntake, secondIntake, audit, roster, plan, assignmentHistory];
     }
 
     private static async Task<Dictionary<string, string>> SnapshotAsync(PostgreSqlTestDatabase database)

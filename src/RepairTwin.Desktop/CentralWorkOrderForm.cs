@@ -21,6 +21,7 @@ internal sealed class CentralWorkOrderForm : XtraForm
     private readonly LabelControl message = new() { Dock = DockStyle.Fill, AutoSizeMode = LabelAutoSizeMode.None };
     private readonly SimpleButton save = new() { Text = "Atamayı kaydet", Width = 124, Height = 32 };
     private readonly SimpleButton reload = new() { Text = "Yenile", Width = 90, Height = 32 };
+    private readonly SimpleButton history = new() { Text = "Atama geçmişi", Width = 120, Height = 32 };
     private readonly SimpleButton close = new() { Text = "Kapat", Width = 90, Height = 32, DialogResult = DialogResult.Cancel };
     private CentralWorkOrderView? snapshot;
     private bool busy;
@@ -62,13 +63,18 @@ internal sealed class CentralWorkOrderForm : XtraForm
         layout.Controls.Add(priority, 0, 5);
         layout.Controls.Add(message, 0, 6);
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
-        buttons.Controls.AddRange([save, close, reload]);
+        buttons.Controls.AddRange([save, close, reload, history]);
         layout.Controls.Add(buttons, 0, 7);
         Controls.Add(layout);
 
         Shown += async (_, _) => await ReloadAsync();
         reload.Click += async (_, _) => await ReloadAsync();
         save.Click += async (_, _) => await SaveAsync();
+        history.Click += (_, _) =>
+        {
+            using var dialog = new CentralWorkOrderHistoryForm(client, trackingNumber, companyId, branchId);
+            dialog.ShowDialog(this);
+        };
         technician.EditValueChanged += (_, _) => UpdateActions();
         priority.SelectedIndexChanged += (_, _) => UpdateActions();
         FormClosing += (_, args) => args.Cancel = busy;
@@ -164,12 +170,12 @@ internal sealed class CentralWorkOrderForm : XtraForm
 
     private void UpdateActions()
     {
-        reload.Enabled = close.Enabled = !busy;
+        reload.Enabled = close.Enabled = history.Enabled = !busy;
         technician.Enabled = priority.Enabled = !busy && snapshot is not null;
         save.Enabled = !busy && snapshot is not null && technician.EditValue is int && priority.SelectedIndex >= 0;
     }
 
-    private static string PriorityText(WorkPriority value) => value switch
+    internal static string PriorityText(WorkPriority value) => value switch
     {
         WorkPriority.Normal => "Normal",
         WorkPriority.High => "Yüksek",

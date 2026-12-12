@@ -203,6 +203,18 @@ public sealed class CentralIntakeClient : IDisposable
         return await ReadWorkOrderViewAsync(response, trackingNumber, HttpStatusCode.OK, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<WorkOrderHistoryPage> ReadWorkOrderHistoryAsync(string trackingNumber, int? beforeRevision = null,
+        CancellationToken cancellationToken = default)
+    {
+        var suffix = beforeRevision is int revision
+            ? FormattableString.Invariant($"/work-order/history?beforeRevision={revision}") : "/work-order/history";
+        using var request = CreateRequest(HttpMethod.Get, trackingNumber, suffix);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var page = await response.Content.ReadFromJsonAsync<WorkOrderHistoryPage>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        return page is { Entries: not null } ? page : throw new InvalidDataException("İş emri atama geçmişi okunamadı.");
+    }
+
     public async Task<CentralWorkOrderView> AssignWorkOrderAsync(string trackingNumber, AssignWorkOrder assignment,
         CentralWorkOrderView previous, CancellationToken cancellationToken = default)
     {

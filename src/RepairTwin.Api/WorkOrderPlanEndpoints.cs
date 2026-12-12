@@ -14,6 +14,31 @@ internal static class WorkOrderPlanEndpoints
     {
         app.MapGet(Route, GetAsync).RequireAuthorization(DemoBranchAccess.PlanWorkOrder);
         app.MapPut(Route, AssignAsync).RequireAuthorization(DemoBranchAccess.PlanWorkOrder);
+        app.MapGet(Route + "/history", ReadHistoryAsync).RequireAuthorization(DemoBranchAccess.ReadWorkOrderHistory);
+    }
+
+    private static async Task<IResult> ReadHistoryAsync(int companyId, int branchId, string trackingNumber, int? limit,
+        int? beforeRevision, ClaimsPrincipal user, PostgreSqlWorkOrderPlans plans, HttpResponse response,
+        CancellationToken cancellationToken)
+    {
+        response.Headers.CacheControl = "no-store";
+        if (limit is < 1 or > 50 || beforeRevision is < 1)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Geçerli bir geçmiş sayfası ve sürüm girin");
+        }
+        if (!ServiceRequest.TryParseTrackingNumber(trackingNumber, out var requestId))
+        {
+            return Results.NotFound();
+        }
+
+        var history = await plans.ReadHistoryAsync(DemoBranchAccess.Actor(user, companyId, branchId), requestId,
+            limit ?? 20, beforeRevision, cancellationToken);
+        if (!history.Allowed)
+        {
+            return Results.Forbid();
+        }
+
+        return history.Page is { } page ? Results.Ok(page) : Results.NotFound();
     }
 
     private static async Task<IResult> GetAsync(int companyId, int branchId, string trackingNumber, ClaimsPrincipal user,

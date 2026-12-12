@@ -107,6 +107,62 @@ public sealed class PostgreSqlWorkOrderPlanTests
         Assert.Equal(new[] { 1 }, await RevisionsAsync(database));
     }
 
+    [PostgreSqlFact]
+    public async Task HistoryUsesItsOwnPermissionAndPagesStableAuditEvents()
+    {
+        await using var database = await PostgreSqlTestDatabase.CreateAsync();
+        var (app, logins) = await ServiceIntakeDemo.CreateAsync(database.ConnectionString);
+        await using var server = app;
+        await server.StartAsync();
+        var endpoint = Assert.Single(server.Urls);
+        using var first = Client(endpoint, logins, "e1-staff-1-1");
+        using var auditor = Client(endpoint, logins, "e1-auditor-1-1");
+        using var outside = Client(endpoint, logins, "e1-staff-1-2");
+        await AcceptAsync(first);
+        var candidate = await CandidateAsync(first, FirstBranch);
+        var empty = await first.GetFromJsonAsync<WorkOrderHistoryPage>(FirstPlan + "/history", Json);
+        Assert.NotNull(empty);
+        Assert.Empty(empty.Entries);
+        await AssertHistoryStatusAsync(auditor, FirstPlan + "/history", HttpStatusCode.Forbidden);
+        await AssertHistoryStatusAsync(outside, FirstPlan + "/history", HttpStatusCode.Forbidden);
+        await AssertHistoryStatusAsync(outside, FirstPlan.Replace(FirstBranch, SecondBranch) + "/history", HttpStatusCode.NotFound);
+        await AssertHistoryStatusAsync(first, FirstPlan + "/history?limit=51", HttpStatusCode.BadRequest);
+        await AssertHistoryStatusAsync(first, FirstPlan + "/history?beforeRevision=0", HttpStatusCode.BadRequest);
+
+        var created = await PutAsync(first, candidate, WorkPriority.Normal, createOnly: true);
+        Assert.Equal(HttpStatusCode.Created, created.Status);
+        var updated = await PutAsync(first, candidate, WorkPriority.High, etag: created.Tag);
+        Assert.Equal(HttpStatusCode.OK, updated.Status);
+
+        await PostgreSqlTestDatabase.ExecuteAsync(database.ConnectionString, """
+            INSERT INTO repairtwin_e1.branch_role_permissions VALUES ('acceptance_auditor', 'work_order.history.read');
+            DELETE FROM repairtwin_e1.branch_role_permissions
+            WHERE role_code = 'intake_operator' AND permission_code = 'work_order.history.read';
+            """);
+        Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync(auditor, FirstPlan)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await PutAsync(auditor, candidate, WorkPriority.Urgent, etag: updated.Tag)).Status);
+        await AssertHistoryStatusAsync(first, FirstPlan + "/history", HttpStatusCode.Forbidden);
+        var newest = await auditor.GetFromJsonAsync<WorkOrderHistoryPage>(FirstPlan + "/history?limit=1", Json);
+        Assert.NotNull(newest);
+        var saved = Assert.Single(newest.Entries);
+        Assert.Equal((2, candidate, "Sentetik Teknisyen 1", WorkPriority.High, "e1-staff-1-1"),
+            (saved.Revision, saved.TechnicianId, saved.TechnicianName, saved.Priority, saved.StaffId));
+        Assert.Equal(updated.Order!.UpdatedAt, saved.OccurredAt);
+        Assert.Equal(2, newest.BeforeRevision);
+
+        Assert.Equal(HttpStatusCode.OK, (await PutAsync(first, candidate, WorkPriority.Urgent, etag: updated.Tag)).Status);
+        var older = await auditor.GetFromJsonAsync<WorkOrderHistoryPage>($"{FirstPlan}/history?limit=1&beforeRevision={newest.BeforeRevision}", Json);
+        Assert.NotNull(older);
+        Assert.Equal(1, Assert.Single(older.Entries).Revision);
+        Assert.Null(older.BeforeRevision);
+    }
+
+    private static async Task AssertHistoryStatusAsync(HttpClient client, string path, HttpStatusCode expected)
+    {
+        using var response = await client.GetAsync(path);
+        Assert.Equal(expected, response.StatusCode);
+    }
+
     private static async Task AcceptAsync(HttpClient client)
     {
         using var response = await client.PostAsJsonAsync(FirstBranch + "/service-requests",
