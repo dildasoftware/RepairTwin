@@ -111,8 +111,12 @@ internal sealed class PostgreSqlWorkOrderPlans(NpgsqlDataSource source, TimeProv
         await using var revision = WithBranch(new NpgsqlCommand("""
             SELECT COALESCE((SELECT revision FROM repairtwin_e1.work_order_assignments
                     WHERE company_id = $1 AND branch_id = $2 AND request_id = $3), 0),
-                EXISTS (SELECT 1 FROM repairtwin_e1.service_request_repairs
-                    WHERE company_id = $1 AND branch_id = $2 AND request_id = $3)
+                EXISTS (SELECT 1 FROM repairtwin_e1.service_request_repairs p
+                    WHERE p.company_id = $1 AND p.branch_id = $2 AND p.request_id = $3
+                        AND NOT EXISTS (SELECT 1 FROM repairtwin_e1.service_request_reworks rework
+                            JOIN repairtwin_e1.service_requests r USING (company_id, branch_id, request_id)
+                            WHERE rework.company_id = p.company_id AND rework.branch_id = p.branch_id
+                                AND rework.request_id = p.request_id AND rework.request_version = r.version))
             """, connection, transaction), actor);
         revision.Parameters.Add(new NpgsqlParameter { Value = requestId });
         await using (var row = await revision.ExecuteReaderAsync(cancellationToken))

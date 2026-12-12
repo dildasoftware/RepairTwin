@@ -181,6 +181,9 @@ public sealed class CentralIntakeClient : IDisposable
     public Task DeliverAsync(CentralIntakeRecord record, CancellationToken cancellationToken = default) =>
         ChangeStateAsync(record, new ServiceStateCommand(ServiceStatus.Delivered), cancellationToken);
 
+    public Task ReturnForRepairAsync(CentralIntakeRecord record, CancellationToken cancellationToken = default) =>
+        ChangeStateAsync(record, new ServiceStateCommand(ServiceStatus.Rework), cancellationToken);
+
     private async Task ChangeStateAsync(CentralIntakeRecord record, ServiceStateCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(record);

@@ -28,13 +28,16 @@ internal sealed class PostgreSqlRepairCompletion(NpgsqlDataSource source, TimePr
         }
 
         await using var state = WithScope(new NpgsqlCommand("""
-            SELECT r.version, i.started_at, w.revision, COALESCE(t.staff_id = $3, false), EXISTS (
+            SELECT r.version, COALESCE(rework.returned_at, i.started_at), w.revision, COALESCE(t.staff_id = $3, false), EXISTS (
                 SELECT 1 FROM repairtwin_e1.service_request_repairs p
                 WHERE p.company_id = r.company_id AND p.branch_id = r.branch_id AND p.request_id = r.request_id
+                    AND rework.request_id IS NULL
             )
             FROM repairtwin_e1.service_requests r
             LEFT JOIN repairtwin_e1.service_request_inspections i USING (company_id, branch_id, request_id)
             LEFT JOIN repairtwin_e1.work_order_assignments w USING (company_id, branch_id, request_id)
+            LEFT JOIN repairtwin_e1.service_request_reworks rework ON rework.company_id = r.company_id AND rework.branch_id = r.branch_id
+                AND rework.request_id = r.request_id AND rework.request_version = r.version
             LEFT JOIN repairtwin_e1.branch_technicians t
                 ON t.company_id = w.company_id AND t.branch_id = w.branch_id AND t.technician_id = w.technician_id
             WHERE r.company_id = $1 AND r.branch_id = $2 AND r.request_id = $4

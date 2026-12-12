@@ -165,18 +165,23 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
 
         await using var sql = WithActor(source.CreateCommand("""
             SELECT r.device_id, r.fault_description, r.received_at, r.appearance, r.accessories, r.condition_note,
-                   r.version, i.started_at, repair.completed_at, repair.repair_note, delivery.delivered_at
+                   r.version, i.started_at, cycle.changed_at, cycle.repair_note, cycle.repaired, delivery.delivered_at
             FROM repairtwin_e1.service_requests r
             JOIN repairtwin_e1.staff_memberships m USING (company_id, branch_id)
             LEFT JOIN repairtwin_e1.service_request_inspections i USING (company_id, branch_id, request_id)
             LEFT JOIN LATERAL (
-                SELECT p.completed_at, p.repair_note FROM repairtwin_e1.service_request_repairs p
+                SELECT p.request_version, p.completed_at AS changed_at, p.repair_note, true AS repaired
+                FROM repairtwin_e1.service_request_repairs p
                 WHERE p.company_id = r.company_id AND p.branch_id = r.branch_id AND p.request_id = r.request_id
-                ORDER BY p.request_version DESC LIMIT 1
-            ) repair ON TRUE
+                UNION ALL
+                SELECT rework.request_version, rework.returned_at, NULL, false
+                FROM repairtwin_e1.service_request_reworks rework
+                WHERE rework.company_id = r.company_id AND rework.branch_id = r.branch_id AND rework.request_id = r.request_id
+            ) cycle ON TRUE
             LEFT JOIN repairtwin_e1.service_request_deliveries delivery
                 ON delivery.company_id = r.company_id AND delivery.branch_id = r.branch_id AND delivery.request_id = r.request_id
             WHERE r.company_id = $1 AND r.branch_id = $2 AND m.staff_id = $3 AND m.active AND r.request_id = $4
+            ORDER BY cycle.request_version
             """), actor);
         sql.Parameters.Add(new NpgsqlParameter { Value = id });
         await using var row = await sql.ExecuteReaderAsync(cancellationToken);
@@ -185,7 +190,11 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
             return null;
         }
 
+        var deviceId = row.GetInt32(0);
+        var fault = row.GetString(1);
+        var version = row.GetInt32(6);
         var receivedAt = row.GetFieldValue<DateTimeOffset>(2);
+        var deliveredAt = row.IsDBNull(11) ? (DateTimeOffset?)null : row.GetFieldValue<DateTimeOffset>(11);
         var condition = row.IsDBNull(3) ? null : new IntakeConditionInput((DeviceAppearance)row.GetInt32(3),
             row.IsDBNull(4) ? null : row.GetString(4), row.IsDBNull(5) ? null : row.GetString(5));
         var history = new List<DemoIntakeStatus> { new(ServiceStatus.Received, receivedAt) };
@@ -193,17 +202,22 @@ internal sealed class PostgreSqlDemoBranchIntake(NpgsqlDataSource source, TimePr
         {
             history.Add(new DemoIntakeStatus(ServiceStatus.UnderInspection, row.GetFieldValue<DateTimeOffset>(7)));
         }
-        if (!row.IsDBNull(8))
+        do
         {
-            history.Add(new DemoIntakeStatus(ServiceStatus.Repaired, row.GetFieldValue<DateTimeOffset>(8), row.GetString(9)));
+            if (!row.IsDBNull(8))
+            {
+                var status = row.GetBoolean(10) ? ServiceStatus.Repaired : ServiceStatus.Rework;
+                history.Add(new DemoIntakeStatus(status, row.GetFieldValue<DateTimeOffset>(8), row.IsDBNull(9) ? null : row.GetString(9)));
+            }
         }
-        if (!row.IsDBNull(10))
+        while (await row.ReadAsync(cancellationToken));
+        if (deliveredAt is { } time)
         {
-            history.Add(new DemoIntakeStatus(ServiceStatus.Delivered, row.GetFieldValue<DateTimeOffset>(10)));
+            history.Add(new DemoIntakeStatus(ServiceStatus.Delivered, time));
         }
 
-        return new DemoIntakeDetails(ServiceRequest.FormatTrackingNumber(id), row.GetInt32(0), row.GetString(1),
-            receivedAt, history[^1].Status, condition, history, row.GetInt32(6));
+        return new DemoIntakeDetails(ServiceRequest.FormatTrackingNumber(id), deviceId, fault,
+            receivedAt, history[^1].Status, condition, history, version);
     }
 
     public async Task<InspectionResult> StartInspectionAsync(DemoIntakeActor actor, int id, int version,

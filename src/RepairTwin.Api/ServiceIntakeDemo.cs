@@ -47,10 +47,13 @@ public static class ServiceIntakeDemo
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.CompleteRepair)));
             authorization.AddPolicy(DemoBranchAccess.Deliver, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.Deliver)));
+            authorization.AddPolicy(DemoBranchAccess.ReturnForRepair, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReturnForRepair)));
             authorization.AddPolicy(DemoBranchAccess.EditServiceState, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(async context => await DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.StartInspection) ||
                     await DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.CompleteRepair) ||
-                    await DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.Deliver)));
+                    await DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.Deliver) ||
+                    await DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReturnForRepair)));
             authorization.AddPolicy(DemoBranchAccess.ReadAcceptanceAudit, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadAcceptanceAudit)));
             authorization.AddPolicy(DemoBranchAccess.ReadQueue, policy => policy.RequireAuthenticatedUser()
@@ -72,7 +75,7 @@ public static class ServiceIntakeDemo
             builder.Services.AddScoped<PostgreSqlWorkOrderPlans>();
             builder.Services.AddScoped<PostgreSqlRepairCompletion>();
             builder.Services.AddScoped<PostgreSqlServiceQuality>();
-            builder.Services.AddScoped<PostgreSqlServiceDelivery>();
+            builder.Services.AddScoped<PostgreSqlQualityDisposition>();
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
         else
