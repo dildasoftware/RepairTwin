@@ -243,6 +243,19 @@ public sealed class CentralIntakeClient : IDisposable
         return check is { RepairVersion: > 0, Checklist.Count: > 0 } ? check : throw new InvalidDataException("Kalite kontrol listesi alınamadı.");
     }
 
+    public async Task<CentralQualityHistoryPage> ReadQualityHistoryAsync(string trackingNumber, int? beforeRepairVersion = null,
+        CancellationToken cancellationToken = default)
+    {
+        var suffix = beforeRepairVersion is int version
+            ? FormattableString.Invariant($"/quality/history?beforeRepairVersion={version}") : "/quality/history";
+        using var request = CreateRequest(HttpMethod.Get, trackingNumber, suffix);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var page = await response.Content.ReadFromJsonAsync<CentralQualityHistoryPage>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        return page is { Entries: not null } && page.Entries.All(entry => entry is { RepairVersion: > 0, Result.Items: not null })
+            ? page : throw new InvalidDataException("Kalite geçmişi okunamadı.");
+    }
+
     public async Task RecordQualityAsync(string trackingNumber, RecordCentralQualityCheck command,
         CancellationToken cancellationToken = default)
     {

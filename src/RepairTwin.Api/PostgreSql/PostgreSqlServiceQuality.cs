@@ -8,6 +8,7 @@ namespace RepairTwin.Api.PostgreSql;
 internal enum QualityOutcome { Saved, Found, MissingRequest, Forbidden, NotRepaired, StaleRepair, AlreadyRecorded }
 
 internal sealed record QualityReadResult(QualityOutcome Status, CentralQualityCheck? View = null);
+internal sealed record QualityHistoryReadResult(QualityOutcome Status, CentralQualityHistoryPage? Page = null);
 
 internal sealed class PostgreSqlServiceQuality(NpgsqlDataSource source, TimeProvider clock)
 {
@@ -73,6 +74,68 @@ internal sealed class PostgreSqlServiceQuality(NpgsqlDataSource source, TimeProv
 
         return new QualityReadResult(QualityOutcome.Found, new CentralQualityCheck(ServiceRequest.FormatTrackingNumber(requestId),
             repairVersion, canRecord, QualityChecklist.For(null), result));
+    }
+
+    public async Task<QualityHistoryReadResult> ReadHistoryAsync(DemoIntakeActor actor, int requestId, int limit,
+        int? beforeRepairVersion, CancellationToken cancellationToken)
+    {
+        await using var query = WithScope(source.CreateCommand("""
+            WITH permission AS (SELECT repairtwin_e1.has_branch_permission($1, $2, $3, $5) AS allowed)
+            SELECT permission.allowed, r.request_id, page.repair_version, page.checked_by, page.checked_at,
+                page.passed, page.note, item.kind, item.label, item.passed
+            FROM permission
+            LEFT JOIN repairtwin_e1.service_requests r
+                ON permission.allowed AND r.company_id = $1 AND r.branch_id = $2 AND r.request_id = $4
+            LEFT JOIN LATERAL (
+                SELECT q.repair_version, q.checked_by, q.checked_at, q.passed, q.note
+                FROM repairtwin_e1.service_quality_checks q
+                WHERE q.company_id = r.company_id AND q.branch_id = r.branch_id AND q.request_id = r.request_id
+                    AND ($6 IS NULL OR q.repair_version < $6)
+                ORDER BY q.repair_version DESC
+                LIMIT $7
+            ) page ON TRUE
+            LEFT JOIN repairtwin_e1.service_quality_check_items item
+                ON item.company_id = r.company_id AND item.branch_id = r.branch_id AND item.request_id = r.request_id
+                AND item.repair_version = page.repair_version
+            ORDER BY page.repair_version DESC NULLS LAST, item.kind
+            """), actor, requestId);
+        query.Parameters.Add(new NpgsqlParameter { Value = DemoBranchAccess.ReadQuality });
+        query.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = (object?)beforeRepairVersion ?? DBNull.Value });
+        query.Parameters.Add(new NpgsqlParameter { Value = limit + 1 });
+
+        await using var row = await query.ExecuteReaderAsync(cancellationToken);
+        if (!await row.ReadAsync(cancellationToken) || !row.GetBoolean(0))
+        {
+            return new QualityHistoryReadResult(QualityOutcome.Forbidden);
+        }
+        if (row.IsDBNull(1))
+        {
+            return new QualityHistoryReadResult(QualityOutcome.MissingRequest);
+        }
+
+        var entries = new List<CentralQualityHistoryEntry>(limit);
+        var hasRow = !row.IsDBNull(2);
+        while (hasRow && entries.Count < limit)
+        {
+            var version = row.GetInt32(2);
+            var items = new List<CentralQualityItem>();
+            var result = new CentralQualityResult(row.GetString(3), row.GetFieldValue<DateTimeOffset>(4), row.GetBoolean(5),
+                row.IsDBNull(6) ? null : row.GetString(6), items);
+            do
+            {
+                if (!row.IsDBNull(7))
+                {
+                    items.Add(new CentralQualityItem((QualityTestKind)row.GetInt32(7), row.GetString(8), row.GetBoolean(9)));
+                }
+                hasRow = await row.ReadAsync(cancellationToken);
+            }
+            while (hasRow && row.GetInt32(2) == version);
+
+            entries.Add(new CentralQualityHistoryEntry(version, result));
+        }
+
+        var cursor = hasRow ? entries[^1].RepairVersion : (int?)null;
+        return new QualityHistoryReadResult(QualityOutcome.Found, new CentralQualityHistoryPage(entries, cursor));
     }
 
     public async Task<QualityOutcome> RecordAsync(DemoIntakeActor actor, int requestId, int expectedRepairVersion,

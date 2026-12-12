@@ -23,6 +23,7 @@ internal sealed class CentralQualityForm : XtraForm
     private readonly SimpleButton reload = new() { Text = "Yenile", Width = 88, Height = 32 };
     private readonly SimpleButton close = new() { Text = "Kapat", Width = 86, Height = 32, DialogResult = DialogResult.Cancel };
     private readonly SimpleButton rework = new() { Text = "Atölyeye geri al", Width = 120, Height = 32 };
+    private readonly SimpleButton history = new() { Text = "Kalite geçmişi", Dock = DockStyle.Fill };
     private CentralQualityCheck? current;
     private bool busy;
 
@@ -52,7 +53,12 @@ internal sealed class CentralQualityForm : XtraForm
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
         actions.Controls.AddRange([save, close, reload, rework]);
-        layout.Controls.Add(heading, 0, 0);
+        var summary = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        summary.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        summary.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 124));
+        summary.Controls.Add(heading, 0, 0);
+        summary.Controls.Add(history, 1, 0);
+        layout.Controls.Add(summary, 0, 0);
         layout.Controls.Add(tests, 0, 1);
         layout.Controls.Add(new LabelControl { Text = "Kontrol bulgusu", Dock = DockStyle.Fill }, 0, 2);
         layout.Controls.Add(note, 0, 3);
@@ -64,6 +70,11 @@ internal sealed class CentralQualityForm : XtraForm
         reload.Click += async (_, _) => await RunAsync(ReloadAsync);
         save.Click += async (_, _) => await SaveAsync();
         rework.Click += async (_, _) => await ReturnAsync();
+        history.Click += (_, _) =>
+        {
+            using var dialog = new CentralQualityHistoryForm(client, record.TrackingNumber);
+            dialog.ShowDialog(this);
+        };
         FormClosing += (_, args) => args.Cancel = busy;
         AcceptButton = save;
         CancelButton = close;
@@ -208,6 +219,7 @@ internal sealed class CentralQualityForm : XtraForm
     {
         var editable = !busy && current is { CanRecord: true };
         reload.Enabled = close.Enabled = !busy;
+        history.Enabled = !busy && current is not null;
         save.Enabled = editable && outcomes.Count > 0 && outcomes.All(row => row.Input.SelectedIndex > 0);
         rework.Enabled = !busy && record.Status == ServiceStatus.Repaired && current?.Result is { Passed: false };
         note.Properties.ReadOnly = !editable;

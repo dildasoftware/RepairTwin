@@ -11,3 +11,7 @@ public sealed record CentralQualityResult(string CheckedBy, DateTimeOffset Check
 
 public sealed record CentralQualityCheck(string TrackingNumber, int RepairVersion, bool CanRecord,
     IReadOnlyList<QualityTest> Checklist, CentralQualityResult? Result);
+
+public sealed record CentralQualityHistoryEntry(int RepairVersion, CentralQualityResult Result);
+
+public sealed record CentralQualityHistoryPage(IReadOnlyList<CentralQualityHistoryEntry> Entries, int? BeforeRepairVersion);
