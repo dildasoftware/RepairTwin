@@ -16,7 +16,8 @@ public sealed class CentralIntakeClient : IDisposable
         {
             new JsonStringEnumConverter<ServiceStatus>(allowIntegerValues: false),
             new JsonStringEnumConverter<DeviceAppearance>(allowIntegerValues: false),
-            new JsonStringEnumConverter<WorkPriority>(allowIntegerValues: false)
+            new JsonStringEnumConverter<WorkPriority>(allowIntegerValues: false),
+            new JsonStringEnumConverter<QualityTestKind>(allowIntegerValues: false)
         }
     };
 
@@ -225,6 +226,28 @@ public sealed class CentralIntakeClient : IDisposable
         response.EnsureSuccessStatusCode();
         var page = await response.Content.ReadFromJsonAsync<WorkOrderHistoryPage>(JsonOptions, cancellationToken).ConfigureAwait(false);
         return page is { Entries: not null } ? page : throw new InvalidDataException("İş emri atama geçmişi okunamadı.");
+    }
+
+    public async Task<CentralQualityCheck> ReadQualityAsync(string trackingNumber, CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Get, trackingNumber, "/quality");
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var check = await response.Content.ReadFromJsonAsync<CentralQualityCheck>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        return check is { RepairVersion: > 0, Checklist.Count: > 0 } ? check : throw new InvalidDataException("Kalite kontrol listesi alınamadı.");
+    }
+
+    public async Task RecordQualityAsync(string trackingNumber, RecordCentralQualityCheck command,
+        CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Post, trackingNumber, "/quality");
+        request.Content = JsonContent.Create(command, options: JsonOptions);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        if (response.StatusCode != HttpStatusCode.NoContent)
+        {
+            throw new InvalidDataException("Kalite kontrolünün kaydı doğrulanamadı.");
+        }
     }
 
     public async Task<CentralWorkOrderView> AssignWorkOrderAsync(string trackingNumber, AssignWorkOrder assignment,

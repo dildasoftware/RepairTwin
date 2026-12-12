@@ -31,6 +31,7 @@ internal sealed class CentralIntakeForm : XtraForm
     private readonly SimpleButton outcomeButton = new() { Dock = DockStyle.Fill, Text = "Kabul sonucunu bul" };
     private readonly SimpleButton workOrderButton = new() { Dock = DockStyle.Fill, Text = "İş emri" };
     private readonly SimpleButton completeRepairButton = new() { Dock = DockStyle.Fill, Text = "Onarımı tamamla" };
+    private readonly SimpleButton qualityButton = new() { Dock = DockStyle.Fill, Text = "Kalite kontrol" };
     private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
     private readonly LabelControl message = Label("");
     private readonly MemoEdit fault = new() { Dock = DockStyle.Fill, AccessibleName = "Arıza açıklaması" };
@@ -64,6 +65,7 @@ internal sealed class CentralIntakeForm : XtraForm
         outcomeButton.Click += async (_, _) => await OpenOutcomeAsync();
         workOrderButton.Click += (_, _) => OpenWorkOrder();
         completeRepairButton.Click += async (_, _) => await CompleteRepairAsync();
+        qualityButton.Click += (_, _) => OpenQuality();
         trackingInput.EditValueChanged += (_, _) =>
         {
             if (snapshot is not null)
@@ -112,10 +114,11 @@ internal sealed class CentralIntakeForm : XtraForm
         layout.Controls.Add(header, 0, 0);
         layout.Controls.Add(BuildSessionPanel(), 0, 1);
 
-        var lookup = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 2, Margin = new Padding(0, 8, 0, 0) };
+        var lookup = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 2, Margin = new Padding(0, 8, 0, 0) };
         lookup.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         lookup.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 118));
         lookup.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 132));
+        lookup.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         lookup.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         lookup.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         lookup.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
@@ -126,6 +129,7 @@ internal sealed class CentralIntakeForm : XtraForm
         lookup.Controls.Add(inspectButton, 2, 1);
         lookup.Controls.Add(acceptanceButton, 3, 1);
         lookup.Controls.Add(queueButton, 4, 1);
+        lookup.Controls.Add(qualityButton, 5, 1);
         layout.Controls.Add(lookup, 0, 2);
         layout.Controls.Add(recordLabel, 0, 3);
         layout.Controls.Add(message, 0, 4);
@@ -317,6 +321,15 @@ internal sealed class CentralIntakeForm : XtraForm
         }, "Onarım tamamlandı.");
     }
 
+    private void OpenQuality()
+    {
+        if (client is { } session && pending is null && snapshot is { Status: ServiceStatus.Repaired, VersionTag: not null } record)
+        {
+            using var dialog = new CentralQualityForm(session, record.TrackingNumber);
+            dialog.ShowDialog(this);
+        }
+    }
+
     private async Task LoadAsync(Func<CentralIntakeClient, CancellationToken, Task<CentralIntakeRecord>> load, string successMessage,
         string? acceptedTrackingNumber = null)
     {
@@ -426,6 +439,7 @@ internal sealed class CentralIntakeForm : XtraForm
         outcomeButton.Enabled = available;
         workOrderButton.Enabled = available && snapshot?.VersionTag is not null;
         completeRepairButton.Enabled = available && snapshot is { Status: ServiceStatus.UnderInspection, VersionTag: not null };
+        qualityButton.Enabled = available && snapshot is { Status: ServiceStatus.Repaired, VersionTag: not null };
         inspectButton.Enabled = available && snapshot is { Status: ServiceStatus.Received, VersionTag: { IsWeak: false } tag } && tag.Tag != "*";
     }
 

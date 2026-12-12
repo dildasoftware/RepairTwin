@@ -20,7 +20,8 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         "schema_versions", "companies", "branches", "staff", "staff_memberships", "devices", "branch_roles",
         "branch_role_permissions", "staff_membership_roles", "service_requests", "service_request_acceptance_audit",
         "service_request_idempotency", "service_request_inspections", "warehouses", "branch_technicians",
-        "work_order_assignments", "work_order_assignment_events", "service_request_repairs"
+        "work_order_assignments", "work_order_assignment_events", "service_request_repairs",
+        "service_quality_checks", "service_quality_check_items"
     ];
 
     [PostgreSqlBackupFact]
@@ -59,13 +60,24 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         repair.Headers.IfMatch.Add(new EntityTagHeaderValue("\"rt-1-v2\""));
         using var repaired = await technician.SendAsync(repair);
         Assert.Equal(HttpStatusCode.NoContent, repaired.StatusCode);
+        using var qualityInspector = Client(sourceAddress, sourceLogins, "e1-auditor-1-1");
+        using var quality = await qualityInspector.PostAsJsonAsync($"{BranchOne}/RT-000001/quality", new
+        {
+            repairVersion = 3,
+            results = new[]
+            {
+                new { kind = "ReportedFault", passed = true }, new { kind = "PhysicalCondition", passed = true },
+                new { kind = "BasicOperation", passed = true }
+            }
+        });
+        Assert.Equal(HttpStatusCode.NoContent, quality.StatusCode);
 
         // Verify backup of post-seed authorization changes, not just the migration's initial grants.
         await PostgreSqlTestDatabase.ExecuteAsync(source.ConnectionString, """
             INSERT INTO repairtwin_e1.branch_roles VALUES ('restore_reviewer');
             INSERT INTO repairtwin_e1.branch_role_permissions VALUES ('restore_reviewer', 'intake.audit.read');
             UPDATE repairtwin_e1.staff_membership_roles SET role_code = 'restore_reviewer'
-            WHERE company_id = 1 AND branch_id = 1 AND staff_id = 'e1-auditor-1-1';
+            WHERE company_id = 1 AND branch_id = 1 AND staff_id = 'e1-auditor-1-1' AND role_code = 'acceptance_auditor';
             UPDATE repairtwin_e1.staff_memberships SET active = false
             WHERE company_id = 1 AND branch_id = 2 AND staff_id = 'e1-auditor-1-2';
             UPDATE repairtwin_e1.branch_technicians SET display_name = 'Prova Teknisyeni'
@@ -76,8 +88,8 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         Assert.Equal(2, RowCount(expected["branches"]));
         Assert.Equal(2, RowCount(expected["warehouses"]));
         Assert.Equal(2, RowCount(expected["branch_technicians"]));
-        Assert.Equal(4, RowCount(expected["branch_roles"]));
-        Assert.Equal(6, RowCount(expected["staff_membership_roles"]));
+        Assert.Equal(5, RowCount(expected["branch_roles"]));
+        Assert.Equal(8, RowCount(expected["staff_membership_roles"]));
         Assert.Equal(2, RowCount(expected["service_requests"]));
         Assert.Equal(2, RowCount(expected["service_request_acceptance_audit"]));
         Assert.Equal(1, RowCount(expected["service_request_idempotency"]));
@@ -85,6 +97,8 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         Assert.Equal(1, RowCount(expected["work_order_assignments"]));
         Assert.Equal(1, RowCount(expected["work_order_assignment_events"]));
         Assert.Equal(1, RowCount(expected["service_request_repairs"]));
+        Assert.Equal(1, RowCount(expected["service_quality_checks"]));
+        Assert.Equal(3, RowCount(expected["service_quality_check_items"]));
 
         var temporary = Directory.CreateTempSubdirectory("repairtwin-e1-backup-");
         var archive = Path.Combine(temporary.FullName, "acceptance.backup");
@@ -149,13 +163,14 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         var plan = await ReadAsync(firstOperator.GetAsync(Plan), HttpStatusCode.OK);
         var assignmentHistory = await ReadAsync(firstOperator.GetAsync(Plan + "/history"), HttpStatusCode.OK);
         var assignedQueue = await ReadAsync(technician.GetAsync(BranchOne + "/assigned-queue"), HttpStatusCode.OK);
+        var quality = await ReadAsync(firstOperator.GetAsync(BranchOne + "/RT-000001/quality"), HttpStatusCode.OK);
         await ReadAsync(secondOperator.GetAsync(technicians), HttpStatusCode.Forbidden);
         await ReadAsync(firstOperator.GetAsync($"{BranchOne}/RT-000001/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(inactiveAuditor.GetAsync($"{BranchTwo}/RT-000002/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(auditor.GetAsync($"{BranchTwo}/RT-000002/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(auditor.GetAsync($"{BranchOne}/RT-000002/audit"), HttpStatusCode.NotFound);
         await ReadAsync(auditor.PostAsJsonAsync(BranchOne, new { deviceId = 1, faultDescription = "Yetkisiz kabul" }), HttpStatusCode.Forbidden);
-        return [firstIntake, secondIntake, audit, roster, plan, assignmentHistory, assignedQueue];
+        return [firstIntake, secondIntake, audit, roster, plan, assignmentHistory, assignedQueue, quality];
     }
 
     private static async Task<Dictionary<string, string>> SnapshotAsync(PostgreSqlTestDatabase database)
