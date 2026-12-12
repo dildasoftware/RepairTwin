@@ -34,6 +34,7 @@ public static class ServiceIntakeDemo
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<ServiceStatus>(allowIntegerValues: false));
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<WorkPriority>(allowIntegerValues: false));
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<QualityTestKind>(allowIntegerValues: false));
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<PartMovementKind>(allowIntegerValues: false));
         });
 
         var usePostgres = !string.IsNullOrWhiteSpace(postgres);
@@ -70,6 +71,8 @@ public static class ServiceIntakeDemo
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.RecordQuality)));
             authorization.AddPolicy(DemoBranchAccess.ReadInventory, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadInventory)));
+            authorization.AddPolicy(DemoBranchAccess.AllocateInventory, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.AllocateInventory)));
             builder.Services.AddSingleton(_ => PostgreSqlDemo.CreateDataSource(postgres!));
             builder.Services.AddScoped<PostgreSqlDemoBranchIntake>();
             builder.Services.AddScoped<PostgreSqlIntakeQueue>();
@@ -79,6 +82,7 @@ public static class ServiceIntakeDemo
             builder.Services.AddScoped<PostgreSqlServiceQuality>();
             builder.Services.AddScoped<PostgreSqlQualityDisposition>();
             builder.Services.AddScoped<PostgreSqlWarehouseInventory>();
+            builder.Services.AddScoped<PostgreSqlWorkOrderPartMovements>();
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
         else
@@ -100,6 +104,7 @@ public static class ServiceIntakeDemo
             WorkOrderPlanEndpoints.Map(app);
             ServiceQualityEndpoints.Map(app);
             WarehouseInventoryEndpoints.Map(app);
+            WorkOrderPartMovementEndpoints.Map(app);
         }
 
         try

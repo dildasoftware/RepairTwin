@@ -264,13 +264,15 @@ internal static class ServiceIntakeEndpoints
             RepairCompletionOutcome.Forbidden => Results.Forbid(),
             RepairCompletionOutcome.Stale => Results.Problem(statusCode: StatusCodes.Status412PreconditionFailed, title: "Servis kaydı sürümü değişti"),
             RepairCompletionOutcome.NotReady => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Servis kaydı onarımı tamamlamaya uygun değil"),
+            RepairCompletionOutcome.PendingPartReservations => Results.Problem(statusCode: StatusCodes.Status409Conflict,
+                title: "Açık parça rezervasyonları sonuçlandırılmalı"),
             _ => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Servis kaydı bulunamadı")
         };
     }
 
     private static string VersionTag(int id, int version) => FormattableString.Invariant($"\"rt-{id}-v{version}\"");
 
-    private static bool TryParseVersionTag(string? header, out int id, out int version)
+    internal static bool TryParseVersionTag(string? header, out int id, out int version)
     {
         id = 0;
         version = 0;
