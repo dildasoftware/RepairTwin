@@ -28,7 +28,7 @@ internal sealed class CentralIntakeForm : XtraForm
     };
     private readonly SimpleButton queueButton = new() { Dock = DockStyle.Fill, Text = "İş kuyruğu" };
     private readonly SimpleButton outcomeButton = new() { Dock = DockStyle.Fill, Text = "Kabul sonucunu bul" };
-    private readonly SimpleButton workOrderButton = new() { Dock = DockStyle.Fill, Text = "İş emrini planla" };
+    private readonly SimpleButton workOrderButton = new() { Dock = DockStyle.Fill, Text = "İş emri" };
     private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
     private readonly LabelControl message = Label("");
     private readonly MemoEdit fault = new() { Dock = DockStyle.Fill, AccessibleName = "Arıza açıklaması" };

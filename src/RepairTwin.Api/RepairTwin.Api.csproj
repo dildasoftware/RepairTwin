@@ -19,5 +19,6 @@
     <EmbeddedResource Include="PostgreSql/007_branch_intake_queue.sql" />
     <EmbeddedResource Include="PostgreSql/008_workshop_technicians.sql" />
     <EmbeddedResource Include="PostgreSql/009_work_order_assignment.sql" />
+    <EmbeddedResource Include="PostgreSql/010_work_order_history_access.sql" />
   </ItemGroup>
 </Project>

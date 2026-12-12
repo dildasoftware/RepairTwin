@@ -1,4 +1,5 @@
 using Npgsql;
+using NpgsqlTypes;
 using RepairTwin.Application;
 using RepairTwin.Core;
 
@@ -9,6 +10,8 @@ internal enum WorkOrderPlanOutcome { Saved, MissingRequest, MissingTechnician, S
 internal sealed record WorkOrderPlanResult(WorkOrderPlanOutcome Outcome, CentralWorkOrder? Order = null);
 
 internal sealed record WorkOrderPlanRead(bool Allowed, bool Exists, CentralWorkOrder? Order);
+
+internal sealed record WorkOrderHistoryRead(bool Allowed, WorkOrderHistoryPage? Page);
 
 internal sealed class PostgreSqlWorkOrderPlans(NpgsqlDataSource source, TimeProvider clock)
 {
@@ -32,6 +35,58 @@ internal sealed class PostgreSqlWorkOrderPlans(NpgsqlDataSource source, TimeProv
         var order = row.IsDBNull(2) ? null : new CentralWorkOrder(ServiceRequest.FormatTrackingNumber(requestId),
             row.GetInt32(2), row.GetString(3), (WorkPriority)row.GetInt32(4), row.GetInt32(5), row.GetFieldValue<DateTimeOffset>(6));
         return new WorkOrderPlanRead(true, !row.IsDBNull(1), order);
+    }
+
+    public async Task<WorkOrderHistoryRead> ReadHistoryAsync(DemoIntakeActor actor, int requestId, int limit, int? beforeRevision,
+        CancellationToken cancellationToken)
+    {
+        await using var query = WithScope(source.CreateCommand("""
+            WITH permission AS (SELECT repairtwin_e1.has_branch_permission($1, $2, $3, $5) AS allowed)
+            SELECT permission.allowed, r.request_id, page.revision, page.technician_id, page.technician_name,
+                page.priority, page.staff_id, page.occurred_at
+            FROM permission
+            LEFT JOIN repairtwin_e1.service_requests r
+                ON permission.allowed AND r.company_id = $1 AND r.branch_id = $2 AND r.request_id = $4
+            LEFT JOIN LATERAL (
+                SELECT e.revision, e.technician_id, e.technician_name, e.priority, e.staff_id, e.occurred_at
+                FROM repairtwin_e1.work_order_assignment_events e
+                WHERE e.company_id = r.company_id AND e.branch_id = r.branch_id AND e.request_id = r.request_id
+                    AND ($6 IS NULL OR e.revision < $6)
+                ORDER BY e.revision DESC
+                LIMIT $7
+            ) page ON TRUE
+            ORDER BY page.revision DESC NULLS LAST
+            """), actor, requestId);
+        query.Parameters.Add(new NpgsqlParameter { Value = DemoBranchAccess.ReadWorkOrderHistory });
+        query.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = (object?)beforeRevision ?? DBNull.Value });
+        query.Parameters.Add(new NpgsqlParameter { Value = limit + 1 });
+
+        await using var row = await query.ExecuteReaderAsync(cancellationToken);
+        var entries = new List<WorkOrderAssignmentEvent>(limit);
+        while (await row.ReadAsync(cancellationToken))
+        {
+            if (!row.GetBoolean(0))
+            {
+                return new WorkOrderHistoryRead(false, null);
+            }
+            if (row.IsDBNull(1))
+            {
+                return new WorkOrderHistoryRead(true, null);
+            }
+            if (row.IsDBNull(2))
+            {
+                break;
+            }
+            if (entries.Count == limit)
+            {
+                return new WorkOrderHistoryRead(true, new WorkOrderHistoryPage(entries, entries[^1].Revision));
+            }
+
+            entries.Add(new WorkOrderAssignmentEvent(row.GetInt32(2), row.GetInt32(3), row.GetString(4),
+                (WorkPriority)row.GetInt32(5), row.GetString(6), row.GetFieldValue<DateTimeOffset>(7)));
+        }
+
+        return new WorkOrderHistoryRead(true, new WorkOrderHistoryPage(entries, null));
     }
 
     public async Task<WorkOrderPlanResult> AssignAsync(DemoIntakeActor actor, int requestId, int expectedRevision, AssignWorkOrder plan,
