@@ -31,6 +31,8 @@ Servis kaydını açmadan önce **Kabul bilgileri** ile cihazın fiziksel durumu
 
 İncelenen kayıtta yapılan işlemi **Onarım notu** alanına yazıp **Onarımı tamamla** düğmesine bas. **Kalite kontrol** ekranındaki her adım için bir sonuç seç ve kontrolü kaydet. Bir adım başarısızsa bulguyu yaz ve **Atölyeye geri al** ile yeni onarıma başla. Her onarımın notu ve testleri kalite ekranındaki geçmişte görünür. Son onarımın kontrolü başarılıysa **Teslim et** ile işlemi doğrula.
 
+**Kayıt detayı → Kaydı kapat** ile uygun durumdaki işi gerekçeli olarak iptal et veya onarılamaz olarak işaretle. İşin açık parça rezervasyonları aynı anda çözülür. Kullanılmış parçalar kayıtta kalır. Kayıt yeniden açıldığında **Kapanış notu** gerekçeyi gösterir.
+
 **Yeni kayıt** sekmesinde bir cihaz seçip model ve seri numarasını düzenleyebilirsin. **Cihazı sil** işlemi, servis geçmişi bulunmayan cihazlarda onay alarak uygulanır.
 
 Bir servis kaydını seçip **İş emri** sekmesini aç. Teknisyen ekle veya seç. Önceliği, isteğe bağlı hedef tarihi ve teşhis notunu kaydet. Geciken onarımlar, hedef tarihi geçmiş ve onarımı tamamlanmamış kayıtları içerir.

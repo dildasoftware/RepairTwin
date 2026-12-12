@@ -28,7 +28,8 @@ public sealed class WorkshopReports(RepairTwinDbContext db, TimeProvider clock)
         var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
         var statusChanges = db.Set<ServiceStatusChange>();
         var deliveries = statusChanges.Where(change => change.Status == ServiceStatus.Delivered);
-        var openCount = await db.ServiceRequests.CountAsync(request => request.Status != ServiceStatus.Delivered, cancellationToken);
+        var openCount = await db.ServiceRequests.CountAsync(request => request.Status != ServiceStatus.Delivered &&
+            request.Status != ServiceStatus.Cancelled && request.Status != ServiceStatus.Unrepairable, cancellationToken);
         var overdueCount = await (from order in db.WorkOrders
                                   join request in db.ServiceRequests on order.ServiceRequestId equals request.Id
                                   where order.TargetDate < today &&

@@ -69,6 +69,7 @@ public sealed class RepairTwinDbContext(DbContextOptions<RepairTwinDbContext> op
         history.ToTable("ServiceStatusChanges");
         history.Property(change => change.ChangedAt).HasConversion(utcTimestamp);
         history.Property(change => change.RepairNote).HasMaxLength(ServiceRequest.RepairNoteLimit);
+        history.Property(change => change.ClosureReason).HasMaxLength(ServiceRequest.ClosureReasonLimit);
 
         var technicians = modelBuilder.Entity<Technician>();
         technicians.Property(technician => technician.Name).HasMaxLength(Technician.NameLimit);

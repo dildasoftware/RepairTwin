@@ -66,6 +66,7 @@ internal sealed partial class IntakeForm
     private readonly SimpleButton summaryButton = Button("AI özeti");
     private readonly SimpleButton acceptanceReceiptButton = Button("Kabul fişi PDF");
     private readonly SimpleButton deliveryReceiptButton = Button("Teslim fişi PDF");
+    private readonly SimpleButton closureButton = Button("Kaydı kapat");
 
     private void BuildLayout()
     {
@@ -214,7 +215,7 @@ internal sealed partial class IntakeForm
         details.Controls.Add(FieldAndButton(Label("Durum geçmişi", 10, Ink, bold: true), viewConditionButton, 112), 0, 7);
         details.Controls.Add(historyList, 0, 8);
         details.Controls.Add(FieldAndButton(FieldAndButton(advanceButton, summaryButton, 75), qualityButton, 100), 0, 9);
-        details.Controls.Add(FieldAndButton(acceptanceReceiptButton, deliveryReceiptButton, 120), 0, 10);
+        details.Controls.Add(FieldAndButton(FieldAndButton(acceptanceReceiptButton, deliveryReceiptButton, 115), closureButton, 96), 0, 10);
         detailsPage.Controls.Add(details);
         workshopPage.Controls.Add(BuildWorkshop());
         return card;

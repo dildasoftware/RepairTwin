@@ -1,8 +1,9 @@
 # RepairTwin AI — Güncel durum
 
-**12 Aralık 2026 · E2 PDF kabul ve teslim fişleri doğrulandı**
+**12 Aralık 2026 · E2 yerel servis kapanışı doğrulandı**
 
 - **Ticari çıkış koşulları yol haritasına eklendi.** Çok kullanıcılı merkezî WinForms/API akışı, iki şube yetkisi, eşzamanlı işlem güvenliği, ölçülmüş geri yükleme, kurulum, lisans ve destek koşulları pilot kabulüne bağlandı. [Satışa hazır çok kullanıcılı ürün](ROADMAP.md#satışa-hazır-çok-kullanıcılı-ürün)
+- **E2 gerekçeli servis kapanışı tamamlandı.** WinForms iptal veya onarılamaz durumunu sebepleriyle kaydeder. Önceki durum olayı kapanışın sürüm kontrolü için kullanılır. SQLite aynı işlemde açık rezervasyonları çözer ve stok hareketlerini yazar. Kullanılmış parça bilgisi ve başka işlerin rezervasyonları korunur. Kapanan kayıtlar açık veya geciken iş sayısına girmez. [Uygulama servisi](src/RepairTwin.Application/ServiceIntake.cs) · [Migration](src/RepairTwin.Data/Migrations/20261212030114_RecordServiceClosureReason.cs) · [Eşzamanlılık ve geri alma testleri](tests/RepairTwin.Tests/ServiceClosureTests.cs)
 - **E2 RT-015 tamamlandı.** WinForms kayıt detayındaki iki düğme mevcut DevExpress 25.2.12 bileşenleriyle yerel A4 kabul ve teslim fişleri üretir. Teslim fişi, gerçek teslim geçmişi ve son onarıma bağlı kayıtlı kalite sonucu ile varsa garantiyi kullanır. Eski kayıttaki eksik alanlar PDF’de belirtilir. [Okuma modeli](src/RepairTwin.Data/ServiceReceiptWorkspace.cs) · [PDF çizimi](src/RepairTwin.Desktop/ServiceReceiptPdf.cs) · [Ticari pilot planı commit’i](ROADMAP.md#satışa-hazır-çok-kullanıcılı-ürün) `2ef7916`
 - **E1 depo temeli uygulandı.** İki sentetik şubeye birer `MAIN` deposu bağlandı. Depo kimliği ve kodu şube kapsamında, şube ilişkisi ise şirketle birlikte doğrulanır. Geçerli bir şirketle başka şirkete ait şube numarasının birleşimi reddedildi. [Migration](src/RepairTwin.Api/PostgreSql/006_branch_warehouses.sql) · [Depo testleri](tests/RepairTwin.Tests/PostgreSqlWarehouseScopeTests.cs)
 - **E1 inceleme sürümü uygulandı.** PostgreSQL takip sorgusu güçlü `ETag` döndürür. Aynı adrese `PATCH` ile gelen inceleme isteği `If-Match`, güncel şube yetkisi ve durum üzerinden doğrulanır. Sürüm artışı ve inceleme olayı atomiktir. İki yetkili personelin yarışında tek olay yazıldı. [Migration](src/RepairTwin.Api/PostgreSql/005_inspection_version.sql) · [HTTP testleri](tests/RepairTwin.Tests/PostgreSqlInspectionVersionTests.cs)
@@ -37,6 +38,7 @@
 
 ## Son doğrulama
 
+- Kapanış için `dotnet restore`, `dotnet build -c Release --no-restore` ve `dotnet test -c Release --no-build --no-restore` komutları `RepairTwin.slnx` ve `--artifacts-path obj/codex-e2-closure` ile çalıştırıldı. PostgreSQL 18.7 açıkken **79 test geçti**. Varsayılan profilde **58 test geçti**, 21 PostgreSQL testi atlandı. SQLite kapanış yarışında tek kapanış oluştu, ikinci stok hareketi başarısız olduğunda tüm işlem geri alındı ve eski veritabanı yükseltmesinde kayıtlar korundu. EF `migrations has-pending-model-changes` model farkı bulmadı. Kapanış penceresinin etkileşimli provası açık.
 - `dotnet restore`, `dotnet build -c Release --no-restore` ve `dotnet test -c Release --no-build --no-restore` komutları `RepairTwin.slnx` ve `--artifacts-path obj/codex-e2-receipts` ile çalıştırıldı. PostgreSQL `18.7` açıkken **63 test geçti**, varsayılan profilde **42 test geçti** ve 21 PostgreSQL testi atlandı. Dört fiş testi eski şema, teslim öncesi engel, kalıcı kabul alanları ve son onarım kalitesini kapsadı. Derlemede sıfır hata ve mevcut iki DevExpress lisans uyarısı görüldü. [Fiş testleri](tests/RepairTwin.Tests/ServiceReceiptTests.cs)
 - Windows kanıt çalıştırıcısı, WinForms’un gerçek dosya yazma yolundan sentetik kabul, teslim ve eksik bilgili eski kabul PDF’lerini üretti. `pdfinfo` A4 ve sırasıyla bir, iki ve bir sayfa gösterdi. `pdftoppm` ile dört sayfa görsel incelendi. Türkçe metin, 2.000 karakterlik açıklamanın sonu, koşul notu, ikinci sayfada etiket ve ilk satır, kalite ve garanti görüldü. Dosya seçme penceresinin etkileşimli tam provası teslim ortamında açıktır. SQLite şeması ve PostgreSQL API’si korunmuştur.
 - `dotnet restore`, `dotnet build -c Release --no-restore` ve `dotnet test -c Release --no-build --no-restore` komutları `RepairTwin.slnx` ve `--artifacts-path obj/codex-e1-warehouse` ile çalıştırıldı. PostgreSQL `18.7` ile **59 test geçti**. Dört depo testi iki şubeyi, yabancı anahtar ve benzersizlik kurallarını, boş alanları ve bir demo şubesi çıkarılmış eski hedefte yükseltmeyi doğruladı. Yedekten dönüşte depo tablosu da eşleşti. Varsayılan profilde **38 test geçti**, 21 PostgreSQL testi atlandı. Tam derleme sıfır hata ve iki mevcut DevExpress uyarısıyla tamamlandı.
@@ -82,8 +84,8 @@
 - DevExpress deneme bildirimi önce 16 Aralık, 10 Aralık’taki açılışta 17 Aralık 2026 tarihini gösterdi. Akademik teslim son günü 16 Aralık. Teslim ortamında geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu doğrulanacak. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
 - Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. Yerel depoya GitHub uzak deposu eklenmemiş.
 
-## Sıradaki görev — E2 kapatılan işlerde stok rezervasyonu
+## Sıradaki görev — E2 kritik stok görünümü
 
-Yerel atölye akışında iptal ve onarılamaz kapanışını gerekçeli tarihçeye bağla. Aynı SQLite işleminde açık rezervasyonları çöz ve kullanılan miktarları koru. Hata, eski sürüm ve eşzamanlı rezervasyon senaryolarını sınayarak kuyruk ve raporları güncelle.
+Yerel stok kataloğunda parça bazında isteğe bağlı ikmal eşiği tanımla. Rezervasyonlar düşüldükten sonra eşiğe ulaşan parçaları filtrele. Kısmi tedariki ayrı sonraki adımda ele al.
 
 Teslim bilgisayarında Visual Studio 2026, geçerli DevExpress anahtarı, Designer ve tam akış provası ile GitHub erişimi, öğrenci numarası ve konu kotası teyidi açık.
