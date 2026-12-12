@@ -39,9 +39,19 @@ public sealed class QualityCheck
             throw new ArgumentOutOfRangeException(nameof(checkedAt), "Kontrol zamanı önceki işlemden eski olamaz.");
         }
 
+        var evaluation = Evaluate(category, results, note);
+        var check = new QualityCheck(request.Id, repair.Id, evaluation.Passed, evaluation.Note, checkedAt);
+        check._items.AddRange(evaluation.Items);
+        return check;
+    }
+
+    public static (bool Passed, string? Note, IReadOnlyList<QualityCheckItem> Items) Evaluate(
+        FaultCategory? category, IReadOnlyList<QualityTestInput> results, string? note)
+    {
         ArgumentNullException.ThrowIfNull(results);
         var expected = QualityChecklist.For(category);
-        if (results.Count != expected.Count || expected.Any(test => results.Count(result => result.Kind == test.Kind) != 1))
+        if (results.Count != expected.Count || results.Any(result => result is null) ||
+            expected.Any(test => results.Count(result => result.Kind == test.Kind) != 1))
         {
             throw new ArgumentException("Listedeki her kontrol için bir sonuç seçin.");
         }
@@ -52,9 +62,7 @@ public sealed class QualityCheck
         {
             throw new ArgumentException("Başarısız kontrolde bulguyu yazın.");
         }
-        var check = new QualityCheck(request.Id, repair.Id, passed, explanation, checkedAt);
         var outcomes = results.ToDictionary(result => result.Kind, result => result.Passed);
-        check._items.AddRange(expected.Select(test => new QualityCheckItem(test.Kind, test.Label, outcomes[test.Kind])));
-        return check;
+        return (passed, explanation, expected.Select(test => new QualityCheckItem(test.Kind, test.Label, outcomes[test.Kind])).ToArray());
     }
 }

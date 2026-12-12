@@ -17,6 +17,8 @@ internal static class DemoBranchAccess
     public const string PlanWorkOrder = "work_order.plan";
     public const string ReadWorkOrderHistory = "work_order.history.read";
     public const string ReadAssignedQueue = "work_order.assigned.read";
+    public const string ReadQuality = "intake.quality.read";
+    public const string RecordQuality = "intake.quality.record";
 
     public static async Task<bool> MatchesRouteAsync(AuthorizationHandlerContext context, string? permission = null)
     {

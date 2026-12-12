@@ -157,6 +157,8 @@ Açık kayıtta **İş emri** ile şubenin aktif teknisyenini ve önceliğini se
 
 Atanmış teknisyen incelenen kaydı açıp **Onarımı tamamla** ile yapılan işlemi kaydeder. Son not ve yeni durum kaydın ayrıntısında görünür. Eski kopyadan gönderilen işlem reddedildiğinde güncel kaydı yeniden getir.
 
+Onarımı biten kayıt için yetkili denetçi **Kalite kontrol** ekranından üç kontrolün sonucunu kaydeder. Başarısız bir adım varsa bulgu yazılır. Kayıtlı karar, onarım sürümü ve denetçi bilgisiyle yeniden okunabilir.
+
 PostgreSQL pilot istemcileri için aynı kapsamlı API yoluna `/idempotent` ekleyerek `POST` kullanılabilir. Bu uç nokta geçerli `Idempotency-Key` gerektirir. Başarılı kabul ve aynı içeriğin tekrarı `201` ile aynı takip numarasını ve normal sorgu yolunu döndürür. SQLite denemesinde ilk kabul yolu kullanılabilir.
 
 ## Yerel AI özeti

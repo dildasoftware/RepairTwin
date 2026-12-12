@@ -33,6 +33,7 @@ public static class ServiceIntakeDemo
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<DeviceAppearance>(allowIntegerValues: false));
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<ServiceStatus>(allowIntegerValues: false));
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<WorkPriority>(allowIntegerValues: false));
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<QualityTestKind>(allowIntegerValues: false));
         });
 
         var usePostgres = !string.IsNullOrWhiteSpace(postgres);
@@ -57,12 +58,17 @@ public static class ServiceIntakeDemo
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadWorkOrderHistory)));
             authorization.AddPolicy(DemoBranchAccess.ReadAssignedQueue, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadAssignedQueue)));
+            authorization.AddPolicy(DemoBranchAccess.ReadQuality, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadQuality)));
+            authorization.AddPolicy(DemoBranchAccess.RecordQuality, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.RecordQuality)));
             builder.Services.AddSingleton(_ => PostgreSqlDemo.CreateDataSource(postgres!));
             builder.Services.AddScoped<PostgreSqlDemoBranchIntake>();
             builder.Services.AddScoped<PostgreSqlIntakeQueue>();
             builder.Services.AddScoped<PostgreSqlWorkshop>();
             builder.Services.AddScoped<PostgreSqlWorkOrderPlans>();
             builder.Services.AddScoped<PostgreSqlRepairCompletion>();
+            builder.Services.AddScoped<PostgreSqlServiceQuality>();
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
         else
@@ -82,6 +88,7 @@ public static class ServiceIntakeDemo
         {
             WorkshopEndpoints.Map(app);
             WorkOrderPlanEndpoints.Map(app);
+            ServiceQualityEndpoints.Map(app);
         }
 
         try

@@ -168,7 +168,8 @@ public sealed class PostgreSqlAcceptanceAuditTests
         await PostgreSqlTestDatabase.ExecuteAsync(database.ConnectionString, """
             UPDATE repairtwin_e1.staff_membership_roles
             SET role_code = CASE role_code WHEN 'intake_operator' THEN 'acceptance_auditor' ELSE 'intake_operator' END
-            WHERE company_id = 1 AND branch_id = 1 AND staff_id IN ('e1-staff-1-1', 'e1-auditor-1-1');
+            WHERE company_id = 1 AND branch_id = 1 AND staff_id IN ('e1-staff-1-1', 'e1-auditor-1-1')
+                AND role_code IN ('intake_operator', 'acceptance_auditor');
             """);
 
         using var newOperatorAcceptance = await AcceptAsync(auditingStaff);
