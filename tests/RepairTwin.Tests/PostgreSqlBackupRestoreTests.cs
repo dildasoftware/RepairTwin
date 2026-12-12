@@ -21,7 +21,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         "branch_role_permissions", "staff_membership_roles", "service_requests", "service_request_acceptance_audit",
         "service_request_idempotency", "service_request_inspections", "warehouses", "branch_technicians",
         "work_order_assignments", "work_order_assignment_events", "service_request_repairs",
-        "service_quality_checks", "service_quality_check_items"
+        "service_quality_checks", "service_quality_check_items", "service_request_deliveries"
     ];
 
     [PostgreSqlBackupFact]
@@ -60,6 +60,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         repair.Headers.IfMatch.Add(new EntityTagHeaderValue("\"rt-1-v2\""));
         using var repaired = await technician.SendAsync(repair);
         Assert.Equal(HttpStatusCode.NoContent, repaired.StatusCode);
+        Assert.Equal("\"rt-1-v3\"", repaired.Headers.ETag?.Tag);
         using var qualityInspector = Client(sourceAddress, sourceLogins, "e1-auditor-1-1");
         using var quality = await qualityInspector.PostAsJsonAsync($"{BranchOne}/RT-000001/quality", new
         {
@@ -71,6 +72,13 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
             }
         });
         Assert.Equal(HttpStatusCode.NoContent, quality.StatusCode);
+        using var delivery = new HttpRequestMessage(HttpMethod.Patch, $"{BranchOne}/RT-000001")
+        {
+            Content = JsonContent.Create(new { status = "Delivered" })
+        };
+        delivery.Headers.IfMatch.Add(new EntityTagHeaderValue("\"rt-1-v3\""));
+        using var delivered = await sourceOperator.SendAsync(delivery);
+        Assert.Equal(HttpStatusCode.NoContent, delivered.StatusCode);
 
         // Verify backup of post-seed authorization changes, not just the migration's initial grants.
         await PostgreSqlTestDatabase.ExecuteAsync(source.ConnectionString, """
@@ -99,6 +107,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         Assert.Equal(1, RowCount(expected["service_request_repairs"]));
         Assert.Equal(1, RowCount(expected["service_quality_checks"]));
         Assert.Equal(3, RowCount(expected["service_quality_check_items"]));
+        Assert.Equal(1, RowCount(expected["service_request_deliveries"]));
 
         var temporary = Directory.CreateTempSubdirectory("repairtwin-e1-backup-");
         var archive = Path.Combine(temporary.FullName, "acceptance.backup");
@@ -136,9 +145,9 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         var targetAddress = Assert.Single(targetHost.Urls);
         Assert.Equal(sourceRights, await VerifyApiAsync(targetAddress, targetLogins));
         using var targetOperator = Client(targetAddress, targetLogins, "e1-staff-1-1");
-        using var repairedAfterRestore = await targetOperator.GetAsync($"{BranchOne}/RT-000001");
-        Assert.Equal(HttpStatusCode.OK, repairedAfterRestore.StatusCode);
-        Assert.Equal("\"rt-1-v3\"", repairedAfterRestore.Headers.ETag?.ToString());
+        using var deliveredAfterRestore = await targetOperator.GetAsync($"{BranchOne}/RT-000001");
+        Assert.Equal(HttpStatusCode.OK, deliveredAfterRestore.StatusCode);
+        Assert.Equal("\"rt-1-v4\"", deliveredAfterRestore.Headers.ETag?.ToString());
         await AcceptAsync(targetOperator, BranchOne, 1, "RT-000001", "backup:branch-one");
         await AcceptAsync(sourceOperator, BranchOne, 1, "RT-000003");
         await AcceptAsync(targetOperator, BranchOne, 1, "RT-000003");

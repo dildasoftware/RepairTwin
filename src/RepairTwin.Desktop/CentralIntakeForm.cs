@@ -32,6 +32,7 @@ internal sealed class CentralIntakeForm : XtraForm
     private readonly SimpleButton workOrderButton = new() { Dock = DockStyle.Fill, Text = "İş emri" };
     private readonly SimpleButton completeRepairButton = new() { Dock = DockStyle.Fill, Text = "Onarımı tamamla" };
     private readonly SimpleButton qualityButton = new() { Dock = DockStyle.Fill, Text = "Kalite kontrol" };
+    private readonly SimpleButton deliverButton = new() { Dock = DockStyle.Fill, Text = "Teslim et" };
     private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
     private readonly LabelControl message = Label("");
     private readonly MemoEdit fault = new() { Dock = DockStyle.Fill, AccessibleName = "Arıza açıklaması" };
@@ -66,6 +67,7 @@ internal sealed class CentralIntakeForm : XtraForm
         workOrderButton.Click += (_, _) => OpenWorkOrder();
         completeRepairButton.Click += async (_, _) => await CompleteRepairAsync();
         qualityButton.Click += (_, _) => OpenQuality();
+        deliverButton.Click += async (_, _) => await OpenDeliveryAsync();
         trackingInput.EditValueChanged += (_, _) =>
         {
             if (snapshot is not null)
@@ -131,7 +133,12 @@ internal sealed class CentralIntakeForm : XtraForm
         lookup.Controls.Add(queueButton, 4, 1);
         lookup.Controls.Add(qualityButton, 5, 1);
         layout.Controls.Add(lookup, 0, 2);
-        layout.Controls.Add(recordLabel, 0, 3);
+        var recordActions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
+        recordActions.Controls.Add(recordLabel, 0, 0);
+        recordActions.Controls.Add(deliverButton, 1, 0);
+        layout.Controls.Add(recordActions, 0, 3);
         layout.Controls.Add(message, 0, 4);
 
         var details = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Margin = Padding.Empty };
@@ -258,7 +265,7 @@ internal sealed class CentralIntakeForm : XtraForm
         }
 
         trackingInput.Text = trackingNumber;
-        await LoadAsync((active, token) => active.FindAsync(trackingNumber, token), "Kayıt yüklendi.", trackingNumber);
+        await LoadAsync((active, token) => active.FindAsync(trackingNumber, token), "Kayıt yüklendi.", $"Kabul kaydedildi · {trackingNumber}.");
     }
 
     private async Task OpenQueueAsync(bool assignedOnly)
@@ -287,7 +294,7 @@ internal sealed class CentralIntakeForm : XtraForm
         if (dialog.ShowDialog(this) == DialogResult.OK && dialog.TrackingNumber is { } trackingNumber && ReferenceEquals(client, session))
         {
             trackingInput.Text = trackingNumber;
-            await LoadAsync((active, token) => active.FindAsync(trackingNumber, token), "Kayıt yüklendi.", trackingNumber);
+            await LoadAsync((active, token) => active.FindAsync(trackingNumber, token), "Kayıt yüklendi.", $"Kabul kaydedildi · {trackingNumber}.");
         }
     }
 
@@ -323,15 +330,31 @@ internal sealed class CentralIntakeForm : XtraForm
 
     private void OpenQuality()
     {
-        if (client is { } session && pending is null && snapshot is { Status: ServiceStatus.Repaired, VersionTag: not null } record)
+        if (client is { } session && pending is null &&
+            snapshot is { Status: ServiceStatus.Repaired or ServiceStatus.Delivered, VersionTag: not null } record)
         {
             using var dialog = new CentralQualityForm(session, record.TrackingNumber);
             dialog.ShowDialog(this);
         }
     }
 
+    private async Task OpenDeliveryAsync()
+    {
+        if (client is not { } session || pending is not null || snapshot is not { Status: ServiceStatus.Repaired, VersionTag: not null } record)
+        {
+            return;
+        }
+
+        using var dialog = new CentralDeliveryForm(session, record);
+        if (dialog.ShowDialog(this) == DialogResult.OK && ReferenceEquals(client, session))
+        {
+            await LoadAsync((active, token) => active.FindAsync(record.TrackingNumber, token), "Kayıt yüklendi.",
+                $"Teslim kaydedildi · {record.TrackingNumber}.");
+        }
+    }
+
     private async Task LoadAsync(Func<CentralIntakeClient, CancellationToken, Task<CentralIntakeRecord>> load, string successMessage,
-        string? acceptedTrackingNumber = null)
+        string? confirmation = null)
     {
         if (client is not { } session || pending is not null)
         {
@@ -389,9 +412,7 @@ internal sealed class CentralIntakeForm : XtraForm
             }
         }
 
-        void SetMessage(string text) => message.Text = acceptedTrackingNumber is null
-            ? text
-            : $"Kabul kaydedildi · {acceptedTrackingNumber}. {text}";
+        void SetMessage(string text) => message.Text = confirmation is null ? text : $"{confirmation} {text}";
     }
 
     private bool IsCurrent(CancellationTokenSource operation) => ReferenceEquals(pending, operation);
@@ -439,7 +460,8 @@ internal sealed class CentralIntakeForm : XtraForm
         outcomeButton.Enabled = available;
         workOrderButton.Enabled = available && snapshot?.VersionTag is not null;
         completeRepairButton.Enabled = available && snapshot is { Status: ServiceStatus.UnderInspection, VersionTag: not null };
-        qualityButton.Enabled = available && snapshot is { Status: ServiceStatus.Repaired, VersionTag: not null };
+        qualityButton.Enabled = available && snapshot is { Status: ServiceStatus.Repaired or ServiceStatus.Delivered, VersionTag: not null };
+        deliverButton.Enabled = available && snapshot is { Status: ServiceStatus.Repaired, VersionTag: not null };
         inspectButton.Enabled = available && snapshot is { Status: ServiceStatus.Received, VersionTag: { IsWeak: false } tag } && tag.Tag != "*";
     }
 

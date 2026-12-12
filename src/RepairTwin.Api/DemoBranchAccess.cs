@@ -11,6 +11,7 @@ internal static class DemoBranchAccess
     public const string CreateIntake = "intake.create";
     public const string StartInspection = "intake.inspect";
     public const string CompleteRepair = "intake.repair.complete";
+    public const string Deliver = "intake.deliver";
     public const string EditServiceState = "E2EditServiceState";
     public const string ReadAcceptanceAudit = "intake.audit.read";
     public const string ReadQueue = "intake.queue.read";
