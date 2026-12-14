@@ -2,6 +2,8 @@
 
 RepairTwin AI, teknik serviste cihaz kabulünü, iş emrini ve onarımdan teslime kadar yapılan işlemleri takip eden bir C# masaüstü uygulamasıdır. Nesne Tabanlı Programlama dönem projesi için geliştirilen uygulama, DevExpress arayüzü, SQLite veritabanı ve Ollama üzerinden yerel AI özeti kullanır.
 
+Kaynak kod deposu: [dildasoftware/RepairTwin](https://github.com/dildasoftware/RepairTwin). Akademik yerel WinForms/SQLite profili korunurken, sentetik kurumsal denemede ASP.NET Core API ve PostgreSQL kullanılır.
+
 ## Geliştirme durumu
 
 Atölye ekranı müşteri ve cihaz kaydını, iş emrini ve kabulden teslime durum geçmişini birlikte gösterir. Açık işler, geciken onarımlar ve teslim edilmiş kayıtlar filtrelenebilir. Güncel doğrulamalar ve sıradaki işler [STATUS.md](STATUS.md) içinde.

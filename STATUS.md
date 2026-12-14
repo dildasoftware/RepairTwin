@@ -2,9 +2,9 @@
 
 ## Devir notu · 15 Aralık 2026
 
-Claude devri için [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) hazırlandı. Yerel dal `codex/e1-service-intake-api`; son ürün commit'i `c882340`, devir belgeleri için ek yerel dokümantasyon commit'leri var. `git remote -v` boş olduğundan ve bağlı GitHub hesabında bu projeye ait depo görünmediğinden uzak depoya aktarım yapılmadı. Erişilebilen public depolar bu projeye ait değil ve kullanılmamalı.
+Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yenilendi. Aktif dal `codex/e1-service-intake-api`; en son özellik commit'i `184968a`, yerel `origin` kullanıcının oluşturduğu `https://github.com/dildasoftware/RepairTwin.git` adresini gösteriyor. Dalın GitHub'a aktarımı bu not güncellenirken beklemede.
 
-`c882340` sonrasında şube operasyon özeti ve merkezî müşteri/cihaz dizini için açık, henüz commit edilmemiş çalışma dosyaları var. Bu dilimler doğrulanmış özellik olarak sunulmamalı. Bu oturumda `dotnet build RepairTwin.slnx -c Release --no-restore -m:1 -p:UseSharedCompilation=false` çalıştırma girişimi API ve APIClient projelerinin `obj/project.assets.json` dosyaları bulunmadığı için `NETSDK1004` ile durdu. Restore/build/test tamamlanmadı. Bu, kod derleme hatası teşhisi değildir. Claude önce açık diff'i koruyup restore ve test adımlarını tamamlamalıdır.
+`184968a` merkezî şube operasyon özetini ve şirket/şube izinli cihaz-müşteri dizini ile servis geçmişi API’sini içerir. Müşteri/cihaz için WinForms ayrıntı ekranı henüz yok. Operasyon merkezi WinForms ekranı kaynakta vardır; otomatik canlı Windows smoke denemesi DevExpress `AboutForm12` penceresinde takıldığı için görsel kabul kanıtı alınmadı.
 
 **12 Aralık 2026 · E2 WinForms merkezî teklif ve müşteri kararı doğrulandı**
 
@@ -64,6 +64,11 @@ Claude devri için [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) hazırlandı. Yerel da
 - **RT-014 uygulandı.** [Kabul bilgileri](src/RepairTwin.Core/IntakeCondition.cs) fiziksel durumu, hasar açıklamasını ve teslim alınan aksesuarları ilgili servis kaydıyla saklar. Görünür hasar için açıklama zorunludur. Kayıt detayında kabul bilgileri okunabilir. Word raporu ve canlı demo kılavuzu güncellendi.
 
 ## Son doğrulama
+
+- **15 Aralık 2026 E2 paylaşım öncesi doğrulaması:** `dotnet build RepairTwin.slnx --artifacts-path obj/codex-e2-central -c Release --no-restore -m:1 -p:UseSharedCompilation=false` başarılı, 0 hata ve 0 uyarı. `dotnet test RepairTwin.slnx --artifacts-path obj/codex-e2-central -c Release --no-build --no-restore --disable-build-servers -m:1` ile **89 geçti, 51 PostgreSQL testi atlandı**. `obj/codex-pg-regression.ps1 -Artifacts obj/codex-e2-central -Label repairtwin-prepush-pg` geçici PostgreSQL `18.7` üzerinde **140 geçti, 0 atlandı**; script sonrasında varsayılan tekrar **89 geçti, 51 atlandı**.
+- PostgreSQL doğrulaması migration 20/21, operasyon özeti ile kuyruk ortak durum görünümü, yeniden onarım sonrası eski kalite kararını saymama, müşteri/cihaz kapsam FK'si, yetki, sayfalama ve servis geçmişini kapsadı. Yedekten bağımsız hedefe yükleme sonrasında müşteri tablosu/şube bağlantısı ve API’den cihaz okuma da doğrulandı.
+- WinForms smoke build başarılı oldu; otomatik ekran koşusu 3 denemede DevExpress `AboutForm12` penceresinde uygulamanın ana formuna geçemedi. Operasyon ekranı için canlı görsel smoke **başarılı olarak raporlanmıyor**. Derlemede DevExpress değerlendirme lisansı `DX1000`/`DX1001` uyarıları görüldü.
+- `git diff --check` ve staged diff kontrolü temizdi. Mevcut Git geçmişinde erişim anahtarı/özel anahtar kalıpları taramasında eşleşme çıkmadı; geçmişte `.env`, yerel ayar, SQLite/DB/yedek veya kişisel rapor dosyası adıyla izlenen dosya bulunmadı. Bu bir genel güvenlik sertifikası değildir.
 
 - `dotnet build -c Release --no-restore` ve `dotnet test -c Release --no-build --no-restore` komutları `RepairTwin.slnx` ve `--artifacts-path obj/codex-e2-delivery-final` ile çalıştırıldı. PostgreSQL 18.7 ile **138 test geçti**. Varsayılan profilde **89 test geçti**, 49 PostgreSQL testi atlandı. WinForms’ta ilk teklif 125 TL olarak kaydedildi ve telefonla reddedildi. İkinci teklif 160 TL olarak kaydedildi ve e-posta kararıyla onaylandı. Önceki fiyat ve karar üzerinden geri dönüş görüldü. Sentetik görüntü `obj/codex-central-smoke/evidence/central-quotes.png` konumunda.
 
@@ -139,14 +144,14 @@ Claude devri için [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) hazırlandı. Yerel da
 
 - **RT-001 kısmen doğrulandı.** WinForms ve DevExpress ekranı `.NET 10` ile Windows’ta derlendi ve çalıştı. Yerel denetimde Visual Studio Community 2022 `17.14.36518.9` görüldü. Föydeki Visual Studio 2026 ortamında açılış ve Designer kontrolü açık. [Visual Studio sürüm tablosu](https://learn.microsoft.com/visualstudio/releases/2026/servicing-vs) · [DevExpress sistem gereksinimleri](https://docs.devexpress.com/WindowsForms/8092/prerequisites)
 - DevExpress deneme bildirimi önce 16 Aralık, 10 Aralık’taki açılışta 17 Aralık 2026 tarihini gösterdi. Akademik teslim son günü 16 Aralık. Teslim ortamında geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu doğrulanacak. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
-- Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. Yerel depoya GitHub uzak deposu eklenmemiş.
+- Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. `origin` GitHub'daki RepairTwin reposuna eklendi; ilk push bu durum güncellemesi sırasında beklemede.
 
-## Sıradaki görev — açık E2 değişikliklerini doğrula
+## Sıradaki görev — aktarımı doğrula, ardından Device DNA arayüzü
 
-Önce `CLAUDE_HANDOFF.md` içindeki açık iki çalışma dilimini incele. Şube operasyon özeti ve müşteri/cihaz dizini değişikliklerini birbirinden ayır; sentetik PostgreSQL testlerini ve SQLite regresyonunu seri çalıştır; hataları düzelt; test sonucu, UI kanıtı ve her mantıksal commit'i bu dosyaya kaydet. Cihaz dizini şu an API/test taslağı içeriyor; WinForms ekranı tamamlandı kabul edilmemeli. Sonrasında `ROADMAP.md` içindeki E2 tek şube uçtan uca kabulüne devam et.
+İlk olarak `origin` adresini, kullanıcıya ait boş `dildasoftware/RepairTwin` deposunu ve yerel commit durumunu doğrula. Güncel local `HEAD`'i GitHub `main` branch’ine gönder; uzak HEAD’i `git ls-remote` ile karşılaştır. Push kimlik doğrulamasında hata olursa kullanıcıdan yalnız `gh auth login` işlemini yapmasını iste. Başarılı aktarım URL'si ve SHA'sı sonraki durum güncellemesinde kaydedilsin. Sonra müşteri-cihaz dizini ve servis geçmişi API’sini yetkili kullanıcılara WinForms’tan sunan Device DNA ekranına geç; UI smoke’da DevExpress değerlendirme penceresi engelini şeffaf biçimde ele al.
 
 ## Açık teslim ve paylaşım engelleri
 
-- Restore gereklidir; bu oturumdaki `--no-restore` build denemesi test sonucu üretmedi.
-- GitHub remote yok. Bağlı GitHub hesabında projeye ait repo görünmüyor ve yerel GitHub CLI kimlik doğrulaması geçersiz. Doğru hesap/depo belirlenmeden push yapılmamalı.
+- Doğrulanmış Release build ve testler `obj/codex-e2-central` artifact yolunu kullandı. Çıplak `--no-restore` çağrısı API assets dosyalarını bulamadığı için başarısız oldu; bu sonuç kod derleme hatası değildir.
+- GitHub deposu oluşturuldu ve `origin` eklendi; ilk push bu durum dosyası güncellenirken beklemede. `gh auth status` son önceki kontrolde `dildasoftware` CLI token'ını geçersiz bildirmişti; git push sonucuyla tekrar doğrula.
 - Föydeki Visual Studio 2026/Designer, geçerli DevExpress lisansı ve temiz ortam canlı demo kontrolleri henüz teslim kanıtı değil. Akademik rapor kullanıcı final aşamasında istediğinde hazırlanmalı.

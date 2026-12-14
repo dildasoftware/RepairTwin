@@ -154,6 +154,8 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 **E2 merkezî teklif ve karar.** Teklif sürümü parça ve işçilik fiyatlarını saklar. WinForms’ta eski ve yeni sürümler gezilebilir. Müşteri kararı kanal ve personelle aynı sürüme bağlanır. Bekleyen ya da reddedilen teklif onarımın tamamlanmasını ve parça tüketimini engeller. [Teklif testleri](tests/RepairTwin.Tests/PostgreSqlWorkOrderQuoteTests.cs)
 
+**E2 operasyon merkezi ve Customer/Device DNA API çekirdeği.** Operasyon özeti ve atölye kuyruğu aynı PostgreSQL güncel durum görünümünü kullanır. Son onarım sürümüne bağlı kalite sonuçları sayılır; yeniden onarıma dönen iş eski kalite kararını devralmaz. `operations.read` ve `customer.read` izinleri şirket/şube üyeliğiyle denetlenir. Cihaz listesi ve cihaz servis geçmişi kararlı sayfalama ve şube kapsamında sunulur. Müşteri ilişkisi bileşik FK ile şube dışı cihaz bağlamasını önler; eski bağlantısız cihazlar okunabilir kalır. **WinForms operasyon merkezi eklendi; Device DNA detay ekranı ve canlı Windows smoke kabulü açık.** Migration 20/21, API yetkisi, tarihçe, yedek/geri yükleme ve SQLite/PostgreSQL regresyon kanıtları [STATUS.md](STATUS.md#son-doğrulama) içindedir.
+
 ### Aşama kapılarında doğrulama
 
 - **Sürekli regresyon.** Core kuralları, SQLite entegrasyonu, sağlayıcıya özgü PostgreSQL entegrasyonu, API yetki ve idempotensi testleri ile Windows kiosk/masaüstü manuel senaryoları ayrı sonuç gösterir. Temel test koşulları geçmeden aynı aşamaya yeni özellik eklenmez.
