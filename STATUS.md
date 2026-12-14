@@ -2,7 +2,7 @@
 
 ## Devir notu · 15 Aralık 2026
 
-Claude devri için [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) hazırlandı. Yerel dal `codex/e1-service-intake-api`, son tamamlanmış commit `c882340`; `main` dalının 35 commit ilerisinde. `git remote -v` boş olduğundan ve bağlı GitHub hesabında bu projeye ait depo görünmediğinden uzak depoya aktarım yapılmadı. Erişilebilen public depolar bu projeye ait değil ve kullanılmamalı.
+Claude devri için [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) hazırlandı. Yerel dal `codex/e1-service-intake-api`; son ürün commit'i `c882340`, devir belgeleri için ek yerel dokümantasyon commit'leri var. `git remote -v` boş olduğundan ve bağlı GitHub hesabında bu projeye ait depo görünmediğinden uzak depoya aktarım yapılmadı. Erişilebilen public depolar bu projeye ait değil ve kullanılmamalı.
 
 `c882340` sonrasında şube operasyon özeti ve merkezî müşteri/cihaz dizini için açık, henüz commit edilmemiş çalışma dosyaları var. Bu dilimler doğrulanmış özellik olarak sunulmamalı. Bu oturumda `dotnet build RepairTwin.slnx -c Release --no-restore -m:1 -p:UseSharedCompilation=false` çalıştırma girişimi API ve APIClient projelerinin `obj/project.assets.json` dosyaları bulunmadığı için `NETSDK1004` ile durdu. Restore/build/test tamamlanmadı. Bu, kod derleme hatası teşhisi değildir. Claude önce açık diff'i koruyup restore ve test adımlarını tamamlamalıdır.
 
