@@ -2,7 +2,7 @@
 
 ## Devir notu · 15 Aralık 2026
 
-Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yenilendi. `codex/e1-service-intake-api` dalı ve 40 commit'i `https://github.com/dildasoftware/RepairTwin` deposunun `main` dalına gönderildi. Uzak HEAD ile yerel HEAD'in `88559503323ee2b1d23515f068004eeaec372ac6` eşit olduğu `git ls-remote` ile doğrulandı. Bu bilgi güncellemesinin yeni dokümantasyon commit'i de tamamlanınca gönderilecek.
+Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yenilendi. `codex/e1-service-intake-api` dalı ve devamındaki durum/traceability güncellemeleri `https://github.com/dildasoftware/RepairTwin` deposunun `main` dalına gönderildi. Son aktarım sonrasında yerel `HEAD` ile uzak `main` SHA eşit ve çalışma ağacı temizdi; gelecekteki yeni commit'ler ayrıca push edilmelidir.
 
 `184968a` merkezî şube operasyon özetini ve şirket/şube izinli cihaz-müşteri dizini ile servis geçmişi API’sini içerir. Müşteri/cihaz için WinForms ayrıntı ekranı henüz yok. Operasyon merkezi WinForms ekranı kaynakta vardır; otomatik canlı Windows smoke denemesi DevExpress `AboutForm12` penceresinde takıldığı için görsel kabul kanıtı alınmadı.
 
@@ -153,5 +153,5 @@ Yetkili müşteriyi/cihazı ve servis geçmişini mevcut şube kapsamlı API’d
 ## Açık teslim ve paylaşım engelleri
 
 - Doğrulanmış Release build ve testler `obj/codex-e2-central` artifact yolunu kullandı. Çıplak `--no-restore` çağrısı API assets dosyalarını bulamadığı için başarısız oldu; bu sonuç kod derleme hatası değildir.
-- İlk push başarıyla tamamlandı ve uzak SHA yerel HEAD ile karşılaştırıldı. Sonraki bu durum/devir belge commit'ini de GitHub `main` dalına push edip yeni SHA'yı doğrula. `gh auth status` CLI token'ı geçersiz bildirse de git push Windows Git kimlik bilgisini kullanarak başarılı oldu.
+- İlk ve durum/devir belgeleri push'ları başarıyla tamamlandı; son push sonrasında uzak `main` SHA yerel HEAD ile eşleşti. `gh auth status` CLI token'ı geçersiz bildirse de git push Windows Git kimlik bilgisini kullanarak başarılı oldu. İlerideki commit'leri aynı `origin/main` hedefine push et.
 - Föydeki Visual Studio 2026/Designer, geçerli DevExpress lisansı ve temiz ortam canlı demo kontrolleri henüz teslim kanıtı değil. Akademik rapor kullanıcı final aşamasında istediğinde hazırlanmalı.

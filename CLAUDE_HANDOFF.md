@@ -30,7 +30,7 @@ Bu yerel klasörü mevcut çalışma alanı olarak aç. Klasörü başka kopyaya
 
 ## Doğrulanmış yerel Git içeriği
 
-İlk GitHub aktarımında `main` dalına 40 commit gönderildi: 36 ürün/özellik commit'i ve 4 devir dokümantasyonu commit'i. Push başarıyla tamamlandı; o aktarımın uzak ve yerel SHA'sı `88559503323ee2b1d23515f068004eeaec372ac6` olarak eşleşti. En son özellik commit'i `184968a`; ondan önce `c882340` WinForms teklif ve müşteri kararı, `c7732f9` merkezî teklif API'si, sürümlü karar ve onay kapısını ekliyor. Önceki commit’ler E1 şirket/şube ve kalıcı rol yetkisi, kabul denetimi, sentetik veri aktarımı ve yedekten geri yükleme, idempotency ve sürümlü inceleme; E2 şube kuyruğu, teknisyen atama, atama geçmişi, onarım, kalite, başarısız kontrolden atölyeye dönüş, teslim, depo, stok rezervasyonu/kullanımı ve gerekçeli kapanış işlerini içeriyor. README ve ROADMAP ilk push'ta yer aldı. Bu güncel STATUS/TRACEABILITY/CLAUDE_HANDOFF değişiklikleri commit edilip gönderilmeli; ardından güncel `HEAD` SHA'sı tekrar doğrulanmalı.
+İlk aktarımda 40 commit gönderildi; ardından durum ve föy eşleme dosyalarının ek commit'i de `main`e push edildi. Son push sonrası yerel HEAD ve GitHub uzak SHA eşleşti. GitHub aktarımı bu aşamada tamamlandı; daha sonraki değişiklikleri ayrı commit edip push et. En son özellik commit'i `184968a`; ondan önce `c882340` WinForms teklif ve müşteri kararı, `c7732f9` merkezî teklif API'si, sürümlü karar ve onay kapısını ekliyor. Önceki commit’ler E1 şirket/şube ve kalıcı rol yetkisi, kabul denetimi, sentetik veri aktarımı ve yedekten geri yükleme, idempotency ve sürümlü inceleme; E2 şube kuyruğu, teknisyen atama, atama geçmişi, onarım, kalite, başarısız kontrolden atölyeye dönüş, teslim, depo, stok rezervasyonu/kullanımı ve gerekçeli kapanış işlerini içeriyor.
 
 `STATUS.md` geçmişte bu commit’lerin test sonuçlarını ve Windows masaüstü denemelerini ayrıntılandırıyor. Bunları tarihsel kanıt olarak göster; bu oturumda yeniden çalıştırılmış gibi sunma. Özellikle teslim ortamında Visual Studio 2026/Designer ve DevExpress lisansı, tam temiz kurulum provası ve föy teslim kalemleri hâlâ ayrıca doğrulanmalıdır.
 
@@ -52,7 +52,7 @@ Git durumunu kontrol et. STATUS/TRACEABILITY/CLAUDE_HANDOFF içindeki son aktar�
 ## GitHub aktarım durumu
 
 - Kullanıcı `https://github.com/dildasoftware/RepairTwin` public deposunu oluşturdu ve yüklenmesini açıkça istedi. Yerel `origin` bu URL’ye ayarlandı. Boş depoya `git push -u origin HEAD:main` başarılı oldu; o ilk aktarımın yerel/uzak SHA'sı `88559503323ee2b1d23515f068004eeaec372ac6` olarak birebir eşleşti.
-- Yerel dal `codex/e1-service-intake-api`, `184968a` özellik commit'ini, bütün önceki commit geçmişini ve ilk push'ta 40 commit'i içeriyordu. Bu durum/devir dosyaları sonrasında güncellendi; güncel README/ROADMAP/STATUS/TRACEABILITY/CLAUDE_HANDOFF commit'i push edilerek `git ls-remote --heads origin main` ile güncel SHA yeniden doğrulanmalı.
+- Yerel dal `codex/e1-service-intake-api` ve bütün tarihçe GitHub `main` ile eşitlendi; ilk aktarım 40, ardından bir durum/devir commit'i push edildi. Son eşitlik `git ls-remote --heads origin main` ile doğrulandı. Yeni çalışma başlatırken mevcut `HEAD` ve remote SHA'yı yeniden oku.
 - `gh auth status` daha önce `dildasoftware` token'ını geçersiz bildirdi; buna rağmen `git push` Windows Git kimlik bilgisini kullanarak başarılı oldu. Yeniden auth istemeden önce güncel `git push` durumunu dene. Token veya parola isteme/kaydetme.
 - Push öncesi geçmişte credential kalıpları tarandı: **54 commit, eşleşen dosya 0**. `.env`, yerel ayar, lisans anahtarı, SQLite/DB/yedek ya da kişisel rapor dosya adıyla izlenen dosya bulunmadı. `.gitignore` kontrol edildi. Repo public olduğundan her yeni içerik de aynı kontrolden geçmeli.
 - Kullanıcı public depo açtığı için kaynak ve commit geçmişini bu hedefe gönderme yetkisi verdi. Force push, merge veya release yapma; yalnızca yerel commit'leri `main`e fast-forward ile gönder ve uzak SHA'yı doğrula.
@@ -61,12 +61,11 @@ Git durumunu kontrol et. STATUS/TRACEABILITY/CLAUDE_HANDOFF içindeki son aktar�
 
 Ana ürün planı `ROADMAP.md` içindeki **Kurumsal yol haritası** ve **Satışa hazır çok kullanıcılı ürün** bölümleridir. Sıradaki çalışma şu sırayla yapılmalıdır:
 
-1. **Devir güncellemesini push et:** STATUS, TRACEABILITY ve bu dosyanın mevcut diff'ini commit et, `git push` yap ve remote HEAD'i doğrula. Git credential CLI’dan farklı çalışıyor; önceki `git push` başarıyla çalıştı.
-2. **Device DNA/Customer 360 WinForms:** şube erişimli cihaz listesi, müşteri özeti, seri no/model ve servis geçmişi. Sayfalama, izin, boş/hata durumları, takip kaydına güvenli gezinme; SQLite profili etkilenmemeli.
-3. **Operasyon merkezi Windows smoke:** DevExpress değerlendirme `AboutForm` nedeniyle takılıyor; lisans penceresini geçerli deneme ortamında çöz, UI doğrulanmadan ekranın kabul edildiğini söyleme.
-4. **E2 tek şube uçtan uca:** profesyonel kabul, iş kuyruğu/atölye, teklif, stok hareketi, yeniden onarım, kalite, PDF kabul/teslim; aynı takip numarasıyla kabulden teslim/kapanışa prova.
-5. **Akademik teslim kapısı:** föy eşlemesindeki eksikleri ve teslim ortamını `docs/TRACEABILITY.md` üzerinden doğrula. Final raporu kullanıcı istediğinde, gerçek test/ekran kanıtıyla en son hazırla.
-6. **Ticari pilot öncesi:** E3 kapasite/SLA/tedarik; E4 finans; E5 insan onaylı AI karar desteği; E6 portal/entegrasyon. Veri güvenliği, kurulum/lisans, yedekleme ve pilot desteği doğrulanmadan satışa hazır olduğunu iddia etme.
+1. **Device DNA/Customer 360 WinForms:** şube erişimli cihaz listesi, müşteri özeti, seri no/model ve servis geçmişi. Sayfalama, izin, boş/hata durumları, takip kaydına güvenli gezinme; SQLite profili etkilenmemeli.
+2. **Operasyon merkezi Windows smoke:** DevExpress değerlendirme `AboutForm` nedeniyle takılıyor; lisans penceresini geçerli deneme ortamında çöz, UI doğrulanmadan ekranın kabul edildiğini söyleme.
+3. **E2 tek şube uçtan uca:** profesyonel kabul, iş kuyruğu/atölye, teklif, stok hareketi, yeniden onarım, kalite, PDF kabul/teslim; aynı takip numarasıyla kabulden teslim/kapanışa prova.
+4. **Akademik teslim kapısı:** föy eşlemesindeki eksikleri ve teslim ortamını `docs/TRACEABILITY.md` üzerinden doğrula. Final raporu kullanıcı istediğinde, gerçek test/ekran kanıtıyla en son hazırla.
+5. **Ticari pilot öncesi:** E3 kapasite/SLA/tedarik; E4 finans; E5 insan onaylı AI karar desteği; E6 portal/entegrasyon. Veri güvenliği, kurulum/lisans, yedekleme ve pilot desteği doğrulanmadan satışa hazır olduğunu iddia etme.
 
 ## Kullanıcının Claude'a verebileceği kısa devam mesajı
 
