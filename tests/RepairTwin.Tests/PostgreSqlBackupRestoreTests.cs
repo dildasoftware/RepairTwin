@@ -23,7 +23,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         "work_order_assignments", "work_order_assignment_events", "service_request_repairs",
         "service_quality_checks", "service_quality_check_items", "service_request_deliveries", "service_request_reworks",
         "inventory_parts", "warehouse_stock", "work_order_part_allocations", "work_order_part_movements", "service_request_closures",
-        "service_quotes", "service_quote_lines", "service_quote_decisions"
+        "service_quotes", "service_quote_lines", "service_quote_decisions", "customers", "customer_branch_links"
     ];
 
     [PostgreSqlBackupFact]
@@ -135,6 +135,8 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         Assert.Equal(1, RowCount(expected["service_quality_checks"]));
         Assert.Equal(3, RowCount(expected["service_quality_check_items"]));
         Assert.Equal(1, RowCount(expected["service_request_deliveries"]));
+        Assert.Equal(2, RowCount(expected["customers"]));
+        Assert.Equal(2, RowCount(expected["customer_branch_links"]));
 
         var temporary = Directory.CreateTempSubdirectory("repairtwin-e1-backup-");
         var archive = Path.Combine(temporary.FullName, "acceptance.backup");
@@ -172,6 +174,10 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         var targetAddress = Assert.Single(targetHost.Urls);
         Assert.Equal(sourceRights, await VerifyApiAsync(targetAddress, targetLogins));
         using var targetOperator = Client(targetAddress, targetLogins, "e1-staff-1-1");
+        using var devices = await targetOperator.GetAsync("/api/companies/1/branches/1/devices");
+        Assert.Equal(HttpStatusCode.OK, devices.StatusCode);
+        var restoredDevices = await devices.Content.ReadFromJsonAsync<RepairTwin.Application.CentralDevicePage>();
+        Assert.Equal("Sentetik Müşteri 1", Assert.Single(restoredDevices!.Items).CustomerName);
         using var deliveredAfterRestore = await targetOperator.GetAsync($"{BranchOne}/RT-000001");
         Assert.Equal(HttpStatusCode.OK, deliveredAfterRestore.StatusCode);
         Assert.Equal("\"rt-1-v4\"", deliveredAfterRestore.Headers.ETag?.ToString());
@@ -207,6 +213,12 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         var quote = await ReadAsync(firstOperator.GetAsync(Plan + "/quotes/1"), HttpStatusCode.OK);
         Assert.Contains("\"totalMinor\":35000", quote);
         await ReadAsync(secondOperator.GetAsync(Plan + "/quotes/1"), HttpStatusCode.Forbidden);
+        const string summaryPath = "/api/companies/1/branches/1/operations/summary";
+        var summary = await ReadAsync(firstOperator.GetAsync(summaryPath), HttpStatusCode.OK);
+        using var summaryJson = JsonDocument.Parse(summary);
+        Assert.Equal(1, summaryJson.RootElement.GetProperty("delivered").GetInt64());
+        Assert.Equal(0, summaryJson.RootElement.GetProperty("open").GetInt64());
+        await ReadAsync(secondOperator.GetAsync(summaryPath), HttpStatusCode.Forbidden);
         await ReadAsync(secondOperator.GetAsync(technicians), HttpStatusCode.Forbidden);
         await ReadAsync(firstOperator.GetAsync($"{BranchOne}/RT-000001/audit"), HttpStatusCode.Forbidden);
         await ReadAsync(inactiveAuditor.GetAsync($"{BranchTwo}/RT-000002/audit"), HttpStatusCode.Forbidden);

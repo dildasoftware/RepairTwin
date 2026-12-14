@@ -461,6 +461,16 @@ public sealed class CentralIntakeClient : IDisposable
         }
     }
 
+    public async Task<CentralOperationsSummary> ReadOperationsSummaryAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, branchPath + "operations/summary");
+        request.Headers.Authorization = authorization;
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<CentralOperationsSummary>(JsonOptions, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidDataException("Şube operasyon özeti okunamadı.");
+    }
+
     public void Dispose() => http.Dispose();
 
     private sealed record IntakeDetails(string TrackingNumber, int DeviceId, string FaultDescription, ServiceStatus Status,

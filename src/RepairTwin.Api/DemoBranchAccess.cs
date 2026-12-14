@@ -27,6 +27,8 @@ internal static class DemoBranchAccess
     public const string ReadQuotes = "quote.read";
     public const string SubmitQuote = "quote.submit";
     public const string DecideQuote = "quote.decide";
+    public const string ReadOperations = "operations.read";
+    public const string ReadCustomers = "customer.read";
 
     public static async Task<bool> MatchesRouteAsync(AuthorizationHandlerContext context, string? permission = null)
     {

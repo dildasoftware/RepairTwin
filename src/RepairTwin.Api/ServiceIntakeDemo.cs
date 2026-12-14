@@ -85,6 +85,10 @@ public static class ServiceIntakeDemo
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.SubmitQuote)));
             authorization.AddPolicy(DemoBranchAccess.DecideQuote, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.DecideQuote)));
+            authorization.AddPolicy(DemoBranchAccess.ReadOperations, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadOperations)));
+            authorization.AddPolicy(DemoBranchAccess.ReadCustomers, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.ReadCustomers)));
             builder.Services.AddSingleton(_ => PostgreSqlDemo.CreateDataSource(postgres!));
             builder.Services.AddScoped<PostgreSqlDemoBranchIntake>();
             builder.Services.AddScoped<PostgreSqlIntakeQueue>();
@@ -98,6 +102,8 @@ public static class ServiceIntakeDemo
             builder.Services.AddScoped<PostgreSqlWorkOrderPartMovements>();
             builder.Services.AddScoped<PostgreSqlWorkOrderStock>();
             builder.Services.AddScoped<PostgreSqlWorkOrderQuotes>();
+            builder.Services.AddScoped<PostgreSqlOperationsSummary>();
+            builder.Services.AddScoped<PostgreSqlDeviceDirectory>();
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
         else
@@ -122,6 +128,8 @@ public static class ServiceIntakeDemo
             WorkOrderPartMovementEndpoints.Map(app);
             WorkOrderStockEndpoints.Map(app);
             WorkOrderQuoteEndpoints.Map(app);
+            OperationsSummaryEndpoints.Map(app);
+            DeviceDirectoryEndpoints.Map(app);
         }
 
         try
