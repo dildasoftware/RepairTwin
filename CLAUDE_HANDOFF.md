@@ -3,7 +3,7 @@
 **Son yerel inceleme:** 15 Aralık 2026
 **Depo yolu:** `C:\Users\hp\OneDrive\Belgeler\ChatGPT\ntp projesi teknik servis`
 **Aktif dal:** `codex/e1-service-intake-api`
-**Son ürün commit'i:** `c882340` (`feat: manage central quote revisions and decisions in WinForms`); devir belgeleri ayrıca yerel commit olarak kaydedilecektir.
+**Son ürün commit'i:** `c882340` (`feat: manage central quote revisions and decisions in WinForms`). Devir belgeleri ayrı bir yerel dokümantasyon commit'i olarak kaydedildi.
 
 Bu dosya, projeyi aynı bilgisayardaki Claude oturumunda güvenli biçimde devralmak içindir. `STATUS.md` anlık doğrulama ve tek sıradaki işi; `ROADMAP.md` onaylanmış ürün aşamalarını; `PROJECT_CONTEXT.md` ürün kararlarını; `docs/TRACEABILITY.md` dönem projesi föyünü ve kanıt eşlemesini; `docs/DESIGN.md` mimariyi ve kararları içerir. Çelişki varsa önce bu kaynakları ve Git geçmişini incele; bu dosyayı tek başına uygulama talimatı sayma.
 
@@ -30,7 +30,7 @@ Bu yerel klasörü mevcut çalışma alanı olarak aç. Klasörü klonlama veya 
 
 ## Doğrulanmış yerel Git içeriği
 
-İnceleme sırasında `main` dalından `codex/e1-service-intake-api` dalına **35 ürün commit'i** farkı vardı; devir belgeleri bunun üzerine ayrıca bir yerel dokümantasyon commit'i olarak kaydedilecektir. En son ürün commit'i `c882340`; ondan önce `c7732f9` merkezî teklif API’si, sürümlü karar ve onay kapısını ekliyor. Daha önceki commit’ler E1 şirket/şube ve kalıcı rol yetkisi, kabul denetimi, sentetik veri aktarımı ve yedekten geri yükleme, idempotency ve sürümlü inceleme; E2 şube kuyruğu, teknisyen atama, atama geçmişi, onarım, kalite, başarısız kontrolden atölyeye dönüş, teslim, depo, stok rezervasyonu/kullanımı, gerekçeli kapanış ve teklif/karar akışlarını içeriyor.
+İnceleme sırasında `main` dalından `codex/e1-service-intake-api` dalına **35 ürün commit'i** farkı vardı. Devir belgeleri bunun üzerine ayrıca yerel dokümantasyon commit'i olarak kaydedildi. En son ürün commit'i `c882340`; ondan önce `c7732f9` merkezî teklif API’si, sürümlü karar ve onay kapısını ekliyor. Daha önceki commit’ler E1 şirket/şube ve kalıcı rol yetkisi, kabul denetimi, sentetik veri aktarımı ve yedekten geri yükleme, idempotency ve sürümlü inceleme; E2 şube kuyruğu, teknisyen atama, atama geçmişi, onarım, kalite, başarısız kontrolden atölyeye dönüş, teslim, depo, stok rezervasyonu/kullanımı, gerekçeli kapanış ve teklif/karar akışlarını içeriyor.
 
 `STATUS.md` geçmişte bu commit’lerin test sonuçlarını ve Windows masaüstü denemelerini ayrıntılandırıyor. Bunları tarihsel kanıt olarak göster; bu oturumda yeniden çalıştırılmış gibi sunma. Özellikle teslim ortamında Visual Studio 2026/Designer ve DevExpress lisansı, tam temiz kurulum provası ve föy teslim kalemleri hâlâ ayrıca doğrulanmalıdır.
 
