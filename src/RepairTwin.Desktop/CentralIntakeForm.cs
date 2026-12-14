@@ -35,6 +35,7 @@ internal sealed class CentralIntakeForm : XtraForm
     private readonly SimpleButton deliverButton = new() { Dock = DockStyle.Fill, Text = "Teslim et" };
     private readonly SimpleButton stockButton = new() { Dock = DockStyle.Fill, Text = "Depo stoku" };
     private readonly SimpleButton closeIntakeButton = new() { Dock = DockStyle.Fill, Text = "Kaydı kapat" };
+    private readonly SimpleButton operationsButton = new() { Dock = DockStyle.Fill, Text = "Operasyon" };
     private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
     private readonly LabelControl message = Label("");
     private readonly MemoEdit fault = new() { Dock = DockStyle.Fill, AccessibleName = "Arıza açıklaması" };
@@ -73,6 +74,7 @@ internal sealed class CentralIntakeForm : XtraForm
         deliverButton.Click += async (_, _) => await OpenDeliveryAsync();
         stockButton.Click += (_, _) => OpenInventory();
         closeIntakeButton.Click += async (_, _) => await OpenClosureAsync();
+        operationsButton.Click += async (_, _) => await OpenOperationsAsync();
         history.SelectedIndexChanged += (_, _) => ShowSelectedRepairNote();
         trackingInput.EditValueChanged += (_, _) =>
         {
@@ -139,15 +141,17 @@ internal sealed class CentralIntakeForm : XtraForm
         lookup.Controls.Add(queueButton, 4, 1);
         lookup.Controls.Add(qualityButton, 5, 1);
         layout.Controls.Add(lookup, 0, 2);
-        var recordActions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Margin = Padding.Empty };
+        var recordActions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 1, Margin = Padding.Empty };
         recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
+        recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         recordActions.Controls.Add(recordLabel, 0, 0);
-        recordActions.Controls.Add(stockButton, 1, 0);
-        recordActions.Controls.Add(deliverButton, 2, 0);
-        recordActions.Controls.Add(closeIntakeButton, 3, 0);
+        recordActions.Controls.Add(operationsButton, 1, 0);
+        recordActions.Controls.Add(stockButton, 2, 0);
+        recordActions.Controls.Add(deliverButton, 3, 0);
+        recordActions.Controls.Add(closeIntakeButton, 4, 0);
         layout.Controls.Add(recordActions, 0, 3);
         layout.Controls.Add(message, 0, 4);
 
@@ -286,6 +290,21 @@ internal sealed class CentralIntakeForm : XtraForm
         }
 
         using var dialog = new CentralQueueForm(session, (int)companyInput.Value, (int)branchInput.Value, assignedOnly);
+        if (dialog.ShowDialog(this) == DialogResult.OK && dialog.TrackingNumber is { } trackingNumber && ReferenceEquals(client, session))
+        {
+            trackingInput.Text = trackingNumber;
+            await FindAsync();
+        }
+    }
+
+    private async Task OpenOperationsAsync()
+    {
+        if (client is not { } session || pending is not null)
+        {
+            return;
+        }
+
+        using var dialog = new CentralOperationsForm(session, (int)companyInput.Value, (int)branchInput.Value);
         if (dialog.ShowDialog(this) == DialogResult.OK && dialog.TrackingNumber is { } trackingNumber && ReferenceEquals(client, session))
         {
             trackingInput.Text = trackingNumber;
@@ -532,6 +551,7 @@ internal sealed class CentralIntakeForm : XtraForm
         queueButton.Enabled = available;
         assignedQueueButton.Enabled = available;
         stockButton.Enabled = available;
+        operationsButton.Enabled = available;
         outcomeButton.Enabled = available;
         workOrderButton.Enabled = available && snapshot?.VersionTag is not null;
         completeRepairButton.Enabled = available && snapshot is { Status: ServiceStatus.UnderInspection or ServiceStatus.Rework, VersionTag: not null };
