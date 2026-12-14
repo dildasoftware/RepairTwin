@@ -1,5 +1,11 @@
 # RepairTwin AI — Güncel durum
 
+## Devir notu · 15 Aralık 2026
+
+Claude devri için [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) hazırlandı. Yerel dal `codex/e1-service-intake-api`, son tamamlanmış commit `c882340`; `main` dalının 35 commit ilerisinde. `git remote -v` boş olduğundan ve bağlı GitHub hesabında bu projeye ait depo görünmediğinden uzak depoya aktarım yapılmadı. Erişilebilen public depolar bu projeye ait değil ve kullanılmamalı.
+
+`c882340` sonrasında şube operasyon özeti ve merkezî müşteri/cihaz dizini için açık, henüz commit edilmemiş çalışma dosyaları var. Bu dilimler doğrulanmış özellik olarak sunulmamalı. Bu oturumda `dotnet build RepairTwin.slnx -c Release --no-restore -m:1 -p:UseSharedCompilation=false` çalıştırma girişimi API ve APIClient projelerinin `obj/project.assets.json` dosyaları bulunmadığı için `NETSDK1004` ile durdu. Restore/build/test tamamlanmadı. Bu, kod derleme hatası teşhisi değildir. Claude önce açık diff'i koruyup restore ve test adımlarını tamamlamalıdır.
+
 **12 Aralık 2026 · E2 WinForms merkezî teklif ve müşteri kararı doğrulandı**
 
 - **Ticari çıkış koşulları yol haritasına eklendi.** Çok kullanıcılı merkezî WinForms/API akışı, iki şube yetkisi, eşzamanlı işlem güvenliği, ölçülmüş geri yükleme, kurulum, lisans ve destek koşulları pilot kabulüne bağlandı. [Satışa hazır çok kullanıcılı ürün](ROADMAP.md#satışa-hazır-çok-kullanıcılı-ürün)
@@ -135,8 +141,12 @@
 - DevExpress deneme bildirimi önce 16 Aralık, 10 Aralık’taki açılışta 17 Aralık 2026 tarihini gösterdi. Akademik teslim son günü 16 Aralık. Teslim ortamında geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu doğrulanacak. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
 - Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. Yerel depoya GitHub uzak deposu eklenmemiş.
 
-## Sıradaki görev — E2 şube operasyon özeti
+## Sıradaki görev — açık E2 değişikliklerini doğrula
 
-Şube yetkisiyle güncel açık iş, kalite, teslim ve kapanış sayılarını göster. Operasyon özeti ve iş kuyruğu aynı servis durumundan beslensin. Yeniden onarımın eski kalite kararı yeni denemede sayılmasın.
+Önce `CLAUDE_HANDOFF.md` içindeki açık iki çalışma dilimini incele. Şube operasyon özeti ve müşteri/cihaz dizini değişikliklerini birbirinden ayır; sentetik PostgreSQL testlerini ve SQLite regresyonunu seri çalıştır; hataları düzelt; test sonucu, UI kanıtı ve her mantıksal commit'i bu dosyaya kaydet. Cihaz dizini şu an API/test taslağı içeriyor; WinForms ekranı tamamlandı kabul edilmemeli. Sonrasında `ROADMAP.md` içindeki E2 tek şube uçtan uca kabulüne devam et.
 
-Teslim bilgisayarında Visual Studio 2026, geçerli DevExpress anahtarı, Designer ve tam akış provası ile GitHub erişimi, öğrenci numarası ve konu kotası teyidi açık.
+## Açık teslim ve paylaşım engelleri
+
+- Restore gereklidir; bu oturumdaki `--no-restore` build denemesi test sonucu üretmedi.
+- GitHub remote yok. Bağlı GitHub hesabında projeye ait repo görünmüyor ve yerel GitHub CLI kimlik doğrulaması geçersiz. Doğru hesap/depo belirlenmeden push yapılmamalı.
+- Föydeki Visual Studio 2026/Designer, geçerli DevExpress lisansı ve temiz ortam canlı demo kontrolleri henüz teslim kanıtı değil. Akademik rapor kullanıcı final aşamasında istediğinde hazırlanmalı.
