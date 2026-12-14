@@ -30,7 +30,7 @@ Bu yerel klasörü mevcut çalışma alanı olarak aç. Klasörü başka kopyaya
 
 ## Doğrulanmış yerel Git içeriği
 
-Yerel dal `main` dalından **39 commit** ileride: 36 ürün/özellik commit'i ve 3 devir dokümantasyonu commit'i. En son özellik commit'i `184968a`; ondan önce `c882340` WinForms teklif ve müşteri kararı, `c7732f9` merkezî teklif API'si, sürümlü karar ve onay kapısını ekliyor. Daha önceki commit’ler E1 şirket/şube ve kalıcı rol yetkisi, kabul denetimi, sentetik veri aktarımı ve yedekten geri yükleme, idempotency ve sürümlü inceleme; E2 şube kuyruğu, teknisyen atama, atama geçmişi, onarım, kalite, başarısız kontrolden atölyeye dönüş, teslim, depo, stok rezervasyonu/kullanımı ve gerekçeli kapanış işlerini içeriyor.
+İlk GitHub aktarımında `main` dalına 40 commit gönderildi: 36 ürün/özellik commit'i ve 4 devir dokümantasyonu commit'i. Push başarıyla tamamlandı; o aktarımın uzak ve yerel SHA'sı `88559503323ee2b1d23515f068004eeaec372ac6` olarak eşleşti. En son özellik commit'i `184968a`; ondan önce `c882340` WinForms teklif ve müşteri kararı, `c7732f9` merkezî teklif API'si, sürümlü karar ve onay kapısını ekliyor. Önceki commit’ler E1 şirket/şube ve kalıcı rol yetkisi, kabul denetimi, sentetik veri aktarımı ve yedekten geri yükleme, idempotency ve sürümlü inceleme; E2 şube kuyruğu, teknisyen atama, atama geçmişi, onarım, kalite, başarısız kontrolden atölyeye dönüş, teslim, depo, stok rezervasyonu/kullanımı ve gerekçeli kapanış işlerini içeriyor. README ve ROADMAP ilk push'ta yer aldı. Bu güncel STATUS/TRACEABILITY/CLAUDE_HANDOFF değişiklikleri commit edilip gönderilmeli; ardından güncel `HEAD` SHA'sı tekrar doğrulanmalı.
 
 `STATUS.md` geçmişte bu commit’lerin test sonuçlarını ve Windows masaüstü denemelerini ayrıntılandırıyor. Bunları tarihsel kanıt olarak göster; bu oturumda yeniden çalıştırılmış gibi sunma. Özellikle teslim ortamında Visual Studio 2026/Designer ve DevExpress lisansı, tam temiz kurulum provası ve föy teslim kalemleri hâlâ ayrıca doğrulanmalıdır.
 
@@ -47,21 +47,21 @@ Doğrulama: Release derlemesi `obj/codex-e2-central` artifact yoluyla başarıl�
 
 **Açık geliştirme:** cihaz/müşteri API'sine bağlanan WinForms Device DNA/Customer 360 okuma ekranı henüz yapılmadı. Operasyon merkezinin canlı Windows smoke kabulü DevExpress penceresi yüzünden doğrulanmadı. E2 kabulden teslim/kapanış uçtan uca pilotu, Visual Studio 2026/Designer ve lisans provası da ayrıca açık.
 
-Git durumunu kontrol et. Bu handoff belgesi ve README, ROADMAP, STATUS içindeki push öncesi güncellemeler feature commit'ine ayrı dokümantasyon commit'i olarak ekleniyor. PostgreSQL regresyonu `obj/codex-pg-regression.ps1` ile geçici yerel PostgreSQL 18.7 kümesi kurar. Testleri ve WinForms smoke'u seri çalıştır.
+Git durumunu kontrol et. STATUS/TRACEABILITY/CLAUDE_HANDOFF içindeki son aktarım notları bu push öncesinde değiştirildi. PostgreSQL regresyonu `obj/codex-pg-regression.ps1` ile geçici yerel PostgreSQL 18.7 kümesi kurar. Testleri ve WinForms smoke'u seri çalıştır.
 
 ## GitHub aktarım durumu
 
-- Kullanıcı `https://github.com/dildasoftware/RepairTwin` public deposunu oluşturdu ve yüklenmesini açıkça istedi. Yerel `origin` bu URL’ye ayarlandı. `git ls-remote --heads origin` şu anda boş yanıt verdi; hedef depoda henüz branch yok.
-- Yerel dal `codex/e1-service-intake-api`, `184968a` özellik commit'ini ve önceki commit geçmişini içeriyor. Push komutu `git push -u origin HEAD:main` olmalı. Boş public deponun `main` branch'ine yalnızca fast-forward olmayan ilk branch oluşturulacak.
-- `gh auth status` önceki kontrolde `dildasoftware` token'ını geçersiz bildirdi. `git push` ile gerçek CLI credential durumunu dene. Başarısız olursa kullanıcıdan GitHub CLI’da `gh auth login -h github.com` adımını tamamlamasını iste; token veya parolayı isteme/kaydetme.
+- Kullanıcı `https://github.com/dildasoftware/RepairTwin` public deposunu oluşturdu ve yüklenmesini açıkça istedi. Yerel `origin` bu URL’ye ayarlandı. Boş depoya `git push -u origin HEAD:main` başarılı oldu; o ilk aktarımın yerel/uzak SHA'sı `88559503323ee2b1d23515f068004eeaec372ac6` olarak birebir eşleşti.
+- Yerel dal `codex/e1-service-intake-api`, `184968a` özellik commit'ini, bütün önceki commit geçmişini ve ilk push'ta 40 commit'i içeriyordu. Bu durum/devir dosyaları sonrasında güncellendi; güncel README/ROADMAP/STATUS/TRACEABILITY/CLAUDE_HANDOFF commit'i push edilerek `git ls-remote --heads origin main` ile güncel SHA yeniden doğrulanmalı.
+- `gh auth status` daha önce `dildasoftware` token'ını geçersiz bildirdi; buna rağmen `git push` Windows Git kimlik bilgisini kullanarak başarılı oldu. Yeniden auth istemeden önce güncel `git push` durumunu dene. Token veya parola isteme/kaydetme.
 - Push öncesi geçmişte credential kalıpları tarandı: **54 commit, eşleşen dosya 0**. `.env`, yerel ayar, lisans anahtarı, SQLite/DB/yedek ya da kişisel rapor dosya adıyla izlenen dosya bulunmadı. `.gitignore` kontrol edildi. Repo public olduğundan her yeni içerik de aynı kontrolden geçmeli.
-- Kullanıcı public depo açtığı için bu hedefe kaynak ve commit geçmişi push etme yetkisi verdi. Force push, merge, release veya başka public içerik yayımlama işlemi yapma; yalnız boş `main` branch’i oluştur ve sonra uzak SHA’yı doğrula.
+- Kullanıcı public depo açtığı için kaynak ve commit geçmişini bu hedefe gönderme yetkisi verdi. Force push, merge veya release yapma; yalnızca yerel commit'leri `main`e fast-forward ile gönder ve uzak SHA'yı doğrula.
 
 ## Yol haritası ve takip sırası
 
 Ana ürün planı `ROADMAP.md` içindeki **Kurumsal yol haritası** ve **Satışa hazır çok kullanıcılı ürün** bölümleridir. Sıradaki çalışma şu sırayla yapılmalıdır:
 
-1. **GitHub aktarımını tamamla:** doğru hesaptaki credential'ı doğrula, belgeleri güncelle/commit et, credential/file audit'ini tekrarla, empty `main` branch’ine push et ve remote HEAD'i kontrol et.
+1. **Devir güncellemesini push et:** STATUS, TRACEABILITY ve bu dosyanın mevcut diff'ini commit et, `git push` yap ve remote HEAD'i doğrula. Git credential CLI’dan farklı çalışıyor; önceki `git push` başarıyla çalıştı.
 2. **Device DNA/Customer 360 WinForms:** şube erişimli cihaz listesi, müşteri özeti, seri no/model ve servis geçmişi. Sayfalama, izin, boş/hata durumları, takip kaydına güvenli gezinme; SQLite profili etkilenmemeli.
 3. **Operasyon merkezi Windows smoke:** DevExpress değerlendirme `AboutForm` nedeniyle takılıyor; lisans penceresini geçerli deneme ortamında çöz, UI doğrulanmadan ekranın kabul edildiğini söyleme.
 4. **E2 tek şube uçtan uca:** profesyonel kabul, iş kuyruğu/atölye, teklif, stok hareketi, yeniden onarım, kalite, PDF kabul/teslim; aynı takip numarasıyla kabulden teslim/kapanışa prova.

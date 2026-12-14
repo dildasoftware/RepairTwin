@@ -2,7 +2,7 @@
 
 ## Devir notu · 15 Aralık 2026
 
-Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yenilendi. Aktif dal `codex/e1-service-intake-api`; en son özellik commit'i `184968a`, yerel `origin` kullanıcının oluşturduğu `https://github.com/dildasoftware/RepairTwin.git` adresini gösteriyor. Dalın GitHub'a aktarımı bu not güncellenirken beklemede.
+Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yenilendi. `codex/e1-service-intake-api` dalı ve 40 commit'i `https://github.com/dildasoftware/RepairTwin` deposunun `main` dalına gönderildi. Uzak HEAD ile yerel HEAD'in `88559503323ee2b1d23515f068004eeaec372ac6` eşit olduğu `git ls-remote` ile doğrulandı. Bu bilgi güncellemesinin yeni dokümantasyon commit'i de tamamlanınca gönderilecek.
 
 `184968a` merkezî şube operasyon özetini ve şirket/şube izinli cihaz-müşteri dizini ile servis geçmişi API’sini içerir. Müşteri/cihaz için WinForms ayrıntı ekranı henüz yok. Operasyon merkezi WinForms ekranı kaynakta vardır; otomatik canlı Windows smoke denemesi DevExpress `AboutForm12` penceresinde takıldığı için görsel kabul kanıtı alınmadı.
 
@@ -144,14 +144,14 @@ Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yen
 
 - **RT-001 kısmen doğrulandı.** WinForms ve DevExpress ekranı `.NET 10` ile Windows’ta derlendi ve çalıştı. Yerel denetimde Visual Studio Community 2022 `17.14.36518.9` görüldü. Föydeki Visual Studio 2026 ortamında açılış ve Designer kontrolü açık. [Visual Studio sürüm tablosu](https://learn.microsoft.com/visualstudio/releases/2026/servicing-vs) · [DevExpress sistem gereksinimleri](https://docs.devexpress.com/WindowsForms/8092/prerequisites)
 - DevExpress deneme bildirimi önce 16 Aralık, 10 Aralık’taki açılışta 17 Aralık 2026 tarihini gösterdi. Akademik teslim son günü 16 Aralık. Teslim ortamında geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu doğrulanacak. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
-- Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. `origin` GitHub'daki RepairTwin reposuna eklendi; ilk push bu durum güncellemesi sırasında beklemede.
+- Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. `origin` GitHub'daki RepairTwin reposuna eklendi ve ilk aktarım doğrulandı.
 
-## Sıradaki görev — aktarımı doğrula, ardından Device DNA arayüzü
+## Sıradaki görev — Device DNA arayüzü
 
-İlk olarak `origin` adresini, kullanıcıya ait boş `dildasoftware/RepairTwin` deposunu ve yerel commit durumunu doğrula. Güncel local `HEAD`'i GitHub `main` branch’ine gönder; uzak HEAD’i `git ls-remote` ile karşılaştır. Push kimlik doğrulamasında hata olursa kullanıcıdan yalnız `gh auth login` işlemini yapmasını iste. Başarılı aktarım URL'si ve SHA'sı sonraki durum güncellemesinde kaydedilsin. Sonra müşteri-cihaz dizini ve servis geçmişi API’sini yetkili kullanıcılara WinForms’tan sunan Device DNA ekranına geç; UI smoke’da DevExpress değerlendirme penceresi engelini şeffaf biçimde ele al.
+Yetkili müşteriyi/cihazı ve servis geçmişini mevcut şube kapsamlı API’den okuyup WinForms Device DNA/Customer 360 ekranında göster. Sayfalama, yetki, boş/hata durumları ve güvenli takip numarası gezinmesini tamamla; SQLite profilini etkileme. Operasyon merkezi canlı smoke’u DevExpress değerlendirme penceresi engelini çözmeden kabul etme. Sonra E2 tek şube akışına devam et.
 
 ## Açık teslim ve paylaşım engelleri
 
 - Doğrulanmış Release build ve testler `obj/codex-e2-central` artifact yolunu kullandı. Çıplak `--no-restore` çağrısı API assets dosyalarını bulamadığı için başarısız oldu; bu sonuç kod derleme hatası değildir.
-- GitHub deposu oluşturuldu ve `origin` eklendi; ilk push bu durum dosyası güncellenirken beklemede. `gh auth status` son önceki kontrolde `dildasoftware` CLI token'ını geçersiz bildirmişti; git push sonucuyla tekrar doğrula.
+- İlk push başarıyla tamamlandı ve uzak SHA yerel HEAD ile karşılaştırıldı. Sonraki bu durum/devir belge commit'ini de GitHub `main` dalına push edip yeni SHA'yı doğrula. `gh auth status` CLI token'ı geçersiz bildirse de git push Windows Git kimlik bilgisini kullanarak başarılı oldu.
 - Föydeki Visual Studio 2026/Designer, geçerli DevExpress lisansı ve temiz ortam canlı demo kontrolleri henüz teslim kanıtı değil. Akademik rapor kullanıcı final aşamasında istediğinde hazırlanmalı.
