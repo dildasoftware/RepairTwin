@@ -1,10 +1,18 @@
 # RepairTwin AI — Güncel durum
 
+## 15 Aralık 2026 · E2 Device DNA / Customer 360 WinForms okuma ekranı (Claude)
+
+- **Kapsam.** Merkezî pilot penceresine **Cihaz / müşteri** düğmesi eklendi. Yeni `CentralDeviceDirectoryForm` şube kapsamlı cihaz listesini (cihaz no, model, müşteri), seçilen cihazın Device DNA özetini (model, seri no, bağlı müşteri ve müşteri no) ve servis geçmişini (takip no, kabul zamanı, durum; en yeni önce) gösterir. Ekran yalnızca okur; seçilen ziyaret **Kaydı aç** ile ana pencerede mevcut `FindAsync` akışından, yani yeniden yetki denetimiyle açılır. Mevcut API'nin (`184968a`) sözleşmesi ve PostgreSQL şeması değişmedi; SQLite profili, `IntakeForm` ve migration'lara dokunulmadı. [Ekran](src/RepairTwin.Desktop/CentralDeviceDirectoryForm.cs) · [İstemci](src/RepairTwin.ApiClient/CentralIntakeClient.cs)
+- **İstemci.** `ReadDevicesAsync` ve `ReadDeviceHistoryAsync` sayfa sınırlarını (1–100, pozitif imleç) istekten önce denetler. Sunucu yanıtını da doğrular: cihazlar artan sırada ve imleç son cihazla eşleşmeli, müşteri no ile adı birlikte gelmeli, geçmiş seçilen cihaza ait olmalı ve takip numaraları kanonik `RT-000000` biçiminde olmalı. Uyumsuz yanıt `InvalidDataException` verir ve ekranda gösterilmez.
+- **Ekran davranışı.** Cihaz ve geçmiş için ayrı ileri/geri sayfalama vardır. Boş şube, müşterisi olmayan eski cihaz, ziyareti olmayan cihaz, `401`, `403`, `404` ve bağlantı hataları ayrı Türkçe mesajla gösterilir. Hızlı cihaz değişiminde önceki geçmiş isteği iptal edilir ve geç gelen yanıt yeni seçimin üzerine yazılmaz.
+- **Doğrulama (bu oturumda, Linux bulut kapsayıcısı).** .NET SDK `10.0.116` ile `dotnet restore RepairTwin.slnx -p:EnableWindowsTargeting=true`, `dotnet build RepairTwin.slnx -c Release --no-restore -p:EnableWindowsTargeting=true` ve `dotnet test tests/RepairTwin.Tests -c Release --no-build` çalıştırıldı. Derleme 0 hata ve yalnızca mevcut `DX1000`/`DX1001` uyarılarıyla tamamlandı. Değişiklik öncesi taban: geçici PostgreSQL `16.15` kümesinde **140/140 geçti**. Değişiklik sonrası: PostgreSQL `16.15` ile **161 test geçti, atlanan yok**; varsayılan profilde **109 geçti, 52 PostgreSQL testi atlandı**. Yeni 21 test istek öncesi sınırları, 12 tutarsız sunucu yanıtının reddini ve gerçek iki şubeli API'de sayfalamayı, eski bağlantısız cihazı, başka şube cihazında `404`, yanlış şube kapsamı/denetçi rolünde `403`, geçersiz anahtarda `401` ve `customer.read` izni kaldırılınca `403` sonucunu kapsar. [Testler](tests/RepairTwin.Tests/CentralDeviceDirectoryClientTests.cs)
+- **Doğrulanmayan.** Ekran Windows'ta açılmadı ve tıklanarak sınanmadı; Linux'ta WinForms çalıştırılamaz. Canlı ekran kanıtı yoktur ve bu iş görsel olarak kabul edilmiş sayılmamalıdır. PostgreSQL `18.7` yerine `16.15` kullanıldı; `pg_dump`/`pg_restore` yedek provaları da `16.15` ile geçti.
+
 ## Devir notu · 15 Aralık 2026
 
 Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yenilendi. `codex/e1-service-intake-api` dalı ve devamındaki durum/traceability güncellemeleri `https://github.com/dildasoftware/RepairTwin` deposunun `main` dalına gönderildi. Son aktarım sonrasında yerel `HEAD` ile uzak `main` SHA eşit ve çalışma ağacı temizdi; gelecekteki yeni commit'ler ayrıca push edilmelidir.
 
-`184968a` merkezî şube operasyon özetini ve şirket/şube izinli cihaz-müşteri dizini ile servis geçmişi API’sini içerir. Müşteri/cihaz için WinForms ayrıntı ekranı henüz yok. Operasyon merkezi WinForms ekranı kaynakta vardır; otomatik canlı Windows smoke denemesi DevExpress `AboutForm12` penceresinde takıldığı için görsel kabul kanıtı alınmadı.
+`184968a` merkezî şube operasyon özetini ve şirket/şube izinli cihaz-müşteri dizini ile servis geçmişi API’sini içerir. Müşteri/cihaz için WinForms okuma ekranı 15 Aralık'ta eklendi (yukarıya bakın). Operasyon merkezi WinForms ekranı kaynakta vardır; otomatik canlı Windows smoke denemesi DevExpress `AboutForm12` penceresinde takıldığı için görsel kabul kanıtı alınmadı.
 
 **12 Aralık 2026 · E2 WinForms merkezî teklif ve müşteri kararı doğrulandı**
 
@@ -146,9 +154,9 @@ Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yen
 - DevExpress deneme bildirimi önce 16 Aralık, 10 Aralık’taki açılışta 17 Aralık 2026 tarihini gösterdi. Akademik teslim son günü 16 Aralık. Teslim ortamında geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu doğrulanacak. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
 - Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. `origin` GitHub'daki RepairTwin reposuna eklendi ve ilk aktarım doğrulandı.
 
-## Sıradaki görev — Device DNA arayüzü
+## Sıradaki görev — Merkezî pilot Windows smoke (Operasyon + Cihaz/müşteri)
 
-Yetkili müşteriyi/cihazı ve servis geçmişini mevcut şube kapsamlı API’den okuyup WinForms Device DNA/Customer 360 ekranında göster. Sayfalama, yetki, boş/hata durumları ve güvenli takip numarası gezinmesini tamamla; SQLite profilini etkileme. Operasyon merkezi canlı smoke’u DevExpress değerlendirme penceresi engelini çözmeden kabul etme. Sonra E2 tek şube akışına devam et.
+Windows makinede geçerli DevExpress deneme/lisans anahtarıyla `--central-demo` penceresini sentetik PostgreSQL API'sine karşı aç. DevExpress `AboutForm` penceresinin smoke'u durdurmadığını doğrula. Ardından **Operasyon** ve **Cihaz / müşteri** ekranlarında şu kabul ölçütlerini sına: iki şubede yalnız kendi cihazları görünür; müşterisiz eski cihaz ve ziyareti olmayan cihaz doğru mesajı verir; cihaz ve geçmiş sayfaları ileri/geri çalışır; **Kaydı aç** seçilen takip numarasını ana pencerede yükler; `customer.read` izni kaldırılınca yetki mesajı görünür. Ekran görüntülerini kanıt olarak kaydet. UI doğrulanmadan bu ekranları kabul edilmiş sayma. Sonra E2 tek şube uçtan uca akışına geç.
 
 ## Açık teslim ve paylaşım engelleri
 

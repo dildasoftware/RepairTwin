@@ -461,6 +461,85 @@ public sealed class CentralIntakeClient : IDisposable
         }
     }
 
+    public async Task<CentralDevicePage> ReadDevicesAsync(int? afterDeviceId = null, int limit = 40,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 100);
+        var path = FormattableString.Invariant($"{branchPath}devices?limit={limit}");
+        if (afterDeviceId is int cursor)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cursor);
+            path += FormattableString.Invariant($"&afterDeviceId={cursor}");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Authorization = authorization;
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var page = await response.Content.ReadFromJsonAsync<CentralDevicePage>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        if (page is not { Items: not null } || page.Items.Count > limit || page.Items.Any(item => !IsValidDevice(item)) ||
+            !IsAscending(page.Items, afterDeviceId ?? 0) ||
+            (page.AfterDeviceId is int next && (page.Items.Count == 0 || next != page.Items[^1].DeviceId)))
+        {
+            throw new InvalidDataException("Sunucudan alınan cihaz sayfası geçersiz.");
+        }
+
+        return page;
+    }
+
+    public async Task<CentralDeviceServiceHistory> ReadDeviceHistoryAsync(int deviceId, IntakeQueueCursor? before = null, int limit = 20,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(deviceId);
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 100);
+        var path = FormattableString.Invariant($"{branchPath}devices/{deviceId}/service-history?limit={limit}");
+        if (before is not null)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(before.RequestId);
+            var time = Uri.EscapeDataString(FormattableString.Invariant($"{before.ReceivedAt:O}"));
+            path += FormattableString.Invariant($"&beforeReceivedAt={time}&beforeId={before.RequestId}");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Authorization = authorization;
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var history = await response.Content.ReadFromJsonAsync<CentralDeviceServiceHistory>(JsonOptions, cancellationToken)
+            .ConfigureAwait(false);
+        if (history is not { Device: not null, Visits: not null } || history.Device.DeviceId != deviceId || !IsValidDevice(history.Device) ||
+            history.Visits.Count > limit || history.Visits.Any(visit => !IsCanonicalTrackingNumber(visit.TrackingNumber)) ||
+            (history.NextCursor is { RequestId: < 1 }) || (history.NextCursor is not null && history.Visits.Count == 0))
+        {
+            throw new InvalidDataException("Sunucudan alınan servis geçmişi seçilen cihazla eşleşmedi.");
+        }
+
+        return history;
+    }
+
+    private static bool IsValidDevice(CentralDeviceProfile? device) =>
+        device is { DeviceId: > 0 } && !string.IsNullOrWhiteSpace(device.Model) &&
+        (device.CustomerId is null ? device.CustomerName is null : device.CustomerId > 0 && !string.IsNullOrWhiteSpace(device.CustomerName));
+
+    private static bool IsAscending(IReadOnlyList<CentralDeviceProfile> items, int after)
+    {
+        foreach (var item in items)
+        {
+            if (item.DeviceId <= after)
+            {
+                return false;
+            }
+            after = item.DeviceId;
+        }
+
+        return true;
+    }
+
+    private static bool IsCanonicalTrackingNumber(string? trackingNumber) =>
+        trackingNumber is not null && ServiceRequest.TryParseTrackingNumber(trackingNumber, out var id) &&
+        trackingNumber == ServiceRequest.FormatTrackingNumber(id);
+
     public async Task<CentralOperationsSummary> ReadOperationsSummaryAsync(CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, branchPath + "operations/summary");
