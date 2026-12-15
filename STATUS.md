@@ -1,5 +1,12 @@
 # RepairTwin AI — Güncel durum
 
+## 15 Aralık 2026 · Windows doğrulaması ve teslim provası hazırlığı (Claude)
+
+- **Takvim.** Kullanıcı akademik çalışmanın 21 Aralık'a kadar sürdüğünü bildirdi. Aşağıdaki "16 Aralık" ifadeleri tarihsel plandır. DevExpress deneme süresi 16 Aralık civarında bitiyor. Föy §2.2'ye göre süre dolunca arayüzde ve dışa aktarılan belgelerde "trial" filigranı görünür. Bu yüzden filigransız ekran görüntüleri ve demo videosu süre bitmeden alınmalı.
+- **Windows yerel kopya.** `codex/e1-service-intake-api` dalı `git pull --ff-only` ile `afea53f` → `bc22c72` (PR #1) ilerledi, çalışma ağacı temiz. Araçlar: .NET SDK `10.0.401`, Ollama `gemma3:4b`, `obj` altında taşınabilir PostgreSQL `18.7`. **Visual Studio kurulu değil.** `%APPDATA%\DevExpress\DevExpress_License.txt` yok. Lisans anahtarını kullanıcının kendi DevExpress hesabından indirmesi gerekiyor; giriş sayfası bot doğrulaması istediği için bu adım otomatikleştirilmedi.
+- **Doğrulama (Windows, bu oturumda).** `dotnet restore/build/test RepairTwin.slnx --artifacts-path obj/claude-rehearsal -c Release`: 0 hata, yalnızca `DX1000`/`DX1001` uyarıları. Varsayılan profilde **109 geçti, 52 atlandı**. `obj\codex-pg-regression.ps1` ile geçici, yalnız loopback'te açılan PostgreSQL `18.7` kümesinde **161/161 geçti, atlanan yok**. Küme test sonunda durduruldu.
+- **Prova listesi.** Ekran ekran beklenen sonuç ve görüntü adlarıyla [prova kontrol listesi](docs/teslim/PROVA_KONTROL.md) eklendi. GUI provası henüz yapılmadı.
+
 ## 15 Aralık 2026 · E2 Device DNA / Customer 360 WinForms okuma ekranı (Claude)
 
 - **Kapsam.** Merkezî pilot penceresine **Cihaz / müşteri** düğmesi eklendi. Yeni `CentralDeviceDirectoryForm` şube kapsamlı cihaz listesini (cihaz no, model, müşteri), seçilen cihazın Device DNA özetini (model, seri no, bağlı müşteri ve müşteri no) ve servis geçmişini (takip no, kabul zamanı, durum; en yeni önce) gösterir. Ekran yalnızca okur; seçilen ziyaret **Kaydı aç** ile ana pencerede mevcut `FindAsync` akışından, yani yeniden yetki denetimiyle açılır. Mevcut API'nin (`184968a`) sözleşmesi ve PostgreSQL şeması değişmedi; SQLite profili, `IntakeForm` ve migration'lara dokunulmadı. [Ekran](src/RepairTwin.Desktop/CentralDeviceDirectoryForm.cs) · [İstemci](src/RepairTwin.ApiClient/CentralIntakeClient.cs)
@@ -154,9 +161,9 @@ Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yen
 - DevExpress deneme bildirimi önce 16 Aralık, 10 Aralık’taki açılışta 17 Aralık 2026 tarihini gösterdi. Akademik teslim son günü 16 Aralık. Teslim ortamında geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu doğrulanacak. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
 - Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. `origin` GitHub'daki RepairTwin reposuna eklendi ve ilk aktarım doğrulandı.
 
-## Sıradaki görev — Merkezî pilot Windows smoke (Operasyon + Cihaz/müşteri)
+## Sıradaki görev — Windows GUI provası ve kanıt (deneme süresi bitmeden)
 
-Windows makinede geçerli DevExpress deneme/lisans anahtarıyla `--central-demo` penceresini sentetik PostgreSQL API'sine karşı aç. DevExpress `AboutForm` penceresinin smoke'u durdurmadığını doğrula. Ardından **Operasyon** ve **Cihaz / müşteri** ekranlarında şu kabul ölçütlerini sına: iki şubede yalnız kendi cihazları görünür; müşterisiz eski cihaz ve ziyareti olmayan cihaz doğru mesajı verir; cihaz ve geçmiş sayfaları ileri/geri çalışır; **Kaydı aç** seçilen takip numarasını ana pencerede yükler; `customer.read` izni kaldırılınca yetki mesajı görünür. Ekran görüntülerini kanıt olarak kaydet. UI doğrulanmadan bu ekranları kabul edilmiş sayma. Sonra E2 tek şube uçtan uca akışına geç.
+[Prova kontrol listesindeki](docs/teslim/PROVA_KONTROL.md) 1. bölümü (akademik SQLite akışı) Windows'ta baştan sona uygula ve ekran görüntülerini al. Ardından 2. bölümü (merkezî pilot; Operasyon ve Cihaz / müşteri) yerel sentetik PostgreSQL API'siyle göster. DevExpress deneme penceresinin akışı engelleyip engellemediğini kaydet. Görülen hataları burada listele, sonra yalnızca teslimi engelleyen düzeltmeleri yap. Ardından föydeki sekiz başlığa göre yazılı rapora geç. Teslime kadar yeni özellik açma.
 
 ## Açık teslim ve paylaşım engelleri
 
