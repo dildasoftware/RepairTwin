@@ -23,7 +23,8 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         "work_order_assignments", "work_order_assignment_events", "service_request_repairs",
         "service_quality_checks", "service_quality_check_items", "service_request_deliveries", "service_request_reworks",
         "inventory_parts", "warehouse_stock", "work_order_part_allocations", "work_order_part_movements", "service_request_closures",
-        "service_quotes", "service_quote_lines", "service_quote_decisions", "customers", "customer_branch_links"
+        "service_quotes", "service_quote_lines", "service_quote_decisions", "customers", "customer_branch_links",
+        "staff_credentials", "staff_sessions"
     ];
 
     [PostgreSqlBackupFact]
@@ -40,6 +41,12 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         var sourceAddress = Assert.Single(sourceHost.Urls);
         using var sourceOperator = Client(sourceAddress, sourceLogins, "e1-staff-1-1");
         using var secondOperator = Client(sourceAddress, sourceLogins, "e1-staff-1-2");
+        // Kimlik bilgileri ve açık oturum da yedekle birlikte taşınmalıdır (ADR-001).
+        await ServiceIntakeDemo.SetStaffPasswordAsync(source.ConnectionString, "e1-staff-1-1", "Sentetik-" + Guid.NewGuid().ToString("N"));
+        await PostgreSqlTestDatabase.ExecuteAsync(source.ConnectionString, """
+            INSERT INTO repairtwin_e1.staff_sessions (session_id, token_hash, company_id, branch_id, staff_id, created_at, expires_at)
+            VALUES (gen_random_uuid(), sha256('sentetik-yedek-oturumu'::bytea), 1, 1, 'e1-staff-1-1', now(), now() + interval '8 hours');
+            """);
         await AcceptAsync(sourceOperator, BranchOne, 1, "RT-000001", "backup:branch-one");
         await AcceptAsync(secondOperator, BranchTwo, 2, "RT-000002");
         using var inspection = new HttpRequestMessage(HttpMethod.Patch, $"{BranchOne}/RT-000001")

@@ -1,5 +1,20 @@
 # RepairTwin AI — Güncel durum
 
+## 16 Aralık 2026 · Kimlik doğrulama 1. dilim: parola ve süreli personel oturumu (Claude)
+
+- **Karar.** Ticari yol haritasının ilk işi gerçek kimlik doğrulamadır. Tasarım ve dilimler [ADR-001](docs/security/ADR-001-authentication.md) içinde, fazlar [ticari yol haritasında](ROADMAP.md#ticari-yol-haritası--aralık-2026-pazar-araştırması). Bu dilim yalnızca PostgreSQL API'sini değiştirir; WinForms, SQLite akademik profili ve mevcut uç noktaların sözleşmesi değişmedi.
+- **Kapsam.** `022_staff_credentials.sql` iki tablo ekler. `staff_credentials` parolayı ASP.NET Core `PasswordHasher` (PBKDF2) özetiyle tutar. `staff_sessions` oturum anahtarının kendisini değil SHA-256 özetini tutar. `POST /api/auth/sessions` şirket, şube, personel ve parolayla 8 saatlik opak oturum açar; `DELETE /api/auth/sessions/current` oturumu kapatır. Tüm başarısız girişler aynı `401` ve aynı mesajı alır. Beş hatalı deneme hesabı 15 dakika kilitler. Parola değişince veya üyelik pasife alınınca açık oturumlar geçersiz olur. Personel oturumu yalnızca açıldığı şirket ve şubenin adreslerinde geçerlidir. Parola `RepairTwin.Api set-password <personel>` komutuyla maskeli ve iki kez okunarak atanır; komut satırına veya çıktıya yazılmaz. [Oturum işlemleri](src/RepairTwin.Api/PostgreSql/PostgreSqlStaffSessions.cs) · [Uç noktalar](src/RepairTwin.Api/StaffSessionEndpoints.cs)
+- **Geriye dönük uyumluluk.** Sentetik demo anahtarları 2. dilime kadar eski davranışlarıyla çalışır; şube bağlama yalnızca yeni personel oturumlarına uygulanır. İlk denemede demo anahtarları da bağlanınca `PostgreSqlIntakeIdempotencyTests` içindeki ikinci şube üyeliği senaryosu `403` aldı. Test değiştirilmedi, bağlama yalnızca personel oturumlarına daraltıldı.
+- **Doğrulama (bu oturumda, Linux bulut kapsayıcısı).** `dotnet test RepairTwin.slnx -p:EnableWindowsTargeting=true`: geçici PostgreSQL `16.15` kümesinde **166/166 geçti**; varsayılan profilde **111 geçti, 55 PostgreSQL testi atlandı**. Yeni 5 test: SQLite profilinde uç noktanın olmaması, parola kuralı, özet saklama ve şube bağlama (`403`) ile çıkıştan sonra `401`, aynı hata yanıtı ve kilitleme/açılma, süre dolumu, parola değişimi ve pasif üyelik. Yedekleme provası iki yeni tabloyu da karşılaştırır. Parolalar test anında rastgele üretilir. [Testler](tests/RepairTwin.Tests/PostgreSqlStaffSessionTests.cs)
+- **Doğrulanmayan.** Windows'ta ve PostgreSQL `18.7` ile çalıştırılmadı. Masaüstü giriş ekranı, demo anahtarlarının konsola yazılmasının kapatılması, TLS ve hız sınırı sonraki dilimlerdedir; bu nedenle API hâlâ yalnızca yerel sentetik demo içindir.
+
+## 16 Aralık 2026 · Windows merkezî pilot GUI smoke ve DevExpress lisansı (Claude, kullanıcı bilgisayarında)
+
+- **Lisans.** Kullanıcı kendi DevExpress hesabından deneme anahtarını indirdi ve `%APPDATA%\DevExpress` altına kurdu. Derlemede `DX1001` uyarısı kalktı, deneme sürümünde beklenen `DX1000` sürüyor. Anahtar yaklaşık 14 Ocak 2027'ye kadar geçerli. Anahtar içeriği okunmadı ve depoya girmedi.
+- **Derleme ve test.** Yerel kopya `bc22c72`'ye ilerletildi. Release derleme 0 hata; varsayılan profil 109 geçti, 52 atlandı; PostgreSQL `18.7` ile 161/161 geçti.
+- **GUI smoke (merkezî pilot).** Sentetik iki şubeli verilerle Operasyon ve Cihaz / müşteri ekranları açıldı. Şube ayrımı, cihaz ve geçmiş sayfalama (25+6, 15+2), müşterisi olmayan eski cihaz ve boş geçmiş mesajları, kaydın ana pencerede açılması ve izin kaldırılınca yetki mesajı beklenen sonucu verdi. Sekiz ekran görüntüsü kullanıcının bilgisayarında `obj\claude-smoke\shots` altında; depoya eklenmedi.
+- **Not.** Ekranda görülen bozuk Türkçe karakterler uygulamadan değil, test verisini yazan PowerShell betiğinin kodlamasından geldi. Provada **Yeni kabul** ile girilen kayıtla yeniden kontrol edilecek. Akademik SQLite akışı (prova listesi 1. bölüm) henüz tıklanarak sınanmadı.
+
 ## 15 Aralık 2026 · Windows doğrulaması ve teslim provası hazırlığı (Claude)
 
 - **Takvim.** Kullanıcı akademik çalışmanın 21 Aralık'a kadar sürdüğünü bildirdi. Aşağıdaki "16 Aralık" ifadeleri tarihsel plandır. DevExpress deneme süresi 16 Aralık civarında bitiyor. Föy §2.2'ye göre süre dolunca arayüzde ve dışa aktarılan belgelerde "trial" filigranı görünür. Bu yüzden filigransız ekran görüntüleri ve demo videosu süre bitmeden alınmalı.
@@ -161,9 +176,9 @@ Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yen
 - DevExpress deneme bildirimi önce 16 Aralık, 10 Aralık’taki açılışta 17 Aralık 2026 tarihini gösterdi. Akademik teslim son günü 16 Aralık. Teslim ortamında geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu doğrulanacak. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
 - Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. `origin` GitHub'daki RepairTwin reposuna eklendi ve ilk aktarım doğrulandı.
 
-## Sıradaki görev — Windows GUI provası ve kanıt (deneme süresi bitmeden)
+## Sıradaki görev — Windows akademik akış provası ve kanıt (21 Aralık teslimi)
 
-[Prova kontrol listesindeki](docs/teslim/PROVA_KONTROL.md) 1. bölümü (akademik SQLite akışı) Windows'ta baştan sona uygula ve ekran görüntülerini al. Ardından 2. bölümü (merkezî pilot; Operasyon ve Cihaz / müşteri) yerel sentetik PostgreSQL API'siyle göster. DevExpress deneme penceresinin akışı engelleyip engellemediğini kaydet. Görülen hataları burada listele, sonra yalnızca teslimi engelleyen düzeltmeleri yap. Ardından föydeki sekiz başlığa göre yazılı rapora geç. Teslime kadar yeni özellik açma.
+[Prova kontrol listesindeki](docs/teslim/PROVA_KONTROL.md) 1. bölümü (akademik SQLite akışı) Windows'ta kullanıcıyla baştan sona uygula ve ekran görüntülerini al. 2. bölümün Operasyon ve Cihaz / müşteri kısmı 16 Aralık smoke'unda geçti; provada yalnızca **Yeni kabul** ile Türkçe karakterleri yeniden kontrol et. DevExpress deneme penceresinin akışı engelleyip engellemediğini kaydet. Görülen hataları burada listele, sonra yalnızca teslimi engelleyen düzeltmeleri yap. Ardından föydeki sekiz başlığa göre yazılı rapora geç. Teslime kadar akademik akışa yeni özellik açma; kimlik doğrulama dilimleri kullanıcının 16 Aralık onayıyla yalnızca PostgreSQL API'sinde ilerler.
 
 ## Açık teslim ve paylaşım engelleri
 
