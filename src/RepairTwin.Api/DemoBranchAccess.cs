@@ -35,7 +35,8 @@ internal static class DemoBranchAccess
         if (context.Resource is not HttpContext http ||
             !int.TryParse(http.GetRouteValue("companyId")?.ToString(), CultureInfo.InvariantCulture, out var companyId) ||
             !int.TryParse(http.GetRouteValue("branchId")?.ToString(), CultureInfo.InvariantCulture, out var branchId) ||
-            context.User.FindFirstValue(ClaimTypes.NameIdentifier) is not { } staffId)
+            context.User.FindFirstValue(ClaimTypes.NameIdentifier) is not { } staffId ||
+            !IsSessionScope(context.User, companyId, branchId))
         {
             return false;
         }
@@ -49,6 +50,21 @@ internal static class DemoBranchAccess
 
         var intake = http.RequestServices.GetRequiredService<IDemoBranchIntake>();
         return await intake.HasAccessAsync(actor, http.RequestAborted);
+    }
+
+    // Personel oturumu yalnızca açıldığı şirket ve şube adreslerinde geçerlidir (ADR-001, karar 3).
+    // Kapsam iddiası taşımayan demo jetonları eski üyelik kontrolüyle sınırlı kalır.
+    private static bool IsSessionScope(ClaimsPrincipal user, int companyId, int branchId)
+    {
+        var company = user.FindFirstValue(DemoBranchAuthentication.CompanyClaim);
+        var branch = user.FindFirstValue(DemoBranchAuthentication.BranchClaim);
+        if (company is null && branch is null)
+        {
+            return true;
+        }
+
+        return company == companyId.ToString(CultureInfo.InvariantCulture) &&
+            branch == branchId.ToString(CultureInfo.InvariantCulture);
     }
 
     public static DemoIntakeActor Actor(ClaimsPrincipal user, int companyId, int branchId) =>

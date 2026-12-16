@@ -104,6 +104,7 @@ public static class ServiceIntakeDemo
             builder.Services.AddScoped<PostgreSqlWorkOrderQuotes>();
             builder.Services.AddScoped<PostgreSqlOperationsSummary>();
             builder.Services.AddScoped<PostgreSqlDeviceDirectory>();
+            builder.Services.AddScoped<PostgreSqlStaffSessions>();
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
         else
@@ -130,6 +131,7 @@ public static class ServiceIntakeDemo
             WorkOrderQuoteEndpoints.Map(app);
             OperationsSummaryEndpoints.Map(app);
             DeviceDirectoryEndpoints.Map(app);
+            StaffSessionEndpoints.Map(app);
         }
 
         try
@@ -153,6 +155,26 @@ public static class ServiceIntakeDemo
         {
             await app.DisposeAsync();
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Yerel sentetik PostgreSQL profilindeki bir personele parola atar ve açık oturumlarını kapatır (ADR-001).
+    /// Şema en az bir kez API açılışıyla oluşturulmuş olmalıdır.
+    /// </summary>
+    public static async Task SetStaffPasswordAsync(string postgres, string staffId, string password,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(staffId);
+        PostgreSqlStaffSessions.ValidateNewPassword(password);
+        await using var source = PostgreSqlDemo.CreateDataSource(postgres);
+        try
+        {
+            await PostgreSqlStaffSessions.SetPasswordAsync(source, staffId, password, TimeProvider.System.GetUtcNow(), cancellationToken);
+        }
+        catch (PostgresException error) when (error.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+        {
+            throw new ArgumentException("Bu kimlikte bir personel bulunamadı.", nameof(staffId), error);
         }
     }
 
