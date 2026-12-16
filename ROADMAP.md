@@ -176,6 +176,29 @@ Aşamalar bir teslim tarihi hesabıyla kurulmadı. Pilot için önce veri bütü
 
 Merkezî pilotta kabul, inceleme, sürümlü atama, onarım, ayrı kalite kontrolü, başarısız kontrolden sonra atölyeye dönüş ve yeni onarımla teslim aynı takip numarasıyla Windows’ta doğrulandı. İki şubenin depo stokları ayrı görüntülendi. Farklı bilgisayarlardan erişim, dağıtım lisansı ve ticari işletim kendi kabul koşullarıyla doğrulanacak. [Güncel doğrulamalar](STATUS.md#son-doğrulama)
 
+### Ticari yol haritası · Aralık 2026 pazar araştırması
+
+15 Aralık 2026'da Türkiye'deki 13 ve yurt dışındaki 10 servis yazılımı, Türkiye mevzuatı ve RepairTwin kodu karşılaştırıldı. Ayrıntılı rapor depo dışında, proje dosyalarında tutulur. Kullanıcı 16 Aralık'ta şu sırayı onayladı: önce akademik teslim (21 Aralık), ardından ticari geliştirme; ticari geliştirmenin ilk işi gerçek kimlik doğrulama.
+
+**Bulgu.** Türk rakipler (Evobulut, Takip Online, SerPro, FixHUB vb.) aylık yaklaşık ₺130–1.000 aralığında bulut üründür. Girişsiz takip linki, online teklif onayı, SMS/WhatsApp, fotoğraf ve imza, e-Fatura/e-Arşiv bu segmentte standarttır. Satıcı sayfalarının hiçbirinde denetim kaydı, kalite kapılı teslim ve sürümlü onay görülmedi. RepairTwin'in iş akışı çekirdeği daha derin, müşteriye dönük yüzü ise eksiktir. Fiyatla veya özellik sayısıyla yarışılmaz.
+
+**Konumlanma: ispat edilebilir servis.** Satış Sonrası Hizmetler Yönetmeliği servis fişini, süre takibini ve 3 yıllık kayıt saklamayı servise yükler. Üç farklılaştırıcı seçildi:
+
+1. **Kanıt zinciri ve uyum motoru.** Zaman damgalı onaylar, fotoğraf, kalite kararı ve teslim tek zaman çizelgesinde; iş günü sayaçları ve yasal süre uyarıları; anlaşmazlık için tek tıkla dosya. Yönetmelik ekindeki süre değerleri birincil kaynaktan doğrulanmadan ürüne konmaz.
+2. **Zincir yönetişimi.** Şube ve teknisyen bazında ilk seferde düzeltme, geri dönüş ve kalite metrikleri; stok, indirim ve iptaller için anomali raporu.
+3. **Ülke dışına veri göndermeyen, kaynak gösteren yapay zekâ.** İşletmenin kendi onarım geçmişinden benzer kayıt önerisi; personel onaylı müşteri mesajı taslağı. Yapay zekâ ana ürün değil, kanıt zincirini güçlendiren katmandır.
+
+| Faz | Kapsam | Tür | Bitiş ölçütü |
+| --- | --- | --- | --- |
+| T0 · Teslim ve karar (Aralık 2026) | Akademik teslim; ticari lisans modeli (depo herkese açık); DevExpress ticari lisans kararı; 1–3 pilot işletme adayı | Karar | Kararlar DESIGN.md'de kayıtlı |
+| T1 · Güvenli çekirdek | Gerçek kullanıcı ve parola (özetli saklama), süreli ve iptal edilebilir oturum, hesap kilitleme, masaüstü giriş ekranı, anahtarların konsola yazılmaması, TLS, kullanıcı/rol yönetim ekranı, kurulum paketi ve güncelleme | Zorunlu | [Kimlik doğrulama kararı](docs/security/ADR-001-authentication.md) uygulanmış; olumsuz senaryo testleri geçiyor |
+| T2 · Müşteri yüzü | Girişsiz takip linki ve QR, linkle teklif onayı, SMS ve WhatsApp bildirimleri (İYS ayrımıyla), fotoğraf ve imza, servis fişi alan denetimi, KVKK aydınlatma metni | Zorunlu | Pilot işletmede gerçek bir fiş uçtan uca kesilir |
+| T3 · Para akışı | Tek özel entegratörle e-Arşiv/e-Fatura, ödeme linki ile tahsilat | Zorunlu (yasal) | Entegratör test ortamında belge kesilir ve iptal edilir |
+| T4 · Farklılaşma | Uyum motoru ve kanıt dosyası, teknisyen ve şube metrikleri, barkod ve tedarikçi siparişi | Ayırt edici | Pilot metrikleri (onay süresi, teslim süresi, geri dönüş) ölçülür |
+| T5 · Zincir ve yapay zekâ | Benzer onarım önerisi (değerlendirme setiyle), süre/fiyat tahmini, anomali raporları, açık API ve webhook, kurumsal sözleşme ve SLA | Ayırt edici | Yapay zekâ çıktısı kaynak kayıtlarıyla denetlenebilir |
+
+Doğrulanmamış varsayımlar: yönetmelik ekindeki azami tamir süreleri, WhatsApp'ın Türkiye birim fiyatları, ekranda atılan imzanın ispat gücü, DevExpress dağıtım koşulları ve 2027 e-belge eşikleri. Bunlar ilgili faz başlamadan birincil kaynaktan doğrulanır.
+
 ### Mevcut belgeleri güncelleme planı
 
 | Belge | Tek sahibi olduğu bilgi | Ne zaman değişir |
