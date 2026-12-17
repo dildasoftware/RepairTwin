@@ -16,7 +16,9 @@ internal sealed class CentralIntakeForm : XtraForm
     };
     private readonly SpinEdit companyInput = ScopeInput("Şirket numarası");
     private readonly SpinEdit branchInput = ScopeInput("Şube numarası");
-    private readonly TextEdit tokenInput = new() { Dock = DockStyle.Fill, AccessibleName = "Oturum anahtarı" };
+    private readonly TextEdit staffInput = new() { Dock = DockStyle.Fill, AccessibleName = "Personel kimliği" };
+    private readonly TextEdit secretInput = new() { Dock = DockStyle.Fill };
+    private readonly bool demoToken;
     private readonly SimpleButton sessionButton = new() { Dock = DockStyle.Fill };
     private readonly LabelControl scopeLabel = Label("");
     private readonly TextEdit trackingInput = new() { Dock = DockStyle.Fill, AccessibleName = "Takip numarası" };
@@ -46,15 +48,23 @@ internal sealed class CentralIntakeForm : XtraForm
     private CentralIntakeClient? client;
     private CentralIntakeRecord? snapshot;
     private CancellationTokenSource? pending;
+    private bool closingAfterSignOut;
 
-    public CentralIntakeForm()
+    /// <param name="demoToken">
+    /// <see langword="true"/> ise eski sentetik demo anahtarıyla bağlanılır (yalnızca API <c>--demo-tokens</c> ile açıldığında).
+    /// Varsayılan giriş personel kimliği ve parolasıyladır (ADR-001, 2. dilim).
+    /// </param>
+    public CentralIntakeForm(bool demoToken = false)
     {
+        this.demoToken = demoToken;
         Text = "RepairTwin AI · Merkezî servis pilotu";
         ClientSize = new Size(960, 620);
         MinimumSize = new Size(840, 540);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
-        tokenInput.Properties.UseSystemPasswordChar = true;
+        secretInput.Properties.UseSystemPasswordChar = true;
+        secretInput.AccessibleName = SecretCaption;
+        staffInput.Visible = !demoToken;
         fault.Properties.ReadOnly = true;
         repairNote.Properties.ReadOnly = true;
         message.AccessibleName = "İşlem sonucu";
@@ -62,7 +72,15 @@ internal sealed class CentralIntakeForm : XtraForm
         recordLabel.AccessibleName = "Kayıt özeti ve durum";
 
         Controls.Add(BuildLayout());
-        sessionButton.Click += (_, _) => ToggleSession();
+        sessionButton.Click += async (_, _) => await ToggleSessionAsync();
+        secretInput.KeyDown += async (_, args) =>
+        {
+            if (args.KeyCode == Keys.Enter && client is null && sessionButton.Enabled)
+            {
+                args.SuppressKeyPress = true;
+                await ToggleSessionAsync();
+            }
+        };
         findButton.Click += async (_, _) => await FindAsync();
         inspectButton.Click += async (_, _) => await InspectAsync();
         acceptanceButton.Click += async (_, _) => await OpenAcceptanceAsync();
@@ -94,7 +112,7 @@ internal sealed class CentralIntakeForm : XtraForm
                 await FindAsync();
             }
         };
-        message.Text = "Yerel API adresi ve oturum anahtarıyla başlayın.";
+        message.Text = demoToken ? "Yerel API adresi ve sentetik demo anahtarıyla başlayın." : "Yerel API adresi, personel kimliği ve parolanızla oturum açın.";
         UpdateActions();
     }
 
@@ -179,14 +197,17 @@ internal sealed class CentralIntakeForm : XtraForm
         return layout;
     }
 
+    private string SecretCaption => demoToken ? "Demo anahtarı" : "Parola";
+
     private Control BuildSessionPanel()
     {
         var group = new GroupControl { Dock = DockStyle.Fill, Text = "Yerel pilot oturumu" };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 3, Padding = new Padding(8, 3, 8, 4) };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 3, Padding = new Padding(8, 3, 8, 4) };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 78));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 78));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
+        layout.ColumnStyles.Add(demoToken ? new ColumnStyle(SizeType.Absolute, 0) : new ColumnStyle(SizeType.Percent, 30));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
@@ -194,28 +215,34 @@ internal sealed class CentralIntakeForm : XtraForm
         layout.Controls.Add(Label("Yerel API adresi"), 0, 0);
         layout.Controls.Add(Label("Şirket"), 1, 0);
         layout.Controls.Add(Label("Şube"), 2, 0);
-        layout.Controls.Add(Label("Oturum anahtarı"), 3, 0);
+        layout.Controls.Add(Label(demoToken ? "" : "Personel kimliği"), 3, 0);
+        layout.Controls.Add(Label(SecretCaption), 4, 0);
         layout.Controls.Add(originInput, 0, 1);
         layout.Controls.Add(companyInput, 1, 1);
         layout.Controls.Add(branchInput, 2, 1);
-        layout.Controls.Add(tokenInput, 3, 1);
-        layout.Controls.Add(sessionButton, 4, 1);
+        layout.Controls.Add(staffInput, 3, 1);
+        layout.Controls.Add(secretInput, 4, 1);
+        layout.Controls.Add(sessionButton, 5, 1);
         layout.Controls.Add(scopeLabel, 0, 2);
-        layout.SetColumnSpan(scopeLabel, 5);
+        layout.SetColumnSpan(scopeLabel, 6);
         group.Controls.Add(layout);
         return group;
     }
 
-    private void ToggleSession()
+    private async Task ToggleSessionAsync()
     {
         if (client is not null)
         {
+            sessionButton.Enabled = false;
+            var revoked = await SignOutQuietlyAsync();
+            sessionButton.Enabled = true;
             ReleaseSession();
-            tokenInput.Text = "";
             ClearSnapshot();
             trackingInput.Text = "";
-            message.Text = "Oturum kapatıldı. Yeni anahtarla tekrar bağlanabilirsiniz.";
-            tokenInput.Focus();
+            message.Text = revoked
+                ? "Oturum kapatıldı. Yeniden giriş yapabilirsiniz."
+                : "Oturum bu bilgisayarda kapatıldı; sunucuya ulaşılamadığı için anahtar süresi dolunca geçersiz olur.";
+            secretInput.Focus();
             return;
         }
 
@@ -226,19 +253,83 @@ internal sealed class CentralIntakeForm : XtraForm
             return;
         }
 
+        var secret = secretInput.Text;
+        secretInput.Text = "";
+        sessionButton.Enabled = false;
         try
         {
-            client = new CentralIntakeClient(origin, (int)companyInput.Value, (int)branchInput.Value, tokenInput.Text.Trim());
-            tokenInput.Text = "";
-            message.Text = "Oturum ayarlandı. Sunucu, yetkiyi kayıt isteğinde kontrol eder.";
-            UpdateActions();
+            client = demoToken
+                ? new CentralIntakeClient(origin, (int)companyInput.Value, (int)branchInput.Value, secret.Trim())
+                : await CentralIntakeClient.SignInAsync(origin, (int)companyInput.Value, (int)branchInput.Value, staffInput.Text, secret);
+            if (client is null)
+            {
+                // Sunucu, hesabın var olup olmadığını veya kilitli olduğunu ayırt etmeden yanıtlar.
+                message.Text = "Personel kimliği veya parola hatalı. Art arda hatalı denemeler hesabı geçici olarak kilitler.";
+                secretInput.Focus();
+                return;
+            }
+
+            message.Text = demoToken
+                ? "Oturum ayarlandı. Sunucu, yetkiyi kayıt isteğinde kontrol eder."
+                : "Giriş yapıldı. Oturum yalnızca bu şube için geçerlidir.";
             trackingInput.Focus();
         }
         catch (ArgumentException)
         {
-            tokenInput.Text = "";
-            message.Text = "Yerel API adresini, şirket ve şube numarasını ve oturum anahtarını kontrol edin.";
+            message.Text = demoToken
+                ? "Yerel API adresini, şirket ve şube numarasını ve demo anahtarını kontrol edin."
+                : "Yerel API adresini, şirket ve şube numarasını, personel kimliğini ve parolayı kontrol edin.";
         }
+        catch (HttpRequestException error) when (error.StatusCode == HttpStatusCode.NotFound)
+        {
+            message.Text = "Bu API parola ile girişi desteklemiyor. PostgreSQL profiliyle başlatılan API’yi kullanın.";
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or InvalidDataException or JsonException)
+        {
+            message.Text = "API’ye ulaşılamadı veya geçersiz yanıt alındı. Adresi ve API’nin çalıştığını kontrol edin.";
+        }
+        finally
+        {
+            sessionButton.Enabled = true;
+            UpdateActions();
+        }
+    }
+
+    /// <summary>Parolayla açılmış oturumu sunucuda iptal etmeyi dener. Demo anahtarı için yapılacak bir şey yoktur.</summary>
+    private async Task<bool> SignOutQuietlyAsync()
+    {
+        if (client is not { SessionExpiresAt: not null } session)
+        {
+            return true;
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        try
+        {
+            await session.SignOutAsync(timeout.Token);
+            return true;
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException)
+        {
+            return false;
+        }
+    }
+
+    protected override async void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        if (e.Cancel || closingAfterSignOut || client?.SessionExpiresAt is null ||
+            e.CloseReason is CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing)
+        {
+            return;
+        }
+
+        // Pencere kapanırken oturum sunucuda da kapatılır (ADR-001); sunucu yanıt vermezse kapanış en fazla 3 sn bekler.
+        e.Cancel = true;
+        closingAfterSignOut = true;
+        await SignOutQuietlyAsync();
+        ReleaseSession();
+        Close();
     }
 
     private Task FindAsync()
@@ -466,7 +557,7 @@ internal sealed class CentralIntakeForm : XtraForm
         {
             SetError(error.StatusCode switch
             {
-                HttpStatusCode.Unauthorized => "Oturum anahtarı reddedildi. Oturumu kapatıp geçerli bir anahtarla tekrar bağlanın.",
+                HttpStatusCode.Unauthorized => "Oturum sona erdi veya reddedildi. Oturumu kapatıp yeniden giriş yapın.",
                 HttpStatusCode.Forbidden => "Bu işlem için yetkiniz veya geçerli atamanız yok.",
                 HttpStatusCode.NotFound => "Bu şubede belirtilen takip numarası bulunamadı.",
                 HttpStatusCode.PreconditionFailed or HttpStatusCode.Conflict =>
@@ -560,9 +651,16 @@ internal sealed class CentralIntakeForm : XtraForm
         originInput.Properties.ReadOnly = connected;
         companyInput.Enabled = !connected;
         branchInput.Enabled = !connected;
-        tokenInput.Enabled = !connected;
+        staffInput.Enabled = !connected;
+        secretInput.Enabled = !connected;
         sessionButton.Text = connected ? "Oturumu kapat" : "Oturum aç";
-        scopeLabel.Text = connected ? $"Oturum kapsamı  ·  Şirket {companyInput.Value:0}  ·  Şube {branchInput.Value:0}" : "Oturum kapalı";
+        scopeLabel.Text = client switch
+        {
+            null => "Oturum kapalı",
+            { SessionExpiresAt: { } expires } =>
+                $"Oturum kapsamı  ·  Şirket {companyInput.Value:0}  ·  Şube {branchInput.Value:0}  ·  {staffInput.Text.Trim()}  ·  Bitiş {expires.ToLocalTime():HH:mm}",
+            _ => $"Oturum kapsamı  ·  Şirket {companyInput.Value:0}  ·  Şube {branchInput.Value:0}"
+        };
         var available = connected && pending is null;
         trackingInput.Enabled = available;
         findButton.Enabled = available;

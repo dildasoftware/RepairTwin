@@ -33,10 +33,22 @@ if (args is ["set-password", var staffId])
 }
 
 var (app, logins) = await ServiceIntakeDemo.CreateAsync(postgres);
+// Oturum anahtarları gizli bilgidir; konsola ve günlüklere yalnızca açık geliştirme bayrağıyla yazılır (ADR-001, 2. dilim).
+var printDemoTokens = args.Contains("--demo-tokens", StringComparer.OrdinalIgnoreCase);
 foreach (var login in logins)
 {
     Console.WriteLine($"Sentetik personel {login.StaffId}, şirket {login.CompanyId}, şube {login.BranchId}, cihaz {login.DeviceId}");
-    Console.WriteLine($"Authorization: Bearer {login.Token}");
+    if (printDemoTokens)
+    {
+        Console.WriteLine($"Authorization: Bearer {login.Token}");
+    }
+}
+
+if (!printDemoTokens)
+{
+    Console.WriteLine(string.IsNullOrWhiteSpace(postgres)
+        ? "Demo anahtarları gizli. Görmek için API'yi --demo-tokens ile başlatın."
+        : "Giriş için personel parolası atayın: RepairTwin.Api set-password <personel>. Demo anahtarları için --demo-tokens.");
 }
 
 await app.RunAsync();

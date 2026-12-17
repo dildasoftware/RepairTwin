@@ -1,5 +1,18 @@
 # RepairTwin AI — Güncel durum
 
+## 17 Aralık 2026 · Kimlik doğrulama 2. dilim: masaüstünde parolayla giriş (Claude)
+
+- **Kapsam.** Merkezî pilot penceresi (`--central-demo`) artık şirket, şube, personel kimliği ve parolayla oturum açar. `CentralIntakeClient.SignInAsync` parolayı yalnızca giriş isteğinde gönderir ve saklamaz; dönen oturum anahtarı yalnızca bellekte tutulur. **Oturumu kapat** ve pencerenin kapanması oturumu sunucuda da iptal eder (`SignOutAsync`, en fazla 3 sn bekler). Hatalı giriş, kilitli hesap ve yetkisiz şube aynı mesajı alır. Oturum alanında personel ve bitiş saati görünür. [İstemci](src/RepairTwin.ApiClient/CentralIntakeClient.cs) · [Ekran](src/RepairTwin.Desktop/CentralIntakeForm.cs)
+- **Demo anahtarları varsayılan olarak gizli.** API konsolu anahtarları yalnızca `--demo-tokens` ile yazar; masaüstü eski anahtar alanını yalnızca `--demo-token` ile gösterir. Akademik SQLite masaüstü akışı değişmedi.
+- **Doğrulama (bu oturumda, Linux bulut kapsayıcısı).** Geçici PostgreSQL `16.15` ile **169/169 geçti**; varsayılan profilde **113 geçti, 56 PostgreSQL testi atlandı**. Yeni 3 test: istek öncesi giriş doğrulaması, SQLite API'sinde `404`, PostgreSQL'de hatalı parola/bilinmeyen personel/yetkisiz şube için `null`, 8 saatlik oturum, çıkıştan sonra `401`. API konsolunun anahtar yazmadığı elle kontrol edildi. [Testler](tests/RepairTwin.Tests/CentralStaffSignInClientTests.cs)
+- **Doğrulanmayan.** Yeni giriş ekranı Windows'ta henüz açılmadı; Linux'ta WinForms çalışmaz.
+
+## 16 Aralık 2026 · Akademik akış provası ve demo videosu (Claude, kullanıcı bilgisayarında)
+
+- Kullanıcının isteğiyle akademik SQLite akışı Windows'ta önce kayıtsız denendi, sonra boş veritabanıyla baştan sona kaydedildi. Prova listesinin 1. bölümündeki tüm adımlar (müşteri/cihaz işlemleri, hasarlı kabul ve fiş, iş emri, sürümlü teklif, stok, başarısız kalite ve yeniden onarım, teslim ve fiş, AI özeti, garanti ve tekrar raporu, filtreler, yeniden açılışta kalıcılık) beklenen sonucu verdi. Hata görülmedi.
+- Video 11 dk, sessiz; kullanıcının bilgisayarında `obj\prova-16-aralik\video` altında, depoya eklenmedi. Masaüstünün göründüğü 21 sn kesildi. Anlatım metni proje dosyalarında.
+- Derleme 0 hata (yalnızca deneme sürümü `DX1000` uyarısı); varsayılan profilde 111 geçti, 55 atlandı.
+
 ## 16 Aralık 2026 · Kimlik doğrulama 1. dilim: parola ve süreli personel oturumu (Claude)
 
 - **Karar.** Ticari yol haritasının ilk işi gerçek kimlik doğrulamadır. Tasarım ve dilimler [ADR-001](docs/security/ADR-001-authentication.md) içinde, fazlar [ticari yol haritasında](ROADMAP.md#ticari-yol-haritası--aralık-2026-pazar-araştırması). Bu dilim yalnızca PostgreSQL API'sini değiştirir; WinForms, SQLite akademik profili ve mevcut uç noktaların sözleşmesi değişmedi.
@@ -176,9 +189,9 @@ Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yen
 - DevExpress deneme bildirimi önce 16 Aralık, 10 Aralık’taki açılışta 17 Aralık 2026 tarihini gösterdi. Akademik teslim son günü 16 Aralık. Teslim ortamında geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu doğrulanacak. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
 - Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. `origin` GitHub'daki RepairTwin reposuna eklendi ve ilk aktarım doğrulandı.
 
-## Sıradaki görev — Windows akademik akış provası ve kanıt (21 Aralık teslimi)
+## Sıradaki görev — Windows'ta giriş ekranı kontrolü, ardından yazılı rapor
 
-[Prova kontrol listesindeki](docs/teslim/PROVA_KONTROL.md) 1. bölümü (akademik SQLite akışı) Windows'ta kullanıcıyla baştan sona uygula ve ekran görüntülerini al. 2. bölümün Operasyon ve Cihaz / müşteri kısmı 16 Aralık smoke'unda geçti; provada yalnızca **Yeni kabul** ile Türkçe karakterleri yeniden kontrol et. DevExpress deneme penceresinin akışı engelleyip engellemediğini kaydet. Görülen hataları burada listele, sonra yalnızca teslimi engelleyen düzeltmeleri yap. Ardından föydeki sekiz başlığa göre yazılı rapora geç. Teslime kadar akademik akışa yeni özellik açma; kimlik doğrulama dilimleri kullanıcının 16 Aralık onayıyla yalnızca PostgreSQL API'sinde ilerler.
+Windows'ta PostgreSQL profiliyle `set-password` ve `--central-demo` girişini, hatalı parolayı ve çıkışta iptali bir kez dene. Akademik teslim için föydeki sekiz başlığa göre yazılı raporu hazırla; demo videosu hazır. Ticari yol haritasında sıradaki iş [ADR-001](docs/security/ADR-001-authentication.md) 3. dilimidir (TLS, kullanıcı/rol yönetimi, hız sınırı). Akademik SQLite akışına teslime kadar yeni özellik açma.
 
 ## Açık teslim ve paylaşım engelleri
 
