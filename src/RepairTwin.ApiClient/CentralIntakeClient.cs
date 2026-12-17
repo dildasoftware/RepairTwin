@@ -24,6 +24,7 @@ public sealed class CentralIntakeClient : IDisposable
         }
     };
 
+    private const string SessionsPath = "api/auth/sessions";
     private readonly HttpClient http;
     private readonly AuthenticationHeaderValue authorization;
     private readonly string branchPath;
@@ -31,6 +32,73 @@ public sealed class CentralIntakeClient : IDisposable
     private readonly Guid sessionId = Guid.NewGuid();
 
     public CentralIntakeClient(Uri endpoint, int companyId, int branchId, string token)
+    {
+        var origin = LoopbackOrigin(endpoint);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(companyId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(branchId);
+        if (token is not { Length: 64 } || !token.All(char.IsAsciiHexDigit))
+        {
+            throw new ArgumentException("Sentetik oturum anahtarı 64 onaltılık karakter içermelidir.", nameof(token));
+        }
+
+        authorization = new AuthenticationHeaderValue("Bearer", token);
+        branchPath = FormattableString.Invariant($"api/companies/{companyId}/branches/{branchId}/");
+        requestsPath = branchPath + "service-requests/";
+        http = CreateHttp(origin);
+    }
+
+    /// <summary>Parolayla açılan personel oturumunun bitiş zamanı; sentetik demo anahtarında boştur.</summary>
+    public DateTimeOffset? SessionExpiresAt { get; private init; }
+
+    /// <summary>
+    /// Personel parolasıyla tek bir şirket ve şubeye bağlı oturum açar (ADR-001). Parola yalnızca bu istekte gönderilir
+    /// ve saklanmaz. Sunucu bilinmeyen personel, yanlış parola, kilitli hesap ve pasif üyelik için aynı yanıtı verir;
+    /// bu durumda <see langword="null"/> döner.
+    /// </summary>
+    public static async Task<CentralIntakeClient?> SignInAsync(Uri endpoint, int companyId, int branchId, string staffId, string password,
+        CancellationToken cancellationToken = default)
+    {
+        var origin = LoopbackOrigin(endpoint);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(companyId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(branchId);
+        if (string.IsNullOrWhiteSpace(staffId) || staffId.Length > 128)
+        {
+            throw new ArgumentException("Personel kimliğini girin.", nameof(staffId));
+        }
+
+        if (string.IsNullOrEmpty(password))
+        {
+            throw new ArgumentException("Parolayı girin.", nameof(password));
+        }
+
+        using var http = CreateHttp(origin);
+        using var response = await http.PostAsJsonAsync(SessionsPath, new SignInCommand(companyId, branchId, staffId.Trim(), password),
+            JsonOptions, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        var session = await response.Content.ReadFromJsonAsync<SignInResult>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        if (session is not { Token: { Length: 64 } token } || !token.All(char.IsAsciiHexDigit))
+        {
+            throw new InvalidDataException("Sunucu geçerli bir oturum döndürmedi.");
+        }
+
+        return new CentralIntakeClient(endpoint, companyId, branchId, token) { SessionExpiresAt = session.ExpiresAt };
+    }
+
+    /// <summary>Oturumu sunucuda iptal eder. Sonraki istekler <c>401</c> alır.</summary>
+    public async Task SignOutAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, SessionsPath + "/current");
+        request.Headers.Authorization = authorization;
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private static string LoopbackOrigin(Uri endpoint)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         if (!endpoint.IsAbsoluteUri || endpoint.Port is < 1 or > 65535)
@@ -45,22 +113,15 @@ public sealed class CentralIntakeClient : IDisposable
             throw new ArgumentException("API adresi http://127.0.0.1 ile başlamalı ve yalnızca port numarası içermelidir.", nameof(endpoint));
         }
 
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(companyId);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(branchId);
-        if (token is not { Length: 64 } || !token.All(char.IsAsciiHexDigit))
-        {
-            throw new ArgumentException("Sentetik oturum anahtarı 64 onaltılık karakter içermelidir.", nameof(token));
-        }
+        return origin;
+    }
 
-        authorization = new AuthenticationHeaderValue("Bearer", token);
-        branchPath = FormattableString.Invariant($"api/companies/{companyId}/branches/{branchId}/");
-        requestsPath = branchPath + "service-requests/";
-        http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false })
+    private static HttpClient CreateHttp(string origin) =>
+        new(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false })
         {
             BaseAddress = new Uri(origin + "/"),
             Timeout = TimeSpan.FromSeconds(10)
         };
-    }
 
     public async Task<CentralIntakeRecord> FindAsync(string trackingNumber, CancellationToken cancellationToken = default)
     {
@@ -560,4 +621,8 @@ public sealed class CentralIntakeClient : IDisposable
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ClosureReason = null);
 
     private sealed record AcceptanceResult(string TrackingNumber);
+
+    private sealed record SignInCommand(int CompanyId, int BranchId, string StaffId, string Password);
+
+    private sealed record SignInResult(string? Token, DateTimeOffset ExpiresAt);
 }

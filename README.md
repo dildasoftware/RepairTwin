@@ -51,10 +51,10 @@ Kayıt detayındaki **Cihaz geçmişi** bölümünde önceki servis kayıtların
 
 ## E1 sentetik servis kabulü API’si
 
-Masaüstü uygulamasından bağımsız bir terminalde aşağıdaki komutla .NET 10 API denemesini başlat. Varsayılan SQLite profili her açılışta şirket `1` için iki sentetik şube oluşturur. Her şubeye bir personel, bir müşteri ve bir cihaz atanır. Konsol `http://127.0.0.1:<port>` adresini ve her sentetik personelin şube, cihaz ve oturuma özel Bearer anahtarını gösterir. Bellek içi SQLite kayıtları ve anahtarlar oturum sona erdiğinde kaybolur.
+Masaüstü uygulamasından bağımsız bir terminalde aşağıdaki komutla .NET 10 API denemesini başlat. Varsayılan SQLite profili her açılışta şirket `1` için iki sentetik şube oluşturur. Her şubeye bir personel, bir müşteri ve bir cihaz atanır. Konsol `http://127.0.0.1:<port>` adresini ve sentetik personelin şube ve cihaz numarasını gösterir. Oturuma özel Bearer anahtarları gizli bilgi olduğu için yalnızca `--demo-tokens` bayrağıyla yazılır. Bellek içi SQLite kayıtları ve anahtarlar oturum sona erdiğinde kaybolur.
 
 ```powershell
-dotnet run --project src/RepairTwin.Api
+dotnet run --project src/RepairTwin.Api -- --demo-tokens
 ```
 
 İkinci bir terminalde portu ve şube 1 için konsolda gösterilen anahtarı gir. Aynı personel anahtarıyla bir kabul oluşturup takip numarasıyla sorgula.
@@ -82,6 +82,12 @@ Invoke-RestMethod "$base$path/$($created.trackingNumber)" -Headers $headers
 ### Kalıcı sentetik PostgreSQL profili
 
 Yerel PostgreSQL’de `repairtwin_e1_demo` gibi `repairtwin_e1_` önekli boş bir veritabanı oluştur. PowerShell 7’de o veritabanının bağlantı dizesini gir ve API’yi başlat. API ilk açılışta `repairtwin_e1` şemasını, iki şubeyi ve sentetik üyelikleri oluşturur. Yukarıdaki HTTP komutları aynı şekilde çalışır. API yeniden başlatıldığında kayıtlar ve üyelikler korunur. Personel oturum anahtarları yeniden üretilir.
+
+**Parolayla giriş (ADR-001).** PostgreSQL profilinde personel kalıcı parolayla giriş yapar. Parolayı bağlantı dizesi tanımlıyken atayın; komut parolayı maskeli ve iki kez sorar, ekrana ya da komut geçmişine yazmaz. Parola değişince personelin açık oturumları kapanır. [Karar belgesi](docs/security/ADR-001-authentication.md)
+
+```powershell
+dotnet run --project src/RepairTwin.Api -- set-password e1-staff-1-1
+```
 
 ```powershell
 $env:REPAIRTWIN_E1_POSTGRES = Read-Host -MaskInput 'Yerel sentetik veritabanı bağlantı dizesi'
@@ -145,7 +151,7 @@ Yukarıdaki sentetik PostgreSQL profiliyle API’yi yerelde başlat. Aynı bilgi
 dotnet run --project src/RepairTwin.Desktop -- --central-demo
 ```
 
-API konsolundaki `http://127.0.0.1:<port>` adresini, sentetik personelin şirket ve şube numarasını ve anahtar değerini gir. Anahtar alanı maskelidir ve anahtar oturum boyunca bellekte tutulur. Mevcut bir kabulün `RT-` takip numarasıyla kaydı aç. Yetkili operatör **İncelemeye al** işlemini kullanabilir. Eski sürümde ekrandaki kayıt temizlenir ve yeniden sorgulama gerekir. İkinci masaüstü oturumunda başka bir sentetik personelle aynı veya başka şubenin yetkilerini karşılaştırabilirsin. `--central-demo` olmadan masaüstü yerel SQLite profiliyle açılır.
+API konsolundaki `http://127.0.0.1:<port>` adresini, şirket ve şube numarasını, personel kimliğini ve parolasını gir. Oturum 8 saat geçerlidir ve yalnızca seçilen şubede kullanılır. Oturum anahtarı yalnızca bellekte tutulur. **Oturumu kapat** ya da pencereyi kapatmak oturumu sunucuda da iptal eder. Parola atanmamış sentetik demo için API'yi `--demo-tokens`, masaüstünü `--central-demo --demo-token` ile açıp konsoldaki anahtarı kullanabilirsin. Mevcut bir kabulün `RT-` takip numarasıyla kaydı aç. Yetkili operatör **İncelemeye al** işlemini kullanabilir. Eski sürümde ekrandaki kayıt temizlenir ve yeniden sorgulama gerekir. İkinci masaüstü oturumunda başka bir sentetik personelle aynı veya başka şubenin yetkilerini karşılaştırabilirsin. `--central-demo` olmadan masaüstü yerel SQLite profiliyle açılır.
 
 **Yeni kabul** ile sentetik cihaz numarasını, arıza açıklamasını ve varsa fiziksel teslim bilgilerini gir. Bağlantı kesilirse **Aynı isteği yeniden dene** seçeneği mevcut taslağı aynı anahtarla gönderir. Taslak pencere açıkken ve ilk oturuma bağlıyken bellekte tutulur. Kabulün takip numarası gösterildikten sonra detay yüklenemezse **Kaydı getir** ile sorguyu yenile.
 
