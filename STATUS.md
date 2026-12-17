@@ -6,6 +6,19 @@
 - **Görüntüler.** `docs/images` altındaki görüntüler 16 Aralık'ta Windows'ta sentetik verilerle kaydedilen akıştan alındı.
 - **Doğrulama.** Linux bulut kapsayıcısında `dotnet test RepairTwin.slnx -c Release -p:EnableWindowsTargeting=true`: **113 geçti, 56 PostgreSQL testi atlandı**. README'nin yerel önizlemesinde görüntüler ve iki Mermaid şeması açıldı, göreli bağlantılar denetlendi.
 
+## 17 Aralık 2026 · Giriş denemeleri için denetim kaydı ve hız sınırı (ADR-001 3. dilimden; Claude, kullanıcı bilgisayarında)
+
+- **Kapsam.** Yalnızca PostgreSQL API'si. `023_staff_auth_events.sql` her giriş denemesini (`sign_in_succeeded`, `sign_in_rejected`, `account_locked`) ve gerçekten kapanan oturumu (`signed_out`) zaman, şirket, şube, denenen personel kodu ve istemci adresiyle kaydeder. Parola ve anahtar yazılmaz. Kayıt, giriş işlemiyle aynı işlemde yazılır; çıkışta iptal ve kayıt tek ifadedir. İstemci yanıtları değişmedi: bütün retler yine aynı `401`'i alır, ayrım yalnızca kayıttadır. `POST /api/auth/sessions` istemci adresi başına dakikada 20 denemeyle sınırlı; aşılırsa `429` ve `Retry-After`. Sınır yalnızca giriş ucuna uygulanır; açık oturumlar etkilenmez. Sayaçlar süreç içidir. [Oturum işlemleri](src/RepairTwin.Api/PostgreSql/PostgreSqlStaffSessions.cs) · [Uç noktalar](src/RepairTwin.Api/StaffSessionEndpoints.cs) · [ADR-001](docs/security/ADR-001-authentication.md)
+- **Geriye dönük uyumluluk.** WinForms, SQLite akademik profili ve masaüstü istemcisi değişmedi. Mevcut testlerin hiçbirinin beklentisi değiştirilmedi; yedekleme provasının tablo listesine yalnızca yeni tablo eklendi.
+- **Doğrulama (Windows, bu oturumda).** `dotnet build RepairTwin.slnx -c Release`: 0 hata, yalnızca `DX1000`. `obj\codex-pg-regression.ps1` ile geçici, yalnız loopback'te açılan PostgreSQL `18.7` kümesinde **171/171 geçti**; varsayılan profilde **113 geçti, 58 PostgreSQL testi atlandı**. Yeni 2 test: deneme sırasıyla birebir olay listesi (bilinmeyen kullanıcı, 4 ret, kilit, kilitliyken ret, başarı, çıkış; ikinci çıkış kayıt üretmez), adres `127.0.0.1`, kayıtta parola ve anahtar yok; 20 denemeden sonra `429` + `Retry-After`, açık oturum çalışmaya devam eder. [Testler](tests/RepairTwin.Tests/PostgreSqlStaffSessionTests.cs)
+- **Doğrulanmayan / sınırlar.** Vekil sunucu arkasında gerçek adres iletimi ve çok süreçli dağıtım yok; denetim kayıtlarını okuyan bir uç veya ekran yok (3. dilimin yönetim ekranıyla gelecek). Kayıtlar için saklama süresi henüz tanımlanmadı.
+
+## 17 Aralık 2026 · 2. dilim Windows doğrulaması (Claude, kullanıcı bilgisayarında)
+
+- `main` `4495c6f`'ye ilerletildi. Release derleme 0 hata; PostgreSQL `18.7` ile **169/169 geçti**, varsayılan profilde 113 geçti, 56 atlandı.
+- Geçici, yalnız loopback'te çalışan sentetik küme ve boş `repairtwin_e1_` veritabanıyla API `--demo-tokens` olmadan başlatıldı. Konsol çıktısında `Bearer` ve 64 haneli anahtar **yok**; yalnızca personel listesi ve `set-password` yönlendirmesi var. Parolası atanmamış personelle giriş `401` döndü.
+- **Doğrulanmayan.** `set-password` maskeli konsol girişi ve masaüstü giriş/çıkış ekranları tıklanarak sınanmadı: ekran denetimi için istenen erişim onayı kullanıcı bilgisayar başında olmadığı için yanıtsız kaldı. Bu adım kullanıcıyla yapılmalı.
+
 ## 17 Aralık 2026 · Kimlik doğrulama 2. dilim: masaüstünde parolayla giriş (Claude)
 
 - **Kapsam.** Merkezî pilot penceresi (`--central-demo`) artık şirket, şube, personel kimliği ve parolayla oturum açar. `CentralIntakeClient.SignInAsync` parolayı yalnızca giriş isteğinde gönderir ve saklamaz; dönen oturum anahtarı yalnızca bellekte tutulur. **Oturumu kapat** ve pencerenin kapanması oturumu sunucuda da iptal eder (`SignOutAsync`, en fazla 3 sn bekler). Hatalı giriş, kilitli hesap ve yetkisiz şube aynı mesajı alır. Oturum alanında personel ve bitiş saati görünür. [İstemci](src/RepairTwin.ApiClient/CentralIntakeClient.cs) · [Ekran](src/RepairTwin.Desktop/CentralIntakeForm.cs)

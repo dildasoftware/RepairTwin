@@ -13,6 +13,8 @@ namespace RepairTwin.Tests;
 public sealed class PostgreSqlStaffSessionTests
 {
     private const string SessionsPath = "/api/auth/sessions";
+    // ADR-001 3. dilim: istemci adresi başına dakikada izin verilen giriş denemesi.
+    private const int SignInPermitsPerMinute = 20;
 
     [Fact]
     public async Task SqliteProfileDoesNotExposeStaffSignIn()
@@ -148,6 +150,87 @@ public sealed class PostgreSqlStaffSessionTests
         await AssertStatusAsync(HttpStatusCode.Unauthorized, () => member.ReadQueueAsync());
         await Assert.ThrowsAsync<ArgumentException>(() =>
             ServiceIntakeDemo.SetStaffPasswordAsync(database.ConnectionString, "olmayan-personel", NewPassword()));
+    }
+
+    [PostgreSqlFact]
+    public async Task EverySignInAttemptAndSignOutIsAuditedWithoutSecrets()
+    {
+        await using var database = await PostgreSqlTestDatabase.CreateAsync();
+        var (host, _) = await ServiceIntakeDemo.CreateAsync(database.ConnectionString);
+        await using var app = host;
+        await app.StartAsync();
+        using var http = new HttpClient { BaseAddress = new Uri(Assert.Single(app.Urls)) };
+        var password = NewPassword();
+        await ServiceIntakeDemo.SetStaffPasswordAsync(database.ConnectionString, "e1-staff-1-1", password);
+
+        await FailureTitleAsync(http, SignIn(1, 1, "olmayan-personel", password));
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            await FailureTitleAsync(http, SignIn(1, 1, "e1-staff-1-1", password + "x"));
+        }
+
+        await FailureTitleAsync(http, SignIn(1, 1, "e1-staff-1-1", password));
+        await PostgreSqlTestDatabase.ExecuteAsync(database.ConnectionString,
+            "UPDATE repairtwin_e1.staff_credentials SET locked_until = now() - interval '1 second' WHERE staff_id = 'e1-staff-1-1'");
+        var token = await SignInAsync(http, password);
+        using (var signOut = new HttpRequestMessage(HttpMethod.Delete, SessionsPath + "/current"))
+        {
+            signOut.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            Assert.Equal(HttpStatusCode.NoContent, (await http.SendAsync(signOut)).StatusCode);
+        }
+
+        // Aynı anahtarla ikinci çıkış oturum kapatmadığı için yeni kayıt üretmez.
+        using (var again = new HttpRequestMessage(HttpMethod.Delete, SessionsPath + "/current"))
+        {
+            again.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await http.SendAsync(again)).StatusCode);
+        }
+
+        Assert.Equal(
+            "olmayan-personel:sign_in_rejected|e1-staff-1-1:sign_in_rejected|e1-staff-1-1:sign_in_rejected|" +
+            "e1-staff-1-1:sign_in_rejected|e1-staff-1-1:sign_in_rejected|e1-staff-1-1:account_locked|" +
+            "e1-staff-1-1:sign_in_rejected|e1-staff-1-1:sign_in_succeeded|e1-staff-1-1:signed_out",
+            await ScalarAsync<string>(database, """
+                SELECT string_agg(staff_id || ':' || event_kind, '|' ORDER BY event_id) FROM repairtwin_e1.staff_auth_events
+                """));
+        Assert.Equal(0L, await ScalarAsync<long>(database, """
+            SELECT count(*) FROM repairtwin_e1.staff_auth_events
+            WHERE company_id <> 1 OR branch_id <> 1 OR client_address IS DISTINCT FROM inet '127.0.0.1'
+            """));
+        var dump = await ScalarAsync<string>(database,
+            "SELECT string_agg(e::text, '|') FROM repairtwin_e1.staff_auth_events e");
+        Assert.DoesNotContain(password, dump, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, dump, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [PostgreSqlFact]
+    public async Task SignInAttemptsFromOneAddressAreRateLimited()
+    {
+        await using var database = await PostgreSqlTestDatabase.CreateAsync();
+        var (host, _) = await ServiceIntakeDemo.CreateAsync(database.ConnectionString);
+        await using var app = host;
+        await app.StartAsync();
+        var origin = new Uri(Assert.Single(app.Urls));
+        using var http = new HttpClient { BaseAddress = origin };
+        var password = NewPassword();
+        await ServiceIntakeDemo.SetStaffPasswordAsync(database.ConnectionString, "e1-staff-1-1", password);
+        var token = await SignInAsync(http, password);
+
+        // Farklı hesaplara yayılan denemeler hesap kilidine takılmaz; adres sınırı bunları durdurur.
+        for (var attempt = 2; attempt <= SignInPermitsPerMinute; attempt++)
+        {
+            await FailureTitleAsync(http, SignIn(1, 1, $"deneme-{attempt}", password));
+        }
+
+        using var limited = await http.PostAsJsonAsync(SessionsPath, SignIn(1, 1, "e1-staff-1-1", password));
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.True(limited.Headers.RetryAfter?.Delta > TimeSpan.Zero);
+        Assert.Equal((long)SignInPermitsPerMinute, await ScalarAsync<long>(database,
+            "SELECT count(*) FROM repairtwin_e1.staff_auth_events WHERE event_kind IN ('sign_in_succeeded', 'sign_in_rejected')"));
+
+        // Sınır yalnızca girişe uygulanır; açık oturum çalışmaya devam eder.
+        using var desk = new CentralIntakeClient(origin, 1, 1, token);
+        Assert.Empty((await desk.ReadQueueAsync()).Items);
     }
 
     private static async Task<string> SignInAsync(HttpClient http, string password)
