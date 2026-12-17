@@ -13,7 +13,9 @@ internal static class Program
 
         if (args.Contains("--central-demo", StringComparer.OrdinalIgnoreCase))
         {
-            System.Windows.Forms.Application.Run(new CentralIntakeForm());
+            // Varsayılan giriş personel parolasıyladır; eski sentetik anahtar yalnızca açık bayrakla kullanılır (ADR-001).
+            var demoToken = args.Contains("--demo-token", StringComparer.OrdinalIgnoreCase);
+            System.Windows.Forms.Application.Run(new CentralIntakeForm(demoToken));
             return;
         }
 

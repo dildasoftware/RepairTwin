@@ -30,11 +30,11 @@ Bugünkü merkezî pilot yalnızca sentetik demo içindir:
 | Dilim | İçerik | Kabul |
 | --- | --- | --- |
 | 1 · API | `022_staff_credentials.sql`; `POST /api/auth/sessions` (giriş), `DELETE /api/auth/sessions/current` (çıkış); oturum anahtarıyla kimlik doğrulama; kilit; yönetici parola komutu | Olumlu ve olumsuz HTTP testleri; mevcut testlerin hepsi geçer |
-| 2 · Masaüstü | WinForms merkezî pilotta kullanıcı adı ve parola ile giriş; anahtar yalnızca bellekte; çıkışta iptal; demo anahtarlarının konsola yazılmasının varsayılan olarak kapatılması | Windows smoke; anahtar hiçbir çıktıda görünmez |
+| 2 · Masaüstü (17 Aralık 2026'da uygulandı) | WinForms merkezî pilotta kullanıcı adı ve parola ile giriş; anahtar yalnızca bellekte; çıkışta iptal; demo anahtarlarının konsola yazılmasının varsayılan olarak kapatılması | Windows smoke; anahtar hiçbir çıktıda görünmez |
 | 3 · Taşıma ve yönetim | Kestrel üzerinde TLS ve yalnız HTTPS istemci; kullanıcı ve rol yönetim ekranı; parola değiştirme; giriş denemeleri için hız sınırı ve denetim kaydı | Ağdaki ikinci makineden HTTPS ile çalışan pilot |
 
 ## Sonuçlar
 
 - Her kimlik doğrulaması bir PostgreSQL sorgusu ekler. Mevcut yetki denetimleri zaten istek başına sorgu yaptığı için ek yük kabul edilebilir. Gerekirse kısa ömürlü önbellek sonra eklenir.
 - Kilit, saldırganın bir hesabı geçici olarak kilitlemesine izin verir. Bu, parola tahminine karşı bilinçli olarak kabul edilen bir dengedir. 3. dilimde IP tabanlı hız sınırı eklenir.
-- Sentetik demo anahtarları 2. dilimden sonra yalnızca açık bir geliştirme bayrağıyla üretilecek.
+- 2. dilimle birlikte sentetik demo anahtarları konsola yalnızca API `--demo-tokens` bayrağıyla yazılır; masaüstü onları yalnızca `--demo-token` bayrağıyla kabul eder. Varsayılan giriş personel parolasıdır.
