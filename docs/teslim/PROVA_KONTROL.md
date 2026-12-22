@@ -37,7 +37,7 @@ Ekran görüntülerini depo dışında `RepairTwin-prova\` gibi bir klasörde to
 
 ## 2. Merkezî pilot (PostgreSQL API) · ürün yönü, kısa gösterim
 
-Ön koşul: yerel sentetik PostgreSQL ve API çalışıyor (`README.md` → *Kalıcı sentetik PostgreSQL profili*). Personellere `set-password` ile sentetik parola atanır ve masaüstü `--central-demo` ile açılır. Parola atanmadıysa API `--demo-tokens`, masaüstü `--central-demo --demo-token` ile açılır ve anahtarlar API konsolundan alınır. Ekran görüntüsüne parola, anahtar veya konsol çıktısı girmemeli.
+Ön koşul: yerel sentetik PostgreSQL ve API çalışıyor ([Kalıcı sentetik PostgreSQL profili](../MERKEZI_PILOT.md#kalıcı-sentetik-postgresql-profili)). Personellere `set-password` ile sentetik parola atanır ve masaüstü `--central-demo` ile açılır. Parola atanmadıysa API `--demo-tokens`, masaüstü `--central-demo --demo-token` ile açılır ve anahtarlar API konsolundan alınır. Ekran görüntüsüne parola, anahtar veya konsol çıktısı girmemeli.
 
 | # | Yapılacak | Beklenen | Görüntü |
 | --- | --- | --- | --- |
