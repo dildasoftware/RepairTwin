@@ -74,7 +74,7 @@ internal sealed partial class IntakeForm
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 10F);
-        MinimumSize = new Size(1000, 665);
+        MinimumSize = new Size(1150, 735);
         ClientSize = new Size(1200, 735);
 
         var root = Column(Canvas, new Padding(24, 16, 24, 10), 98, -1, 34);
@@ -227,7 +227,7 @@ internal sealed partial class IntakeForm
         targetDateInput.Properties.NullText = "Hedef tarih seçin";
         diagnosisInput.Properties.MaxLength = WorkOrder.DiagnosisLimit;
         diagnosisInput.Properties.NullValuePrompt = "İnceleme bulgusunu ve yapılacak işlemi yazın";
-        var form = Column(Color.White, new Padding(14, 10, 14, 14), 42, 25, 37, 25, 37, 25, 37, 25, 37, 25, -1, 48);
+        var form = Column(Color.White, new Padding(14, 10, 14, 14), 42, 28, 37, 28, 37, 28, 37, 28, 37, 28, -1, 48);
         form.Controls.Add(workOrderNumber, 0, 0);
         form.Controls.Add(Label("Sorumlu teknisyen", 10, Ink, bold: true), 0, 1);
         form.Controls.Add(FieldAndButton(technicianSelect, newTechnicianButton, 110), 0, 2);
