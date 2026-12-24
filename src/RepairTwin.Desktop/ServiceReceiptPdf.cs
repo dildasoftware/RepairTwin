@@ -38,7 +38,7 @@ internal static class ServiceReceiptPdf
             Prepare(graph);
             graph.Font = small;
             graph.DrawString($"RepairTwin AI  |  {receipt.TrackingNumber}", Secondary,
-                new RectangleF(0, 17, graph.ClientPageSize.Width, 20), BorderSide.None);
+                new RectangleF(0, 13, graph.ClientPageSize.Width, Math.Max(24, LineHeight(graph, small))), BorderSide.None);
         };
         link.CreateMarginalFooterArea += (_, args) =>
         {
@@ -46,7 +46,7 @@ internal static class ServiceReceiptPdf
             Prepare(graph);
             graph.Font = small;
             graph.DrawPageInfo(PageInfo.NumberOfTotal, "Sayfa {0}/{1}", Secondary,
-                new RectangleF(0, 9, graph.ClientPageSize.Width, 20), BorderSide.None);
+                new RectangleF(0, 9, graph.ClientPageSize.Width, Math.Max(24, LineHeight(graph, small))), BorderSide.None);
         };
         link.CreateDetailArea += (_, args) => DrawReceipt(args.Graph, receipt);
         link.CreateDocument();
@@ -134,10 +134,18 @@ internal static class ServiceReceiptPdf
         void DrawLine(string text, DXFont font, Color color, float height)
         {
             graph.Font = font;
+            height = Math.Max(height, LineHeight(graph, font));
             graph.DrawString(text, color, new RectangleF(0, top, width, height), BorderSide.None);
             top += height;
         }
     }
+
+    /// <summary>
+    /// Satır yüksekliği yazı tipinin gerçek ölçüsünden alınır; Windows ekran ölçeği (%125, %150) yazıyı büyüttüğünde
+    /// sabit yükseklik g, ş, ç, y gibi harflerin altını keserdi. Ölçü, çizimle aynı grafik ortamında yapılır.
+    /// </summary>
+    private static float LineHeight(BrickGraphics graph, DXFont font) =>
+        MathF.Ceiling(graph.MeasureString("ÇĞİŞÜ gğyşçp", font).Height) + 4;
 
     private static void Prepare(BrickGraphics graph)
     {
