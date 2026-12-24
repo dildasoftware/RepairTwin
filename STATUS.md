@@ -1,5 +1,12 @@
 # RepairTwin AI — Güncel durum
 
+## 24 Aralık 2026 · Takip bağlantısından teklif onayı (T2, 2. dilim)
+
+- Müşteri takip sayfasında güncel teklif sürümünün kalemlerini ve toplamını görür; **onaylıyorum** veya **reddediyorum** düğmesiyle karar verir. JSON istemciler için `GET /t/{anahtar}/quote` ve `POST /t/{anahtar}/quote/{sürüm}/decision`.
+- Karar yalnız en güncel, kararı verilmemiş ve kapanmamış teklif sürümüne işlenir; eski sürüm `409` alır. Aynı kararın tekrarı ikinci kayıt oluşturmaz, farklı karar reddedilir. Karar `service_quote_decisions` tablosuna kanal 4 (takip bağlantısı), personelsiz ve bağlantı kimliğiyle yazılır (`026_online_quote_approval.sql`); personel bu kanalı seçemez.
+- Karar ucu IP başına dakikada 10 istekle sınırlıdır. Sayfada personel, müşteri, arıza ve not bilgisi gösterilmez; CSP `form-action 'self'`, çerçeveleme yasak.
+- Testler: PostgreSQL ile 194/194.
+
 ## 24 Aralık 2026 · Yerel akış denemesinde bulunan üç hatanın düzeltilmesi
 
 - Kurulu programda sentetik veriyle kabulden teslime akış denendi; çalışıyor. Üç hata bulundu ve düzeltildi:
@@ -251,7 +258,7 @@ Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yen
 
 ## Sıradaki görev — bilgisayardaki klasörü yeni geçmişe geçirme ve Windows'ta HTTPS denemesi
 
-Kullanıcı bilgisayarındaki proje klasörünü yeni `main` geçmişine geçir (yerel satır sonu farklarına dokunmadan). Ardından Windows'ta `set-password`, `--central-demo` girişi, hatalı parola, çıkışta iptal ve kendinden imzalı sertifikayla `https://` bağlantısını bir kez dene. Ticari yol haritasında sıradaki: kurulum paketi (yalnız kullanıcı bilgisayarında; DevExpress deneme dosyaları paylaşılmaz). T2 takip bağlantısı sonrası: SMS/WhatsApp ile bağlantı gönderme.
+Kullanıcı bilgisayarındaki proje klasörünü yeni `main` geçmişine geçir (yerel satır sonu farklarına dokunmadan). Ardından Windows'ta `set-password`, `--central-demo` girişi, hatalı parola, çıkışta iptal ve kendinden imzalı sertifikayla `https://` bağlantısını bir kez dene. Ticari yol haritasında sıradaki: kurulum paketi (yalnız kullanıcı bilgisayarında; DevExpress deneme dosyaları paylaşılmaz). T2 sonrası: SMS/WhatsApp ile bağlantı gönderme (İYS ayrımıyla), fotoğraf ve imza.
 
 ## Açık teslim ve paylaşım engelleri
 

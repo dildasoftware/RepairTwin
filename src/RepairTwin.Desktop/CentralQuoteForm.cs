@@ -329,7 +329,8 @@ internal sealed class CentralQuoteForm : XtraForm
         }
 
         var outcome = decision.Approved ? "Onaylandı" : "Reddedildi";
-        return $"{outcome}  ·  {ChannelText(decision.Channel)}  ·  {decision.RecordedBy}  ·  {decision.RecordedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm", Turkish)}";
+        var recorder = decision.RecordedBy is { } staff ? $"  ·  {staff}" : "";
+        return $"{outcome}  ·  {ChannelText(decision.Channel)}{recorder}  ·  {decision.RecordedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm", Turkish)}";
     }
 
     private static string ChannelText(CentralQuoteDecisionChannel channel) => channel switch
@@ -337,6 +338,7 @@ internal sealed class CentralQuoteForm : XtraForm
         CentralQuoteDecisionChannel.InPerson => "Yüz yüze",
         CentralQuoteDecisionChannel.Phone => "Telefon",
         CentralQuoteDecisionChannel.Email => "E-posta",
+        CentralQuoteDecisionChannel.OnlineLink => "Müşteri, takip bağlantısı",
         _ => ""
     };
 
