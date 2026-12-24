@@ -21,9 +21,10 @@ public sealed class ServiceWarranty
             throw new InvalidOperationException("Garanti yalnızca teslim edilmiş bir onarıma kaydedilir.");
         }
         var startsOn = DateOnly.FromDateTime(delivered.ChangedAt.LocalDateTime);
-        if (endsOn < startsOn)
+        // Teslimle aynı gün biten garanti anlamsızdır ve çoğunlukla tarih seçilmeden kaydedildiğini gösterir.
+        if (endsOn <= startsOn)
         {
-            throw new ArgumentOutOfRangeException(nameof(endsOn), "Garanti bitişi teslim gününden önce olamaz.");
+            throw new ArgumentOutOfRangeException(nameof(endsOn), "Garanti bitişi teslim gününden sonra olmalıdır.");
         }
         return new ServiceWarranty(deliveredRequest.Id, startsOn, endsOn);
     }

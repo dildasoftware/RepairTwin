@@ -97,6 +97,9 @@ public sealed class ServiceIntakeTests
             await new QualityWorkspace(db, new FixedClock(deliveredAt)).RecordAsync(originalId, TestResults(), null);
             await Intake(db, deliveredAt).DeliverAsync(original.TrackingNumber);
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => histories.IssueWarrantyAsync(originalId, lastDay.AddDays(-3)));
+            // Teslim günüyle aynı gün biten garanti reddedilir.
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => histories.IssueWarrantyAsync(originalId,
+                DateOnly.FromDateTime(deliveredAt.LocalDateTime)));
             await histories.IssueWarrantyAsync(originalId, lastDay);
             await Assert.ThrowsAsync<InvalidOperationException>(() => histories.IssueWarrantyAsync(originalId, lastDay));
 
