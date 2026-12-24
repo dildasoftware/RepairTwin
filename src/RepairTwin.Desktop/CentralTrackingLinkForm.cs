@@ -20,7 +20,7 @@ internal sealed class CentralTrackingLinkForm : XtraForm
         this.trackingNumber = trackingNumber;
         Text = $"{trackingNumber} · Müşteri takip bağlantısı";
         ClientSize = new Size(640, 220);
-        MinimumSize = new Size(560, 220);
+        MinimumSize = new Size(600, 280);
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
         MinimizeBox = false;
