@@ -22,13 +22,14 @@ internal sealed class CentralStaffForm : XtraForm
     private readonly SimpleButton resetPassword = new() { Text = "Parolayı sıfırla", Dock = DockStyle.Fill };
     private readonly SimpleButton addStaff = new() { Text = "Yeni personel ekle", Dock = DockStyle.Fill };
     private IReadOnlyList<CentralStaffMember> members = [];
+    private bool canManage;
 
     public CentralStaffForm(CentralIntakeClient client)
     {
         this.client = client;
         Text = "Şube personeli ve yetkiler";
-        ClientSize = new Size(820, 520);
-        MinimumSize = new Size(760, 480);
+        ClientSize = new Size(940, 540);
+        MinimumSize = new Size(860, 500);
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
         MinimizeBox = false;
@@ -36,7 +37,12 @@ internal sealed class CentralStaffForm : XtraForm
         staffId.Properties.MaxLength = 64;
         displayName.Properties.MaxLength = 100;
         status.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
-        staffList.SelectedIndexChanged += (_, _) => ShowSelected();
+        staffList.SelectedIndexChanged += (_, _) =>
+        {
+            // Görünen ad kutusu bir önceki işlemden kalıp başka personele yazılmasın.
+            displayName.Text = "";
+            ShowSelected();
+        };
         saveRoles.Click += async (_, _) => await RunAsync(SaveRolesAsync);
         toggleActive.Click += async (_, _) => await RunAsync(ToggleActiveAsync);
         resetPassword.Click += async (_, _) => await RunAsync(ResetPasswordAsync);
@@ -75,8 +81,8 @@ internal sealed class CentralStaffForm : XtraForm
         right.SetColumnSpan(status, 2);
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(16) };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.Controls.Add(new LabelControl { Text = "Bu şubenin personeli" }, 0, 0);
@@ -113,8 +119,9 @@ internal sealed class CentralStaffForm : XtraForm
             flags.Add("parola yok");
         }
 
+        // Uyarılar satır başında durur; uzun rol listesi kesilse bile pasif/kilitli bilgisi görünür.
         var roleText = member.Roles.Count == 0 ? "rol yok" : string.Join(", ", member.Roles.Select(RoleLabel));
-        return member.StaffId + "  ·  " + roleText + (flags.Count == 0 ? "" : "  ·  " + string.Join(", ", flags));
+        return member.StaffId + (flags.Count == 0 ? "" : "  [" + string.Join(", ", flags) + "]") + "  ·  " + roleText;
     }
 
     private CentralStaffMember? Selected => staffList.SelectedIndex is >= 0 and var index && index < members.Count ? members[index] : null;
@@ -122,6 +129,7 @@ internal sealed class CentralStaffForm : XtraForm
     private async Task ReloadAsync(string? select)
     {
         var directory = await client.ReadStaffAsync();
+        canManage = true;
         members = directory.Staff;
         if (roles.Items.Count == 0)
         {
@@ -156,7 +164,8 @@ internal sealed class CentralStaffForm : XtraForm
 
     private void UpdateButtons()
     {
-        var selected = Selected is not null;
+        var selected = canManage && Selected is not null;
+        addStaff.Enabled = canManage;
         saveRoles.Enabled = selected;
         toggleActive.Enabled = selected;
         resetPassword.Enabled = selected;
@@ -173,6 +182,7 @@ internal sealed class CentralStaffForm : XtraForm
         }
 
         await client.SetStaffRolesAsync(member.StaffId, CheckedRoles(), string.IsNullOrWhiteSpace(displayName.Text) ? null : displayName.Text.Trim());
+        displayName.Text = "";
         await ReloadAsync(member.StaffId);
         status.Text = $"{member.StaffId} rolleri kaydedildi.";
     }
@@ -232,6 +242,7 @@ internal sealed class CentralStaffForm : XtraForm
         await client.AddStaffAsync(code, CheckedRoles(), password.Text, string.IsNullOrWhiteSpace(displayName.Text) ? null : displayName.Text.Trim());
         password.Text = "";
         staffId.Text = "";
+        displayName.Text = "";
         await ReloadAsync(code);
         status.Text = $"{code} eklendi. İlk parolayı kişiye güvenli yoldan iletin; kişi girişten sonra kendi parolasını değiştirebilir.";
     }
@@ -256,7 +267,6 @@ internal sealed class CentralStaffForm : XtraForm
         finally
         {
             UseWaitCursor = false;
-            addStaff.Enabled = true;
             UpdateButtons();
         }
     }

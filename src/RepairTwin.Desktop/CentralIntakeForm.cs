@@ -40,8 +40,8 @@ internal sealed class CentralIntakeForm : XtraForm
     private readonly SimpleButton operationsButton = new() { Dock = DockStyle.Fill, Text = "Operasyon" };
     private readonly SimpleButton devicesButton = new() { Dock = DockStyle.Fill, Text = "Cihaz / müşteri" };
     private readonly SimpleButton trackingLinkButton = new() { Dock = DockStyle.Fill, Text = "Takip bağlantısı" };
-    private readonly SimpleButton passwordButton = new() { Width = 130, Height = 26, Text = "Parolamı değiştir" };
-    private readonly SimpleButton staffButton = new() { Width = 110, Height = 26, Text = "Personel" };
+    private readonly SimpleButton passwordButton = new() { Width = 130, Height = 24, Text = "Parolamı değiştir", Margin = new Padding(3, 1, 3, 1) };
+    private readonly SimpleButton staffButton = new() { Width = 110, Height = 24, Text = "Personel", Margin = new Padding(3, 1, 3, 1) };
     private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
     private readonly LabelControl message = Label("");
     private readonly MemoEdit fault = new() { Dock = DockStyle.Fill, AccessibleName = "Arıza açıklaması" };
@@ -61,8 +61,8 @@ internal sealed class CentralIntakeForm : XtraForm
     {
         this.demoToken = demoToken;
         Text = "RepairTwin AI · Merkezî servis pilotu";
-        ClientSize = new Size(960, 620);
-        MinimumSize = new Size(840, 540);
+        ClientSize = new Size(960, 630);
+        MinimumSize = new Size(840, 550);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         secretInput.Properties.UseSystemPasswordChar = true;
@@ -128,7 +128,7 @@ internal sealed class CentralIntakeForm : XtraForm
         {
             Dock = DockStyle.Fill, Padding = new Padding(22, 16, 22, 18), ColumnCount = 1, RowCount = 6
         };
-        foreach (var height in new[] { 36, 122, 67, 32, 42 })
+        foreach (var height in new[] { 36, 132, 67, 32, 42 })
         {
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
         }

@@ -18,8 +18,8 @@ internal sealed class CentralPasswordForm : XtraForm
     {
         this.client = client;
         Text = "Parolamı değiştir";
-        ClientSize = new Size(440, 300);
-        MinimumSize = new Size(400, 300);
+        ClientSize = new Size(440, 310);
+        MinimumSize = new Size(400, 310);
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
         MinimizeBox = false;
@@ -38,7 +38,7 @@ internal sealed class CentralPasswordForm : XtraForm
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
         }
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
         layout.Controls.Add(new LabelControl { Text = "Mevcut parola" }, 0, 0);
         layout.Controls.Add(current, 0, 1);
         layout.Controls.Add(new LabelControl { Text = $"Yeni parola (en az {MinimumLength} karakter)" }, 0, 2);
