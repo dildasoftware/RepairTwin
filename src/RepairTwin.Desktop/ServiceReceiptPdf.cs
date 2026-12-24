@@ -38,7 +38,7 @@ internal static class ServiceReceiptPdf
             Prepare(graph);
             graph.Font = small;
             graph.DrawString($"RepairTwin AI  |  {receipt.TrackingNumber}", Secondary,
-                new RectangleF(0, 19, graph.ClientPageSize.Width, 18), BorderSide.None);
+                new RectangleF(0, 13, graph.ClientPageSize.Width, Math.Max(24, LineHeight(graph, small))), BorderSide.None);
         };
         link.CreateMarginalFooterArea += (_, args) =>
         {
@@ -46,13 +46,14 @@ internal static class ServiceReceiptPdf
             Prepare(graph);
             graph.Font = small;
             graph.DrawPageInfo(PageInfo.NumberOfTotal, "Sayfa {0}/{1}", Secondary,
-                new RectangleF(0, 9, graph.ClientPageSize.Width, 18), BorderSide.None);
+                new RectangleF(0, 9, graph.ClientPageSize.Width, Math.Max(24, LineHeight(graph, small))), BorderSide.None);
         };
         link.CreateDetailArea += (_, args) => DrawReceipt(args.Graph, receipt);
         link.CreateDocument();
         link.ExportToPdf(destination);
     }
 
+    // Satır yükseklikleri Segoe UI'nin satır aralığından (yaklaşık 1,33 em) küçük olursa ş, ç, g, y gibi harflerin alt kısmı kesilir.
     private static void DrawReceipt(BrickGraphics graph, ServiceReceipt receipt)
     {
         Prepare(graph);
@@ -63,8 +64,8 @@ internal static class ServiceReceiptPdf
         var width = graph.ClientPageSize.Width;
         var top = 0f;
 
-        DrawLine(receipt.Delivery is null ? "Servis kabul fişi" : "Servis teslim fişi", title, Accent, 34);
-        DrawLine($"Takip numarası: {receipt.TrackingNumber}", heading, Accent, 24);
+        DrawLine(receipt.Delivery is null ? "Servis kabul fişi" : "Servis teslim fişi", title, Accent, 40);
+        DrawLine($"Takip numarası: {receipt.TrackingNumber}", heading, Accent, 27);
         top += 9;
 
         Section("Müşteri ve cihaz");
@@ -106,7 +107,7 @@ internal static class ServiceReceiptPdf
         void Section(string caption)
         {
             top += 7;
-            DrawLine(caption, heading, Accent, 22);
+            DrawLine(caption, heading, Accent, 25);
             top += 2;
         }
 
@@ -115,16 +116,16 @@ internal static class ServiceReceiptPdf
             graph.Font = body;
             using var lines = WrapLines(string.IsNullOrWhiteSpace(value) ? Unrecorded : value, graph, width - 8).GetEnumerator();
             graph.BeginUnionRect();
-            DrawLine(caption, label, Secondary, 17);
+            DrawLine(caption, label, Secondary, 20);
             graph.Font = body;
             if (lines.MoveNext())
             {
-                DrawLine(lines.Current, body, TextColor, 19);
+                DrawLine(lines.Current, body, TextColor, 20);
             }
             graph.EndUnionRect();
             while (lines.MoveNext())
             {
-                DrawLine(lines.Current, body, TextColor, 19);
+                DrawLine(lines.Current, body, TextColor, 20);
             }
 
             top += 5;
@@ -133,10 +134,18 @@ internal static class ServiceReceiptPdf
         void DrawLine(string text, DXFont font, Color color, float height)
         {
             graph.Font = font;
+            height = Math.Max(height, LineHeight(graph, font));
             graph.DrawString(text, color, new RectangleF(0, top, width, height), BorderSide.None);
             top += height;
         }
     }
+
+    /// <summary>
+    /// Satır yüksekliği yazı tipinin gerçek ölçüsünden alınır; Windows ekran ölçeği (%125, %150) yazıyı büyüttüğünde
+    /// sabit yükseklik g, ş, ç, y gibi harflerin altını keserdi. Ölçü, çizimle aynı grafik ortamında yapılır.
+    /// </summary>
+    private static float LineHeight(BrickGraphics graph, DXFont font) =>
+        MathF.Ceiling(graph.MeasureString("ÇĞİŞÜ gğyşçp", font).Height) + 1;
 
     private static void Prepare(BrickGraphics graph)
     {

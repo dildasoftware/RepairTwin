@@ -74,11 +74,12 @@ internal sealed partial class IntakeForm
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 10F);
-        MinimumSize = new Size(1000, 665);
+        MinimumSize = new Size(1150, 735);
         ClientSize = new Size(1200, 735);
+        Load += (_, _) => FitToScreen();
 
-        var root = Column(Canvas, new Padding(24, 16, 24, 10), 82, -1, 34);
-        var heading = Column(Canvas, Padding.Empty, 23, 53);
+        var root = Column(Canvas, new Padding(24, 16, 24, 10), 98, -1, 34);
+        var heading = Column(Canvas, Padding.Empty, 26, 60);
         heading.Controls.Add(Label("RepairTwin AI", 10, Accent, bold: true), 0, 0);
         heading.Controls.Add(Label("Atölye yönetimi", 24, Ink, bold: true), 0, 1);
         var header = FieldAndButton(FieldAndButton(heading, inventoryButton, 122), reportButton, 102);
@@ -106,7 +107,7 @@ internal sealed partial class IntakeForm
 
     private TableLayoutPanel BuildRequestList()
     {
-        var card = Column(Color.White, new Padding(16, 12, 16, 16), 34, 78, 43, -1);
+        var card = Column(Color.White, new Padding(16, 12, 16, 16), 40, 78, 43, -1);
         card.Margin = new Padding(0, 0, 10, 0);
         var title = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Margin = Padding.Empty };
         title.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -227,7 +228,7 @@ internal sealed partial class IntakeForm
         targetDateInput.Properties.NullText = "Hedef tarih seçin";
         diagnosisInput.Properties.MaxLength = WorkOrder.DiagnosisLimit;
         diagnosisInput.Properties.NullValuePrompt = "İnceleme bulgusunu ve yapılacak işlemi yazın";
-        var form = Column(Color.White, new Padding(14, 10, 14, 14), 42, 25, 37, 25, 37, 25, 37, 25, 37, 25, -1, 48);
+        var form = Column(Color.White, new Padding(14, 10, 14, 14), 42, 28, 37, 28, 37, 28, 37, 28, 37, 28, -1, 48);
         form.Controls.Add(workOrderNumber, 0, 0);
         form.Controls.Add(Label("Sorumlu teknisyen", 10, Ink, bold: true), 0, 1);
         form.Controls.Add(FieldAndButton(technicianSelect, newTechnicianButton, 110), 0, 2);
@@ -243,9 +244,23 @@ internal sealed partial class IntakeForm
         return form;
     }
 
+    /// <summary>
+    /// Küçük çözünürlüklü ekranda (ör. 1366x768 projeksiyon) en küçük pencere boyutu ekrandan taşmasın;
+    /// pencere çalışma alanına sığmıyorsa ekranı kaplayacak şekilde açılır.
+    /// </summary>
+    private void FitToScreen()
+    {
+        var area = Screen.FromControl(this).WorkingArea;
+        MinimumSize = new Size(Math.Min(MinimumSize.Width, area.Width), Math.Min(MinimumSize.Height, area.Height));
+        if (Width > area.Width || Height > area.Height)
+        {
+            WindowState = FormWindowState.Maximized;
+        }
+    }
+
     private static Control Metric(string title, LabelControl value)
     {
-        var panel = Column(Canvas, new Padding(9, 2, 9, 2), 22, -1);
+        var panel = Column(Canvas, new Padding(9, 2, 9, 2), 26, -1);
         panel.Margin = new Padding(0, 0, 6, 0);
         value.Margin = Padding.Empty;
         value.Appearance.TextOptions.VAlignment = VertAlignment.Top;
