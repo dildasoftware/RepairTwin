@@ -245,7 +245,7 @@ internal sealed partial class IntakeForm
 
     private static Control Metric(string title, LabelControl value)
     {
-        var panel = Column(Canvas, new Padding(9, 2, 9, 2), 22, -1);
+        var panel = Column(Canvas, new Padding(9, 2, 9, 2), 26, -1);
         panel.Margin = new Padding(0, 0, 6, 0);
         value.Margin = Padding.Empty;
         value.Appearance.TextOptions.VAlignment = VertAlignment.Top;
