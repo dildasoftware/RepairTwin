@@ -51,6 +51,7 @@ internal static class PostgreSqlDemo
         await ApplyMigrationAsync(connection, transaction, 22, "022_staff_credentials.sql");
         await ApplyMigrationAsync(connection, transaction, 23, "023_staff_auth_events.sql");
         await ApplyMigrationAsync(connection, transaction, 24, "024_customer_tracking_links.sql");
+        await ApplyMigrationAsync(connection, transaction, 25, "025_staff_administration.sql");
 
         await transaction.CommitAsync();
 

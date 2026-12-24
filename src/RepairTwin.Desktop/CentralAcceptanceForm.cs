@@ -79,7 +79,7 @@ internal sealed class CentralAcceptanceForm : XtraForm
             layout.RowStyles.Add(height < 0 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.Absolute, height));
         }
         layout.RowStyles.Add(recoveryRow);
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
         var scope = new LabelControl
         {
             Text = $"Oturum kapsamı  ·  Şirket {companyId}  ·  Şube {branchId}", Dock = DockStyle.Fill,

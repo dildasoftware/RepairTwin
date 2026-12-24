@@ -10,6 +10,7 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
         UserLookAndFeel.Default.SetSkinStyle("Office 2019 Colorful");
+        DevExpress.XtraEditors.Controls.Localizer.Active = new TurkishEditorsLocalizer();
 
         if (args.Contains("--central-demo", StringComparer.OrdinalIgnoreCase))
         {

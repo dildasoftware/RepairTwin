@@ -1,5 +1,15 @@
 # RepairTwin AI — Güncel durum
 
+## 24 Aralık 2026 · Personel ve rol yönetimi, parola değiştirme (ADR-001 3. dilimin sonu)
+
+- Yeni rol `branch_manager` (`staff.manage`) ve iki sentetik şube yöneticisi (`e3-manager-1-1`, `e3-manager-1-2`), `025_staff_administration.sql`.
+- Şube yöneticisi yalnız kendi şubesinde personeli listeler, ekler (ilk parolayla), rollerini değiştirir, pasifleştirir/etkinleştirir ve parolasını sıfırlar. Kendi yönetici rolünü kaldırma ve kendini pasifleştirme engellenir. Başka şubede de üyeliği olan personelin parolası sıfırlanamaz (bir şubenin yöneticisi başka şubedeki hesabı ele geçiremez). Pasifleşen üyeliğin oturumları hemen kapanır. Her işlem `staff_admin_events` tablosuna yazılır; parola yazılmaz.
+- Personel `POST /api/auth/password` ile kendi parolasını değiştirir. Mevcut parola doğrulanır, yanlış deneme hesap kilidine sayılır ve `staff_auth_events`'e yazılır. Başarıda yalnız o oturum açık kalır.
+- Masaüstü: oturum panelinde **Parolamı değiştir** ve **Personel** düğmeleri. Onay kutularında düğmeler Türkçe (Evet/Hayır). Güvenilmeyen sertifikada ayrı, açık bir uyarı. Kabul penceresindeki kesik düğme kenarı düzeltildi.
+- Takip bağlantısı, bağlantıyı açan personel pasifleşse de şubenin etkin bir üyeliğiyle okunmaya devam eder.
+- `PostgreSqlBackupRestoreTests` seed sayıları yeni rol ve iki yönetici üyeliği için güncellendi (rol 5→6, rol ataması 8→10).
+- Testler: PostgreSQL ile 189/189.
+
 ## 24 Aralık 2026 · Müşteri takip bağlantısı, 1. dilim (T2)
 
 - PostgreSQL profilinde personel, şubesindeki bir servis kaydı için girişsiz takip bağlantısı açabilir (`POST .../service-requests/{takipNo}/tracking-links`) ve kaydın bütün geçerli bağlantılarını iptal edebilir (`DELETE` aynı yol). Yetki, kabul oluşturma yetkisiyle aynıdır ve şubeye bağlıdır.
@@ -225,7 +235,7 @@ Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yen
 
 ## Sıradaki görev — bilgisayardaki klasörü yeni geçmişe geçirme ve Windows'ta HTTPS denemesi
 
-Kullanıcı bilgisayarındaki proje klasörünü yeni `main` geçmişine geçir (yerel satır sonu farklarına dokunmadan). Ardından Windows'ta `set-password`, `--central-demo` girişi, hatalı parola, çıkışta iptal ve kendinden imzalı sertifikayla `https://` bağlantısını bir kez dene. Ticari yol haritasında 3. dilimin kalanı: kullanıcı/rol yönetim ekranı ve parola değiştirme. T2 takip bağlantısı sonrası: SMS/WhatsApp ile bağlantı gönderme.
+Kullanıcı bilgisayarındaki proje klasörünü yeni `main` geçmişine geçir (yerel satır sonu farklarına dokunmadan). Ardından Windows'ta `set-password`, `--central-demo` girişi, hatalı parola, çıkışta iptal ve kendinden imzalı sertifikayla `https://` bağlantısını bir kez dene. Ticari yol haritasında sıradaki: kurulum paketi (yalnız kullanıcı bilgisayarında; DevExpress deneme dosyaları paylaşılmaz). T2 takip bağlantısı sonrası: SMS/WhatsApp ile bağlantı gönderme.
 
 ## Açık teslim ve paylaşım engelleri
 

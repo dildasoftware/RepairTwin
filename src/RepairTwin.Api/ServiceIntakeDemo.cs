@@ -54,6 +54,8 @@ public static class ServiceIntakeDemo
         {
             authorization.AddPolicy(DemoBranchAccess.CreateIntake, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.CreateIntake)));
+            authorization.AddPolicy(StaffAdministrationEndpoints.ManageStaff, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, StaffAdministrationEndpoints.ManageStaff)));
             authorization.AddPolicy(DemoBranchAccess.StartInspection, policy => policy.RequireAuthenticatedUser()
                 .RequireAssertion(context => DemoBranchAccess.MatchesRouteAsync(context, DemoBranchAccess.StartInspection)));
             authorization.AddPolicy(DemoBranchAccess.CompleteRepair, policy => policy.RequireAuthenticatedUser()
@@ -115,6 +117,7 @@ public static class ServiceIntakeDemo
             builder.Services.AddScoped<PostgreSqlDeviceDirectory>();
             builder.Services.AddScoped<PostgreSqlStaffSessions>();
             builder.Services.AddScoped<PostgreSqlTrackingLinks>();
+            builder.Services.AddScoped<PostgreSqlStaffAdministration>();
             StaffSessionEndpoints.AddSignInRateLimit(builder.Services);
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
@@ -149,6 +152,7 @@ public static class ServiceIntakeDemo
             DeviceDirectoryEndpoints.Map(app);
             StaffSessionEndpoints.Map(app);
             TrackingLinkEndpoints.Map(app);
+            StaffAdministrationEndpoints.Map(app);
         }
 
         try

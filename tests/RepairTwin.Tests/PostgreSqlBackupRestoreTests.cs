@@ -24,7 +24,7 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         "service_quality_checks", "service_quality_check_items", "service_request_deliveries", "service_request_reworks",
         "inventory_parts", "warehouse_stock", "work_order_part_allocations", "work_order_part_movements", "service_request_closures",
         "service_quotes", "service_quote_lines", "service_quote_decisions", "customers", "customer_branch_links",
-        "staff_credentials", "staff_sessions", "staff_auth_events", "customer_tracking_links"
+        "staff_credentials", "staff_sessions", "staff_auth_events", "customer_tracking_links", "staff_admin_events"
     ];
 
     [PostgreSqlBackupFact]
@@ -130,8 +130,8 @@ public sealed class PostgreSqlBackupRestoreTests(ITestOutputHelper output)
         Assert.Equal(1, RowCount(expected["service_quote_lines"]));
         Assert.Equal(1, RowCount(expected["service_quote_decisions"]));
         Assert.Equal(2, RowCount(expected["branch_technicians"]));
-        Assert.Equal(5, RowCount(expected["branch_roles"]));
-        Assert.Equal(8, RowCount(expected["staff_membership_roles"]));
+        Assert.Equal(6, RowCount(expected["branch_roles"])); // 025: branch_manager
+        Assert.Equal(10, RowCount(expected["staff_membership_roles"])); // 025: iki sentetik şube yöneticisi
         Assert.Equal(2, RowCount(expected["service_requests"]));
         Assert.Equal(2, RowCount(expected["service_request_acceptance_audit"]));
         Assert.Equal(1, RowCount(expected["service_request_idempotency"]));

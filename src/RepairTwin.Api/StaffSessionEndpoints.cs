@@ -11,7 +11,7 @@ internal static class StaffSessionEndpoints
 {
     public const string Route = "/api/auth/sessions";
     public const int SignInPermitsPerMinute = 20;
-    private const string SignInLimit = "staff-sign-in";
+    internal const string SignInLimit = "staff-sign-in";
 
     /// <summary>
     /// Giriş denemeleri istemci adresi başına dakikada <see cref="SignInPermitsPerMinute"/> ile sınırlanır (ADR-001, 3. dilim).

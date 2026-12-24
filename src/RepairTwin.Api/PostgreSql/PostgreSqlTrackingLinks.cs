@@ -66,7 +66,10 @@ internal sealed class PostgreSqlTrackingLinks(NpgsqlDataSource source, TimeProvi
         return await sql.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    /// <summary>Geçerli bağlantının kaydını bulur; bağlantıyı açan personelin şube yetkisiyle okunur.</summary>
+    /// <summary>
+    /// Geçerli bağlantının kaydını bulur. Kayıt, bağlantıyı açan personelin şube üyeliğiyle okunur; o üyelik sonradan
+    /// pasifleşmişse şubenin etkin bir üyeliği kullanılır, böylece müşterinin bağlantısı personel değişikliğinden etkilenmez.
+    /// </summary>
     public async Task<(DemoIntakeActor Actor, string TrackingNumber)?> ResolveAsync(string token, CancellationToken cancellationToken)
     {
         if (token.Length != TokenLength || !Base64Url.IsValid(token))
@@ -75,9 +78,14 @@ internal sealed class PostgreSqlTrackingLinks(NpgsqlDataSource source, TimeProvi
         }
 
         await using var sql = source.CreateCommand("""
-            SELECT company_id, branch_id, created_by_staff_id, request_id
-            FROM repairtwin_e1.customer_tracking_links
-            WHERE token_sha256 = $1 AND revoked_at IS NULL AND expires_at > $2
+            SELECT l.company_id, l.branch_id, reader.staff_id, l.request_id
+            FROM repairtwin_e1.customer_tracking_links l
+            CROSS JOIN LATERAL (
+                SELECT m.staff_id FROM repairtwin_e1.staff_memberships m
+                WHERE m.company_id = l.company_id AND m.branch_id = l.branch_id AND m.active
+                ORDER BY m.staff_id = l.created_by_staff_id DESC, m.staff_id
+                LIMIT 1) reader
+            WHERE l.token_sha256 = $1 AND l.revoked_at IS NULL AND l.expires_at > $2
             """);
         sql.Parameters.Add(new NpgsqlParameter { Value = Hash(token) });
         sql.Parameters.Add(new NpgsqlParameter { Value = clock.GetUtcNow() });
