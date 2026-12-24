@@ -12,7 +12,7 @@ internal sealed class CentralIntakeForm : XtraForm
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
     private readonly TextEdit originInput = new()
     {
-        Dock = DockStyle.Fill, AccessibleName = "Yerel API adresi", Text = "http://127.0.0.1:"
+        Dock = DockStyle.Fill, AccessibleName = "API adresi", Text = "http://127.0.0.1:"
     };
     private readonly SpinEdit companyInput = ScopeInput("Şirket numarası");
     private readonly SpinEdit branchInput = ScopeInput("Şube numarası");
@@ -112,7 +112,7 @@ internal sealed class CentralIntakeForm : XtraForm
                 await FindAsync();
             }
         };
-        message.Text = demoToken ? "Yerel API adresi ve sentetik demo anahtarıyla başlayın." : "Yerel API adresi, personel kimliği ve parolanızla oturum açın.";
+        message.Text = demoToken ? "API adresi ve sentetik demo anahtarıyla başlayın." : "API adresi, personel kimliği ve parolanızla oturum açın.";
         UpdateActions();
     }
 
@@ -212,7 +212,7 @@ internal sealed class CentralIntakeForm : XtraForm
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.Controls.Add(Label("Yerel API adresi"), 0, 0);
+        layout.Controls.Add(Label("API adresi"), 0, 0);
         layout.Controls.Add(Label("Şirket"), 1, 0);
         layout.Controls.Add(Label("Şube"), 2, 0);
         layout.Controls.Add(Label(demoToken ? "" : "Personel kimliği"), 3, 0);
@@ -248,7 +248,7 @@ internal sealed class CentralIntakeForm : XtraForm
 
         if (!Uri.TryCreate(originInput.Text.Trim(), UriKind.Absolute, out var origin))
         {
-            message.Text = "Adres olarak http://127.0.0.1 ve API’nin bağlantı noktasını girin.";
+            message.Text = "Adres olarak http://127.0.0.1:port ya da ağdaki sunucu için https://sunucu-adı:port girin.";
             originInput.Focus();
             return;
         }
@@ -277,8 +277,8 @@ internal sealed class CentralIntakeForm : XtraForm
         catch (ArgumentException)
         {
             message.Text = demoToken
-                ? "Yerel API adresini, şirket ve şube numarasını ve demo anahtarını kontrol edin."
-                : "Yerel API adresini, şirket ve şube numarasını, personel kimliğini ve parolayı kontrol edin.";
+                ? "API adresini, şirket ve şube numarasını ve demo anahtarını kontrol edin."
+                : "API adresini, şirket ve şube numarasını, personel kimliğini ve parolayı kontrol edin.";
         }
         catch (HttpRequestException error) when (error.StatusCode == HttpStatusCode.NotFound)
         {

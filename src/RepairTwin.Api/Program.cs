@@ -32,7 +32,18 @@ if (args is ["set-password", var staffId])
     return 0;
 }
 
-var (app, logins) = await ServiceIntakeDemo.CreateAsync(postgres);
+ApiListenerOptions? listener;
+try
+{
+    listener = ApiListenerOptions.FromEnvironment(Environment.GetEnvironmentVariable);
+}
+catch (Exception error) when (error is InvalidOperationException or System.Security.Cryptography.CryptographicException or IOException)
+{
+    Console.Error.WriteLine($"Dinleyici yapılandırılamadı: {error.Message}");
+    return 2;
+}
+
+var (app, logins) = await ServiceIntakeDemo.CreateAsync(postgres, listener);
 // Oturum anahtarları gizli bilgidir; konsola ve günlüklere yalnızca açık geliştirme bayrağıyla yazılır (ADR-001, 2. dilim).
 var printDemoTokens = args.Contains("--demo-tokens", StringComparer.OrdinalIgnoreCase);
 foreach (var login in logins)

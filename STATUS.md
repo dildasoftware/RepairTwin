@@ -1,5 +1,12 @@
 # RepairTwin AI — Güncel durum
 
+## 24 Aralık 2026 · Merkezî API için TLS ve giriş denetiminin birleştirilmesi
+
+- **Giriş denetimi ve hız sınırı** (17 Aralık'ta kullanıcı bilgisayarında hazırlanan iş) güncel `main` üzerine taşındı ve PR #6 ile birleştirildi. Geçici PostgreSQL `16.15` ile **171/171** geçti.
+- **TLS.** `REPAIRTWIN_API_LISTEN` ile verilen adres, geri döngü dışındaysa yalnız `REPAIRTWIN_API_CERT` PFX sertifikasıyla, TLS 1.2/1.3 üzerinden açılır; sertifikasız ağ dinleyicisi reddedilir. Varsayılan yerel davranış değişmedi. Masaüstü istemcisi `https://sunucu-adı[:port]` kabul eder; ağ üzerinden düz HTTP ve IP adresli HTTPS reddedilir; sertifika doğrulaması atlanamaz. [Dinleyici](src/RepairTwin.Api/ApiListenerOptions.cs) · [İstemci](src/RepairTwin.ApiClient/CentralIntakeClient.cs) · [Kurulum](docs/MERKEZI_PILOT.md) · [ADR-001](docs/security/ADR-001-authentication.md)
+- **Doğrulama (Linux bulut kapsayıcısı).** Release derleme 0 hata. Geçici PostgreSQL `16.15` ile **183/183 geçti**. Yeni 12 test: HTTPS köken kuralları, sertifikasız ağ dinleyicisinin reddi, ortam değişkeni doğrulaması, kendinden imzalı sertifikayla TLS yanıtı, aynı porta düz HTTP'nin başarısız olması ve uygulama istemcisinin güvenilmeyen sertifikayı reddetmesi.
+- **Doğrulanmayan.** İki ayrı Windows bilgisayar arasında gerçek ağ denemesi ve masaüstü ekranındaki yeni metinler Windows'ta açılmadı. Bilgisayardaki proje klasörü hâlâ eski Git geçmişinde; yeni geçmişe geçirilmeden oradan gönderim yapılmamalı.
+
 ## 22 Aralık 2026 · README yenilendi (Claude)
 
 - **Kapsam.** [README](README.md) tanıtım, ekran görüntüleri, özellikler, kurulum, mimari ve test bölümleriyle yeniden yazıldı. Ekran kullanımı [docs/KULLANIM.md](docs/KULLANIM.md), API ve merkezî pilot ayrıntıları [docs/MERKEZI_PILOT.md](docs/MERKEZI_PILOT.md) dosyasına taşındı. Uygulama kodu değişmedi.
@@ -208,9 +215,9 @@ Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yen
 - DevExpress deneme bildirimi önce 16 Aralık, 10 Aralık’taki açılışta 17 Aralık 2026 tarihini gösterdi. Akademik teslim son günü 16 Aralık. Teslim ortamında geçerli DevExpress anahtarı ve Visual Studio 2026 kurulumu doğrulanacak. [DevExpress lisans kurulumu](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key?v=25.2)
 - Son kontrolde Visual Studio 2022 görüldü. DevExpress anahtarı varsayılan dosya veya ortam değişkenlerinde bulunmadı. `origin` GitHub'daki RepairTwin reposuna eklendi ve ilk aktarım doğrulandı.
 
-## Sıradaki görev — Windows'ta giriş ekranı kontrolü, ardından yazılı rapor
+## Sıradaki görev — bilgisayardaki klasörü yeni geçmişe geçirme ve Windows'ta HTTPS denemesi
 
-Windows'ta PostgreSQL profiliyle `set-password` ve `--central-demo` girişini, hatalı parolayı ve çıkışta iptali bir kez dene. Akademik teslim için föydeki sekiz başlığa göre yazılı raporu hazırla; demo videosu hazır. Ticari yol haritasında sıradaki iş [ADR-001](docs/security/ADR-001-authentication.md) 3. dilimidir (TLS, kullanıcı/rol yönetimi, hız sınırı). Akademik SQLite akışına teslime kadar yeni özellik açma.
+Kullanıcı bilgisayarındaki proje klasörünü yeni `main` geçmişine geçir (yerel satır sonu farklarına dokunmadan). Ardından Windows'ta `set-password`, `--central-demo` girişi, hatalı parola, çıkışta iptal ve kendinden imzalı sertifikayla `https://` bağlantısını bir kez dene. Ticari yol haritasında 3. dilimin kalanı: kullanıcı/rol yönetim ekranı ve parola değiştirme; ardından T2 müşteri takip bağlantısı.
 
 ## Açık teslim ve paylaşım engelleri
 

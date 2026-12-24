@@ -98,9 +98,19 @@ public sealed class CentralIntakeClient : IDisposable
         response.EnsureSuccessStatusCode();
     }
 
+    /// <summary>
+    /// İzin verilen iki köken: aynı makinedeki API için <c>http://127.0.0.1:port</c> ve ağdaki API için
+    /// <c>https://sunucu-adı[:port]</c>. Ağ üzerinden düz HTTP kabul edilmez. HTTPS için sertifika adı doğrulanabilsin diye
+    /// IP değil DNS adı istenir; sertifika işletim sisteminin güven deposuyla doğrulanır, doğrulamayı atlayan bir seçenek yoktur.
+    /// </summary>
     private static string LoopbackOrigin(Uri endpoint)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
+        if (endpoint.IsAbsoluteUri && endpoint.Scheme == Uri.UriSchemeHttps)
+        {
+            return SecureOrigin(endpoint);
+        }
+
         if (!endpoint.IsAbsoluteUri || endpoint.Port is < 1 or > 65535)
         {
             throw new ArgumentException("API adresine 127.0.0.1 ve port numarası girin.", nameof(endpoint));
@@ -114,6 +124,19 @@ public sealed class CentralIntakeClient : IDisposable
         }
 
         return origin;
+    }
+
+    private static string SecureOrigin(Uri endpoint)
+    {
+        if (endpoint.HostNameType != UriHostNameType.Dns || endpoint.UserInfo.Length > 0 || endpoint.AbsolutePath != "/" ||
+            endpoint.Query.Length > 0 || endpoint.Fragment.Length > 0 || endpoint.OriginalString.Contains('#', StringComparison.Ordinal) ||
+            endpoint.OriginalString.Contains('?', StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Ağdaki API adresi https://sunucu-adı:port biçiminde olmalı; IP adresi, yol veya ek bilgi içermemelidir.",
+                nameof(endpoint));
+        }
+
+        return FormattableString.Invariant($"https://{endpoint.IdnHost}:{endpoint.Port}");
     }
 
     private static HttpClient CreateHttp(string origin) =>

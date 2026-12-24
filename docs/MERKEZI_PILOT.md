@@ -48,6 +48,20 @@ dotnet run --project src/RepairTwin.Api
 Remove-Item Env:REPAIRTWIN_E1_POSTGRES
 ```
 
+#### Ağdaki ikinci bilgisayardan HTTPS ile bağlanma
+
+API varsayılan olarak yalnız bu bilgisayarda (`http://127.0.0.1`) açılır. Ağa açmak için PFX biçiminde bir TLS sertifikası gerekir; sertifikasız ağ dinleyicisi başlatılmaz. Sertifikadaki ad, istemcinin gireceği sunucu adıyla aynı olmalıdır.
+
+```powershell
+$env:REPAIRTWIN_API_LISTEN = '0.0.0.0:8443'
+$env:REPAIRTWIN_API_CERT = 'C:\RepairTwin\sertifika\servis.pfx'
+$env:REPAIRTWIN_API_CERT_PASSWORD = Read-Host -MaskInput 'Sertifika parolası'
+dotnet run --project src/RepairTwin.Api
+Remove-Item Env:REPAIRTWIN_API_CERT_PASSWORD
+```
+
+Masaüstünde API adresi olarak `https://sunucu-adı:8443` girilir. Kendinden imzalı pilot sertifikası istemci bilgisayarda "Güvenilen Kök Sertifika Yetkilileri" deposuna eklenmeden bağlantı kurulmaz; uygulamada doğrulamayı atlayan bir seçenek yoktur. Sertifika ve parolası depoya eklenmez.
+
 PostgreSQL profili her yeni kabulü ve denetim kaydını birlikte kaydeder. Şube 1’de önce `e1-staff-1-1` anahtarıyla kabulü oluştur. Sonra aynı şubedeki `e1-auditor-1-1` anahtarıyla denetim kaydını sorgula. Kabul personeli için `intake.create`, denetim personeli için `intake.audit.read` izni gerekir. Rol veya şube yetkisi eksikse ilgili istek `403 Forbidden` döndürür. Önceki şema sürümündeki kabuller korunur. Denetim kaydı, ikinci şema sürümünden itibaren yapılan kabuller için oluşur.
 
 ```powershell

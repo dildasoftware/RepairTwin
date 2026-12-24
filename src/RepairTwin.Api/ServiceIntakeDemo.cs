@@ -13,14 +13,23 @@ namespace RepairTwin.Api;
 
 public static class ServiceIntakeDemo
 {
-    public static async Task<(WebApplication App, IReadOnlyList<DemoBranchLogin> Logins)> CreateAsync(string? postgres = null)
+    public static async Task<(WebApplication App, IReadOnlyList<DemoBranchLogin> Logins)> CreateAsync(string? postgres = null,
+        ApiListenerOptions? listener = null)
     {
+        listener?.Validated();
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.ConfigureKestrel(options =>
         {
             // The demo controls its sole listener, including when host configuration contains other endpoints.
             options.Configure(new ConfigurationManager(), reloadOnChange: false);
-            options.Listen(IPAddress.Loopback, 0);
+            if (listener is null)
+            {
+                options.Listen(IPAddress.Loopback, 0);
+            }
+            else
+            {
+                listener.Apply(options);
+            }
         });
         builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
         builder.Services.AddProblemDetails();
