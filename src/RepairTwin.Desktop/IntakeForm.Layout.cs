@@ -76,6 +76,7 @@ internal sealed partial class IntakeForm
         Font = new Font("Segoe UI", 10F);
         MinimumSize = new Size(1150, 735);
         ClientSize = new Size(1200, 735);
+        Load += (_, _) => FitToScreen();
 
         var root = Column(Canvas, new Padding(24, 16, 24, 10), 98, -1, 34);
         var heading = Column(Canvas, Padding.Empty, 26, 60);
@@ -241,6 +242,20 @@ internal sealed partial class IntakeForm
         form.Controls.Add(diagnosisInput, 0, 10);
         form.Controls.Add(FieldAndButton(FieldAndButton(saveWorkOrderButton, quoteButton, 82), workPartsButton, 84), 0, 11);
         return form;
+    }
+
+    /// <summary>
+    /// Küçük çözünürlüklü ekranda (ör. 1366x768 projeksiyon) en küçük pencere boyutu ekrandan taşmasın;
+    /// pencere çalışma alanına sığmıyorsa ekranı kaplayacak şekilde açılır.
+    /// </summary>
+    private void FitToScreen()
+    {
+        var area = Screen.FromControl(this).WorkingArea;
+        MinimumSize = new Size(Math.Min(MinimumSize.Width, area.Width), Math.Min(MinimumSize.Height, area.Height));
+        if (Width > area.Width || Height > area.Height)
+        {
+            WindowState = FormWindowState.Maximized;
+        }
     }
 
     private static Control Metric(string title, LabelControl value)
