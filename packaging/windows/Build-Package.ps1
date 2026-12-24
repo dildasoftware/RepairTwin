@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     Uygulamayı .NET çalışma zamanıyla birlikte (self-contained, win-x64) yayınlar, kurulum ve kaldırma betiklerini
-    ekler ve depo içindeki git'in yok saydığı obj\kurulum-paketi klasörüne bir zip yazar.
+    ekler ve zip dosyasını varsayılan olarak %LOCALAPPDATA%\RepairTwin-kurulum-paketi klasörüne yazar. Bu klasör
+    OneDrive gibi eşitlenen klasörlerin dışındadır; deneme dosyaları içeren paket buluta kopyalanmaz.
 
     UYARI: Paket DevExpress deneme sürümü dosyalarını içerir. Deneme lisansıyla dağıtım yasaktır; paketi GitHub'a
     koymayın, kimseyle paylaşmayın. Pakette parola, lisans anahtarı veya gerçek müşteri verisi yoktur.
@@ -12,13 +13,17 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Configuration = 'Release'
+    [string]$Configuration = 'Release',
+    [string]$OutputDirectory = (Join-Path $env:LOCALAPPDATA 'RepairTwin-kurulum-paketi')
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $project = Join-Path $repo 'src\RepairTwin.Desktop\RepairTwin.Desktop.csproj'
-$outRoot = Join-Path $repo 'obj\kurulum-paketi'
+$outRoot = [IO.Path]::GetFullPath($OutputDirectory)
+if ($env:OneDrive -and $outRoot.StartsWith([IO.Path]::GetFullPath($env:OneDrive), [StringComparison]::OrdinalIgnoreCase)) {
+    throw "Çıktı klasörü OneDrive içinde ($outRoot). Paket buluta eşitlenmesin diye OneDrive dışında bir klasör seçin."
+}
 $stage = Join-Path $outRoot 'RepairTwin'
 $app = Join-Path $stage 'uygulama'
 
