@@ -5,7 +5,8 @@
 - PostgreSQL profilinde personel, şubesindeki bir servis kaydı için girişsiz takip bağlantısı açabilir (`POST .../service-requests/{takipNo}/tracking-links`) ve kaydın bütün geçerli bağlantılarını iptal edebilir (`DELETE` aynı yol). Yetki, kabul oluşturma yetkisiyle aynıdır ve şubeye bağlıdır.
 - Bağlantı anahtarı 256 bit rastgele değerdir ve yalnız açılışta bir kez gösterilir. Veritabanında yalnız SHA-256 özeti tutulur (`024_customer_tracking_links.sql`). Bağlantı 30 gün geçerlidir.
 - Müşteri `GET /t/{anahtar}` ile yalnız takip numarası, güncel durum, kabul tarihi ve durum geçmişinin tarihlerini görür. Müşteri adı, iletişim, cihaz, arıza, onarım notu, kapanış gerekçesi ve personel bilgisi dönmez. Bilinmeyen, bozuk, süresi dolmuş veya iptal edilmiş bağlantı aynı `404` yanıtını alır. Yanıtlar `no-store`, `no-referrer` ve `noindex` başlıklarıyla döner. Aynı IP adresinden dakikada 30 istekten sonrası `429` alır.
-- Testler: PostgreSQL ile 185/185; varsayılan profilde 125 geçti, 60 PostgreSQL testi atlandı. Masaüstünde bağlantı açma düğmesi ve müşteriye gösterilecek sayfa bu dilimde yok.
+- Testler: PostgreSQL ile 185/185; varsayılan profilde 125 geçti, 60 PostgreSQL testi atlandı. Kullanıcı bilgisayarında (PostgreSQL 18.7) da 185/185.
+- 2. parça: masaüstünde **Merkezî servis kaydı → Takip bağlantısı** penceresi bağlantı oluşturur, panoya kopyalar ve kaydın bütün bağlantılarını iptal eder. Tarayıcı aynı bağlantıyı açınca sade Türkçe sayfa görür (betik ve dış kaynak yok; `Content-Security-Policy: default-src 'none'`). Bağlantı adresi masaüstünün bağlandığı API adresinden üretilir; müşteriye verilecekse API HTTPS ile ve müşterinin erişebileceği adreste çalışmalıdır. PostgreSQL ile 186/186.
 
 ## 24 Aralık 2026 · Merkezî API için TLS ve giriş denetiminin birleştirilmesi
 
@@ -224,7 +225,7 @@ Claude devir dosyası [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) güncel durumla yen
 
 ## Sıradaki görev — bilgisayardaki klasörü yeni geçmişe geçirme ve Windows'ta HTTPS denemesi
 
-Kullanıcı bilgisayarındaki proje klasörünü yeni `main` geçmişine geçir (yerel satır sonu farklarına dokunmadan). Ardından Windows'ta `set-password`, `--central-demo` girişi, hatalı parola, çıkışta iptal ve kendinden imzalı sertifikayla `https://` bağlantısını bir kez dene. Ticari yol haritasında 3. dilimin kalanı: kullanıcı/rol yönetim ekranı ve parola değiştirme. T2 takip bağlantısının sonraki dilimi: masaüstünden bağlantı açma/iptal düğmesi ve müşteriye gösterilecek basit sayfa.
+Kullanıcı bilgisayarındaki proje klasörünü yeni `main` geçmişine geçir (yerel satır sonu farklarına dokunmadan). Ardından Windows'ta `set-password`, `--central-demo` girişi, hatalı parola, çıkışta iptal ve kendinden imzalı sertifikayla `https://` bağlantısını bir kez dene. Ticari yol haritasında 3. dilimin kalanı: kullanıcı/rol yönetim ekranı ve parola değiştirme. T2 takip bağlantısı sonrası: SMS/WhatsApp ile bağlantı gönderme.
 
 ## Açık teslim ve paylaşım engelleri
 

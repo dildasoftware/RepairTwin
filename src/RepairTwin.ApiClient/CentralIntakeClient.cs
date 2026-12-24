@@ -297,6 +297,40 @@ public sealed class CentralIntakeClient : IDisposable
         response.EnsureSuccessStatusCode();
     }
 
+    /// <summary>Kayıt için müşteriye verilecek yeni takip bağlantısı açar. Bağlantı yalnız bu yanıtta görülür.</summary>
+    public async Task<CentralTrackingLink> CreateTrackingLinkAsync(string trackingNumber, CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Post, trackingNumber, "/tracking-links");
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var link = await response.Content.ReadFromJsonAsync<TrackingLinkPayload>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        var path = link?.Path;
+        if (link is null || path is not { Length: 46 } || !path.StartsWith("/t/", StringComparison.Ordinal) ||
+            path.AsSpan(3).ContainsAnyExcept(TrackingTokenCharacters))
+        {
+            throw new InvalidDataException("API geçerli bir takip bağlantısı döndürmedi.");
+        }
+
+        return new CentralTrackingLink(new Uri(http.BaseAddress!, path), link.ExpiresAt);
+    }
+
+    /// <summary>Kaydın bütün geçerli takip bağlantılarını iptal eder ve iptal edilen bağlantı sayısını döner.</summary>
+    public async Task<int> RevokeTrackingLinksAsync(string trackingNumber, CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Delete, trackingNumber, "/tracking-links");
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<TrackingLinkRevocationPayload>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        return result?.Revoked ?? throw new InvalidDataException("API iptal sonucunu döndürmedi.");
+    }
+
+    private static readonly System.Buffers.SearchValues<char> TrackingTokenCharacters =
+        System.Buffers.SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_");
+
+    private sealed record TrackingLinkPayload(string? Path, DateTimeOffset ExpiresAt);
+
+    private sealed record TrackingLinkRevocationPayload(int Revoked);
+
     public async Task<IReadOnlyList<WorkshopTechnician>> ListWorkshopTechniciansAsync(CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, branchPath + "workshop/technicians");

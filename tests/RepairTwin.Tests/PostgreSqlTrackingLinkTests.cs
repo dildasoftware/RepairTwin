@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Npgsql;
 using RepairTwin.Api;
+using RepairTwin.ApiClient;
 using Xunit;
 
 namespace RepairTwin.Tests;
@@ -131,6 +132,47 @@ public sealed class PostgreSqlTrackingLinkTests
         using var limited = await anonymous.GetAsync("/t/" + new string('B', 43));
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.True(limited.Headers.RetryAfter is not null);
+    }
+
+    [PostgreSqlFact]
+    public async Task DesktopClientIssuesLinkAndCustomerSeesPlainTurkishPage()
+    {
+        await using var database = await PostgreSqlTestDatabase.CreateAsync();
+        var (app, logins) = await ServiceIntakeDemo.CreateAsync(database.ConnectionString);
+        await using var server = app;
+        await server.StartAsync();
+        var endpoint = new Uri(Assert.Single(server.Urls));
+        var staff = logins.Single(login => login.StaffId == "e1-staff-1-1");
+        var trackingNumber = await AcceptAsync(endpoint, staff);
+        using var client = new CentralIntakeClient(endpoint, staff.CompanyId, staff.BranchId, staff.Token);
+
+        var link = await client.CreateTrackingLinkAsync(trackingNumber);
+        Assert.Equal(endpoint.GetLeftPart(UriPartial.Authority), link.Address.GetLeftPart(UriPartial.Authority));
+        Assert.Matches("^/t/[A-Za-z0-9_-]{43}$", link.Address.AbsolutePath);
+
+        using var browser = new HttpClient();
+        browser.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml");
+        using (var page = await browser.GetAsync(link.Address))
+        {
+            Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+            Assert.Equal("text/html", page.Content.Headers.ContentType?.MediaType);
+            var csp = Assert.Single(page.Headers.GetValues("Content-Security-Policy"));
+            Assert.StartsWith("default-src 'none'; style-src 'sha256-", csp);
+            Assert.DoesNotContain("unsafe", csp);
+            var html = await page.Content.ReadAsStringAsync();
+            Assert.Contains(trackingNumber, html);
+            Assert.Contains("Cihazınız teslim alındı", html);
+            Assert.DoesNotContain("<script", html, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Sentetik takip", html);
+            Assert.DoesNotContain("e1-staff", html);
+        }
+
+        Assert.Equal(1, await client.RevokeTrackingLinksAsync(trackingNumber));
+        Assert.Equal(0, await client.RevokeTrackingLinksAsync(trackingNumber));
+        using var revoked = await browser.GetAsync(link.Address);
+        Assert.Equal(HttpStatusCode.NotFound, revoked.StatusCode);
+        Assert.Equal("text/html", revoked.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("Bağlantı geçersiz", await revoked.Content.ReadAsStringAsync());
     }
 
     private static HttpClient Authorized(Uri endpoint, DemoBranchLogin login)
