@@ -77,8 +77,8 @@ internal sealed partial class IntakeForm
         MinimumSize = new Size(1000, 665);
         ClientSize = new Size(1200, 735);
 
-        var root = Column(Canvas, new Padding(24, 16, 24, 10), 82, -1, 34);
-        var heading = Column(Canvas, Padding.Empty, 26, 56);
+        var root = Column(Canvas, new Padding(24, 16, 24, 10), 98, -1, 34);
+        var heading = Column(Canvas, Padding.Empty, 26, 60);
         heading.Controls.Add(Label("RepairTwin AI", 10, Accent, bold: true), 0, 0);
         heading.Controls.Add(Label("Atölye yönetimi", 24, Ink, bold: true), 0, 1);
         var header = FieldAndButton(FieldAndButton(heading, inventoryButton, 122), reportButton, 102);

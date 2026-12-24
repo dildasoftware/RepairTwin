@@ -145,7 +145,7 @@ internal static class ServiceReceiptPdf
     /// sabit yükseklik g, ş, ç, y gibi harflerin altını keserdi. Ölçü, çizimle aynı grafik ortamında yapılır.
     /// </summary>
     private static float LineHeight(BrickGraphics graph, DXFont font) =>
-        MathF.Ceiling(graph.MeasureString("ÇĞİŞÜ gğyşçp", font).Height) + 4;
+        MathF.Ceiling(graph.MeasureString("ÇĞİŞÜ gğyşçp", font).Height) + 1;
 
     private static void Prepare(BrickGraphics graph)
     {
