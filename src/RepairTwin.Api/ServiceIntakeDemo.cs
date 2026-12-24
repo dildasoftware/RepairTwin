@@ -114,6 +114,7 @@ public static class ServiceIntakeDemo
             builder.Services.AddScoped<PostgreSqlOperationsSummary>();
             builder.Services.AddScoped<PostgreSqlDeviceDirectory>();
             builder.Services.AddScoped<PostgreSqlStaffSessions>();
+            builder.Services.AddScoped<PostgreSqlTrackingLinks>();
             StaffSessionEndpoints.AddSignInRateLimit(builder.Services);
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
@@ -147,6 +148,7 @@ public static class ServiceIntakeDemo
             OperationsSummaryEndpoints.Map(app);
             DeviceDirectoryEndpoints.Map(app);
             StaffSessionEndpoints.Map(app);
+            TrackingLinkEndpoints.Map(app);
         }
 
         try

@@ -31,6 +31,7 @@ internal static class StaffSessionEndpoints
 
             return ValueTask.CompletedTask;
         };
+        TrackingLinkEndpoints.AddPublicRateLimit(options);
         options.AddPolicy(SignInLimit, context => RateLimitPartition.GetFixedWindowLimiter(
             context.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
             _ => new FixedWindowRateLimiterOptions { PermitLimit = SignInPermitsPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
