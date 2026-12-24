@@ -33,5 +33,6 @@
     <EmbeddedResource Include="PostgreSql/021_central_customer_devices.sql" />
     <EmbeddedResource Include="PostgreSql/022_staff_credentials.sql" />
     <EmbeddedResource Include="PostgreSql/023_staff_auth_events.sql" />
+    <EmbeddedResource Include="PostgreSql/024_customer_tracking_links.sql" />
   </ItemGroup>
 </Project>

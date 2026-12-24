@@ -147,3 +147,7 @@ Son kalite kontrolü başarısızsa yetkili operatör **Kalite kontrol → Atöl
 **İş emri → Teklifler** ekranından parça ya da işçilik kalemlerini gir. Müşterinin kararını temas kanalıyla kaydet. **Önceki sürüm** eski tutarı ve kararı açar. Güncel teklif onaylandığında parça kullanımına ve onarım tamamlamaya geçilebilir.
 
 PostgreSQL pilot istemcileri için aynı kapsamlı API yoluna `/idempotent` ekleyerek `POST` kullanılabilir. Bu uç nokta geçerli `Idempotency-Key` gerektirir. Başarılı kabul ve aynı içeriğin tekrarı `201` ile aynı takip numarasını ve normal sorgu yolunu döndürür. SQLite denemesinde ilk kabul yolu kullanılabilir.
+
+#### Müşteri takip bağlantısı (yalnız PostgreSQL profili)
+
+Personel `POST /api/companies/{şirket}/branches/{şube}/service-requests/{takipNo}/tracking-links` ile bağlantı açar. Yanıttaki `path` değeri (`/t/...`) yalnız bu anda gösterilir; sunucu adresiyle birleştirilip müşteriye verilir ve 30 gün geçerlidir. Aynı yola `DELETE` gönderildiğinde kaydın bütün geçerli bağlantıları iptal edilir. Müşteri bağlantıyı açtığında yalnız takip numarasını, durumu ve tarihleri görür. Bağlantıyı internete açmadan önce HTTPS kurulumu zorunludur.
