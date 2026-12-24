@@ -128,7 +128,7 @@ internal sealed class WorkshopReportForm : XtraForm
         catch (Exception error) when (error is ArgumentException or SqliteException or InvalidOperationException)
         {
             message.ForeColor = Color.DarkRed;
-            message.Text = error is ArgumentException ? error.Message : "Rapor hazırlanamadı. Yeniden deneyin.";
+            message.Text = error is ArgumentException ? RepairTwin.Application.UserMessage.From(error) : "Rapor hazırlanamadı. Yeniden deneyin.";
         }
         finally
         {

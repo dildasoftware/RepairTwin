@@ -7,7 +7,8 @@
   2. "Teslim edilen" sayacı iptal ve onarılamayan kayıtları da sayıyordu; artık yalnız teslim edilenleri sayar (`IntakeDashboardCounts`).
   3. PDF fişlerde saat UTC yazılıyordu; artık Türkiye saatiyle yazılır (`TurkeyTime`, "(TSİ)").
 - Açık kalan küçük görünüm sorunları: bazı yazıların alt kenarı kesik, iş listesinde uzun adlar sığmıyor, açılır kutuların adı ekran okuyucuya iletilmiyor.
-- Testler: PostgreSQL ile 191/191.
+- Uyarılarda .NET'in eklediği "(Parameter '…')" teknik eki artık gösterilmiyor.
+- Testler: PostgreSQL ile 192/192.
 
 ## 24 Aralık 2026 · Kişisel kurulum paketi betikleri
 
