@@ -1,0 +1,21 @@
+﻿RepairTwin kişisel kurulum paketi
+=================================
+
+Bu paket yalnız bu bilgisayarda kullanım içindir. DevExpress deneme sürümü dosyaları içerdiği için
+paylaşmayın, internete yüklemeyin. Pakette parola, lisans anahtarı veya gerçek müşteri verisi yoktur.
+
+Kurulum (yönetici izni gerekmez):
+  1. Zip dosyasını bir klasöre çıkarın.
+  2. Klasörde PowerShell açıp şunu çalıştırın:
+       powershell -ExecutionPolicy Bypass -File .\Install.ps1
+     Masaüstü kısayolu da istenirse sonuna  -MasaustuKisayolu  ekleyin.
+  3. Başlat menüsü > RepairTwin.
+
+Uygulama %LOCALAPPDATA%\Programs\RepairTwin klasörüne kurulur.
+Yerel veriler %LOCALAPPDATA%\RepairTwin\repairtwin.sqlite dosyasındadır; yeniden kurulumda korunur.
+
+Merkezî pilot kısayolu API ve PostgreSQL çalışırken kullanılır (docs/MERKEZI_PILOT.md).
+
+Kaldırma:
+  powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\RepairTwin\Uninstall.ps1"
+  Verileri de silmek için sonuna  -VerileriDeSil  ekleyin (ayrıca onay sorar).

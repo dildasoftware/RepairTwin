@@ -1,5 +1,11 @@
 # RepairTwin AI — Güncel durum
 
+## 24 Aralık 2026 · Kişisel kurulum paketi betikleri
+
+- `packaging/windows/Build-Package.ps1`: kaydedilmiş koddan self-contained win-x64 yayını, lisans/gizli dosya denetimi, `obj\kurulum-paketi` altında zip. Ek araç kurulmaz.
+- `Install.ps1` / `Uninstall.ps1`: yalnız geçerli kullanıcı için, yönetici izni ve sistem ayarı olmadan kurma/kaldırma; veriler korunur.
+- Paket yalnız kullanıcı bilgisayarında kalır (DevExpress deneme sürümü, dağıtım yasak; deneme 14 Ocak 2027'de bitiyor). Satış için lisans konusu ayrıca çözülmeli.
+
 ## 24 Aralık 2026 · Personel ve rol yönetimi, parola değiştirme (ADR-001 3. dilimin sonu)
 
 - Yeni rol `branch_manager` (`staff.manage`) ve iki sentetik şube yöneticisi (`e3-manager-1-1`, `e3-manager-1-2`), `025_staff_administration.sql`.
