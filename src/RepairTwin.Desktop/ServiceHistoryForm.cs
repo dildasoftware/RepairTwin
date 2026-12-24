@@ -67,6 +67,8 @@ internal sealed class ServiceHistoryForm : XtraForm
         layout.Controls.Add(warrantyText, 0, 1);
         endsOn.Properties.AllowNullInput = DefaultBoolean.True;
         endsOn.Properties.NullText = "Bitiş günü seçin";
+        // Kutu boş açılır; kullanıcı gün seçmeden garanti kaydedilemez.
+        endsOn.EditValue = null;
         var issueRow = new FlowLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty };
         issueRow.Controls.AddRange([new LabelControl { Text = "Garanti bitişi", Margin = new Padding(0, 8, 7, 0) }, endsOn, issue]);
         layout.Controls.Add(issueRow, 0, 2);
@@ -152,7 +154,7 @@ internal sealed class ServiceHistoryForm : XtraForm
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException)
         {
-            SetMessage(error.Message, isError: true);
+            SetMessage(RepairTwin.Application.UserMessage.From(error), isError: true);
         }
         catch (Exception error) when (error is SqliteException or DbUpdateException)
         {

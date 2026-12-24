@@ -374,11 +374,11 @@ internal sealed partial class IntakeForm : XtraForm
     {
         var requests = await workspace.ListRequestsAsync();
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var openCount = requests.Count(item => !ServiceRequest.IsTerminal(item.Status));
+        var counts = IntakeDashboardCounts.From(requests.Select(item => item.Status));
         var lateCount = requests.Count(item => WorkOrder.IsOverdue(item.Status, item.TargetDate, today));
-        openTotal.Text = openCount.ToString(CultureInfo.InvariantCulture);
+        openTotal.Text = counts.Open.ToString(CultureInfo.InvariantCulture);
         lateTotal.Text = lateCount.ToString(CultureInfo.InvariantCulture);
-        deliveredTotal.Text = (requests.Count - openCount).ToString(CultureInfo.InvariantCulture);
+        deliveredTotal.Text = counts.Delivered.ToString(CultureInfo.InvariantCulture);
 
         var filtered = queueFilter.SelectedIndex switch
         {
@@ -559,7 +559,7 @@ internal sealed partial class IntakeForm : XtraForm
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException)
         {
-            SetMessage(error.Message, isError: true);
+            SetMessage(UserMessage.From(error), isError: true);
         }
         catch (Exception error) when (error is SqliteException or DbUpdateException)
         {

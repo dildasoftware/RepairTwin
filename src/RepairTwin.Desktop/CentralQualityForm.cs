@@ -100,7 +100,7 @@ internal sealed class CentralQualityForm : XtraForm
         }
         catch (ArgumentException error)
         {
-            message.Text = error.Message;
+            message.Text = UserMessage.From(error);
             return;
         }
 

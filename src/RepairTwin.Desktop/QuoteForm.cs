@@ -314,7 +314,7 @@ internal sealed class QuoteForm : XtraForm
         }
         catch (Exception error) when (error is InvalidOperationException or ArgumentException)
         {
-            SetMessage(error.Message, isError: true);
+            SetMessage(RepairTwin.Application.UserMessage.From(error), isError: true);
         }
         catch (DbUpdateConcurrencyException)
         {

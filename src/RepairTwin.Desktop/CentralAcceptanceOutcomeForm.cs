@@ -74,7 +74,7 @@ internal sealed class CentralAcceptanceOutcomeForm : XtraForm
         }
         catch (ArgumentException error)
         {
-            message.Text = error.Message;
+            message.Text = RepairTwin.Application.UserMessage.From(error);
         }
         catch (HttpRequestException error)
         {

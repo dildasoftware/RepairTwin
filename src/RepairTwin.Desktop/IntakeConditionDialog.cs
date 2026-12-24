@@ -68,7 +68,7 @@ internal sealed class IntakeConditionDialog : XtraForm
                 }
                 catch (ArgumentException failure)
                 {
-                    error.Text = failure.Message;
+                    error.Text = RepairTwin.Application.UserMessage.From(failure);
                 }
             };
             AcceptButton = save;

@@ -196,7 +196,7 @@ internal sealed class QualityForm : XtraForm
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException)
         {
-            SetMessage(error.Message, isError: true);
+            SetMessage(RepairTwin.Application.UserMessage.From(error), isError: true);
         }
         catch (Exception error) when (error is SqliteException or DbUpdateException)
         {

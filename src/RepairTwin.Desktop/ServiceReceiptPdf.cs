@@ -189,6 +189,5 @@ internal static class ServiceReceiptPdf
         }
     }
 
-    private static string Timestamp(DateTimeOffset value) =>
-        value.ToUniversalTime().ToString("dd.MM.yyyy HH:mm 'UTC'", CultureInfo.InvariantCulture);
+    private static string Timestamp(DateTimeOffset value) => TurkeyTime.Format(value);
 }

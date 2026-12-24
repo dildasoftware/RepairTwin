@@ -1,5 +1,15 @@
 # RepairTwin AI — Güncel durum
 
+## 24 Aralık 2026 · Yerel akış denemesinde bulunan üç hatanın düzeltilmesi
+
+- Kurulu programda sentetik veriyle kabulden teslime akış denendi; çalışıyor. Üç hata bulundu ve düzeltildi:
+  1. Garanti bitiş kutusu bugünle açılıyordu; değiştirilmeden kaydedilince garanti teslim günü bitiyordu. Kutu artık boş açılır ve alan kuralı teslim günüyle aynı ya da önceki bitişi reddeder.
+  2. "Teslim edilen" sayacı iptal ve onarılamayan kayıtları da sayıyordu; artık yalnız teslim edilenleri sayar (`IntakeDashboardCounts`).
+  3. PDF fişlerde saat UTC yazılıyordu; artık Türkiye saatiyle yazılır (`TurkeyTime`, "(TSİ)").
+- Açık kalan küçük görünüm sorunları: bazı yazıların alt kenarı kesik, iş listesinde uzun adlar sığmıyor, açılır kutuların adı ekran okuyucuya iletilmiyor.
+- Uyarılarda .NET'in eklediği "(Parameter '…')" teknik eki artık gösterilmiyor.
+- Testler: PostgreSQL ile 192/192.
+
 ## 24 Aralık 2026 · Kişisel kurulum paketi betikleri
 
 - `packaging/windows/Build-Package.ps1`: kaydedilmiş koddan self-contained win-x64 yayını, lisans/gizli dosya denetimi, OneDrive dışında `%LOCALAPPDATA%\RepairTwin-kurulum-paketi` altında zip. Bilgisayarda denendi: paket 83,8 MB; kurulum, açılış, kaldırma ve yeniden kurulum geçti, veri korundu. Ek araç kurulmaz.
