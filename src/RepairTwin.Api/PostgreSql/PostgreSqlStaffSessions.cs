@@ -20,6 +20,8 @@ internal sealed class PostgreSqlStaffSessions(NpgsqlDataSource source, TimeProvi
     private const string SignInSucceeded = "sign_in_succeeded";
     private const string SignInRejected = "sign_in_rejected";
     private const string AccountLocked = "account_locked";
+    private const string PasswordChanged = "password_changed";
+    private const string PasswordChangeRejected = "password_change_rejected";
     private const int TokenBytes = 32;
     private static readonly PasswordHasher<string> Hasher = new();
     // Bilinmeyen kullanıcıda da aynı maliyetli doğrulamayı çalıştırmak için sabit bir özet.
@@ -173,6 +175,18 @@ internal sealed class PostgreSqlStaffSessions(NpgsqlDataSource source, TimeProvi
         ValidateNewPassword(password);
         await using var connection = await source.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await WritePasswordAsync(connection, transaction, staffId, password, now, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Parolayı yazar, kilidi açar ve personelin açık oturumlarını kapatır. <paramref name="keepTokenHash"/> verilirse
+    /// yalnız o oturum açık kalır (kişinin kendi parolasını değiştirdiği oturum).
+    /// </summary>
+    internal static async Task WritePasswordAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string staffId,
+        string password, DateTimeOffset now, CancellationToken cancellationToken, byte[]? keepTokenHash = null)
+    {
+        ValidateNewPassword(password);
         await using var upsert = new NpgsqlCommand("""
             INSERT INTO repairtwin_e1.staff_credentials (staff_id, password_hash, changed_at) VALUES ($1, $2, $3)
             ON CONFLICT (staff_id) DO UPDATE SET password_hash = EXCLUDED.password_hash, changed_at = EXCLUDED.changed_at,
@@ -184,12 +198,88 @@ internal sealed class PostgreSqlStaffSessions(NpgsqlDataSource source, TimeProvi
         await upsert.ExecuteNonQueryAsync(cancellationToken);
         // Parola değişince açık oturumlar kapanır.
         await using var revoke = new NpgsqlCommand("""
-            UPDATE repairtwin_e1.staff_sessions SET revoked_at = $2 WHERE staff_id = $1 AND revoked_at IS NULL
+            UPDATE repairtwin_e1.staff_sessions SET revoked_at = $2
+            WHERE staff_id = $1 AND revoked_at IS NULL AND ($3::bytea IS NULL OR token_hash <> $3)
             """, connection, transaction);
         revoke.Parameters.Add(new NpgsqlParameter { Value = staffId });
         revoke.Parameters.Add(new NpgsqlParameter { Value = now });
+        revoke.Parameters.Add(new NpgsqlParameter { Value = (object?)keepTokenHash ?? DBNull.Value, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Bytea });
         await revoke.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Oturumu açık personelin kendi parolasını değiştirmesi. Mevcut parola doğrulanır; yanlış deneme giriş kilidine sayılır.
+    /// Başarıda bu oturum açık kalır, diğer bütün oturumlar kapanır.
+    /// </summary>
+    public async Task<PasswordChangeResult> ChangePasswordAsync(string token, string currentPassword, string newPassword,
+        IPAddress? clientAddress, CancellationToken cancellationToken)
+    {
+        try
+        {
+            ValidateNewPassword(newPassword);
+        }
+        catch (ArgumentException)
+        {
+            return PasswordChangeResult.WeakPassword;
+        }
+
+        if (!IsWellFormed(token) || currentPassword.Length is < 1 or > MaximumPasswordLength)
+        {
+            return PasswordChangeResult.Rejected;
+        }
+
+        var tokenHash = HashToken(token);
+        var now = clock.GetUtcNow();
+        await using var connection = await source.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        await using var find = new NpgsqlCommand("""
+            SELECT s.company_id, s.branch_id, s.staff_id, c.password_hash, c.failed_attempts, c.locked_until
+            FROM repairtwin_e1.staff_sessions s
+            JOIN repairtwin_e1.staff_memberships m USING (company_id, branch_id, staff_id)
+            JOIN repairtwin_e1.staff_credentials c ON c.staff_id = s.staff_id
+            WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > $2 AND m.active
+            FOR UPDATE OF c
+            """, connection, transaction);
+        find.Parameters.Add(new NpgsqlParameter { Value = tokenHash });
+        find.Parameters.Add(new NpgsqlParameter { Value = now });
+        int companyId, branchId, failedAttempts;
+        string staffId, hash;
+        DateTimeOffset? lockedUntil;
+        await using (var row = await find.ExecuteReaderAsync(cancellationToken))
+        {
+            if (!await row.ReadAsync(cancellationToken))
+            {
+                return PasswordChangeResult.Rejected;
+            }
+
+            (companyId, branchId, staffId, hash, failedAttempts) = (row.GetInt32(0), row.GetInt32(1), row.GetString(2), row.GetString(3), row.GetInt32(4));
+            lockedUntil = row.IsDBNull(5) ? null : row.GetFieldValue<DateTimeOffset>(5);
+        }
+
+        if (lockedUntil > now || Hasher.VerifyHashedPassword(staffId, hash, currentPassword) == PasswordVerificationResult.Failed)
+        {
+            if (lockedUntil is null || lockedUntil <= now)
+            {
+                var attempts = failedAttempts + 1;
+                var locks = attempts >= MaximumFailedAttempts;
+                await using var fail = new NpgsqlCommand("""
+                    UPDATE repairtwin_e1.staff_credentials SET failed_attempts = $2, locked_until = $3 WHERE staff_id = $1
+                    """, connection, transaction);
+                fail.Parameters.Add(new NpgsqlParameter { Value = staffId });
+                fail.Parameters.Add(new NpgsqlParameter { Value = locks ? 0 : attempts });
+                fail.Parameters.Add(new NpgsqlParameter { Value = locks ? now + LockoutDuration : DBNull.Value, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.TimestampTz });
+                await fail.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            await RecordAsync(connection, transaction, now, PasswordChangeRejected, companyId, branchId, staffId, clientAddress, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return PasswordChangeResult.Rejected;
+        }
+
+        await WritePasswordAsync(connection, transaction, staffId, newPassword, now, cancellationToken, keepTokenHash: tokenHash);
+        await RecordAsync(connection, transaction, now, PasswordChanged, companyId, branchId, staffId, clientAddress, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        return PasswordChangeResult.Changed;
     }
 
     public static void ValidateNewPassword(string password)
@@ -230,5 +320,12 @@ internal sealed class PostgreSqlStaffSessions(NpgsqlDataSource source, TimeProvi
 }
 
 internal sealed record StaffSession(string Token, DateTimeOffset ExpiresAt);
+
+internal enum PasswordChangeResult
+{
+    Changed,
+    Rejected,
+    WeakPassword
+}
 
 internal sealed record SessionPrincipal(int CompanyId, int BranchId, string StaffId);
