@@ -45,16 +45,27 @@ internal static class TrackingLinkEndpoints
         return Results.Ok(new TrackingLinkRevocation(revoked));
     }
 
-    private static async Task<IResult> ReadAsync(string token, HttpResponse response, PostgreSqlTrackingLinks links,
+    private static async Task<IResult> ReadAsync(string token, HttpRequest request, HttpResponse response, PostgreSqlTrackingLinks links,
         IDemoBranchIntake intake, CancellationToken cancellationToken)
     {
+        var wantsPage = request.GetTypedHeaders().Accept.Any(type => type.MediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase));
         response.Headers.CacheControl = "no-store";
         response.Headers["Referrer-Policy"] = "no-referrer";
         response.Headers["X-Robots-Tag"] = "noindex, nofollow";
         response.Headers.XContentTypeOptions = "nosniff";
+        response.Headers.Vary = "Accept";
         var target = await links.ResolveAsync(token, cancellationToken);
         var details = target is { } found ? await intake.FindAsync(found.Actor, found.TrackingNumber, cancellationToken) : null;
         // Bilinmeyen, süresi dolmuş, iptal edilmiş ve artık okunamayan bağlantı aynı yanıtı alır.
+        if (wantsPage)
+        {
+            response.Headers.ContentSecurityPolicy = TrackingPage.ContentSecurityPolicy;
+            response.Headers["X-Frame-Options"] = "DENY";
+            return details is null
+                ? Results.Content(TrackingPage.NotFound(), "text/html; charset=utf-8", statusCode: StatusCodes.Status404NotFound)
+                : Results.Content(TrackingPage.Render(details), "text/html; charset=utf-8");
+        }
+
         return details is null
             ? Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Takip bağlantısı geçersiz veya süresi dolmuş")
             : Results.Ok(new PublicTrackingView(details.TrackingNumber, details.Status, details.ReceivedAt,

@@ -39,6 +39,7 @@ internal sealed class CentralIntakeForm : XtraForm
     private readonly SimpleButton closeIntakeButton = new() { Dock = DockStyle.Fill, Text = "Kaydı kapat" };
     private readonly SimpleButton operationsButton = new() { Dock = DockStyle.Fill, Text = "Operasyon" };
     private readonly SimpleButton devicesButton = new() { Dock = DockStyle.Fill, Text = "Cihaz / müşteri" };
+    private readonly SimpleButton trackingLinkButton = new() { Dock = DockStyle.Fill, Text = "Takip bağlantısı" };
     private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
     private readonly LabelControl message = Label("");
     private readonly MemoEdit fault = new() { Dock = DockStyle.Fill, AccessibleName = "Arıza açıklaması" };
@@ -95,6 +96,7 @@ internal sealed class CentralIntakeForm : XtraForm
         closeIntakeButton.Click += async (_, _) => await OpenClosureAsync();
         operationsButton.Click += async (_, _) => await OpenOperationsAsync();
         devicesButton.Click += async (_, _) => await OpenDeviceDirectoryAsync();
+        trackingLinkButton.Click += (_, _) => OpenTrackingLink();
         history.SelectedIndexChanged += (_, _) => ShowSelectedRepairNote();
         trackingInput.EditValueChanged += (_, _) =>
         {
@@ -161,8 +163,9 @@ internal sealed class CentralIntakeForm : XtraForm
         lookup.Controls.Add(queueButton, 4, 1);
         lookup.Controls.Add(qualityButton, 5, 1);
         layout.Controls.Add(lookup, 0, 2);
-        var recordActions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 1, Margin = Padding.Empty };
+        var recordActions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 7, RowCount = 1, Margin = Padding.Empty };
         recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
         recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
         recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         recordActions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
@@ -174,6 +177,7 @@ internal sealed class CentralIntakeForm : XtraForm
         recordActions.Controls.Add(stockButton, 3, 0);
         recordActions.Controls.Add(deliverButton, 4, 0);
         recordActions.Controls.Add(closeIntakeButton, 5, 0);
+        recordActions.Controls.Add(trackingLinkButton, 6, 0);
         layout.Controls.Add(recordActions, 0, 3);
         layout.Controls.Add(message, 0, 4);
 
@@ -502,6 +506,15 @@ internal sealed class CentralIntakeForm : XtraForm
         }, "Onarım tamamlandı.");
     }
 
+    private void OpenTrackingLink()
+    {
+        if (client is { } session && pending is null && snapshot is { } record)
+        {
+            using var dialog = new CentralTrackingLinkForm(session, record.TrackingNumber);
+            dialog.ShowDialog(this);
+        }
+    }
+
     private async Task OpenQualityAsync()
     {
         if (client is { } session && pending is null && snapshot is { } record && CanOpenQuality(record))
@@ -672,6 +685,7 @@ internal sealed class CentralIntakeForm : XtraForm
         devicesButton.Enabled = available;
         outcomeButton.Enabled = available;
         workOrderButton.Enabled = available && snapshot?.VersionTag is not null;
+        trackingLinkButton.Enabled = available && snapshot is not null;
         completeRepairButton.Enabled = available && snapshot is { Status: ServiceStatus.UnderInspection or ServiceStatus.Rework, VersionTag: not null };
         qualityButton.Enabled = available && snapshot is { } qualityRecord && CanOpenQuality(qualityRecord);
         deliverButton.Enabled = available && snapshot is { Status: ServiceStatus.Repaired, VersionTag: not null };
