@@ -47,6 +47,9 @@ public sealed class OllamaServiceSummaryTests
         Assert.Contains("RT-000002", prompt);
         Assert.Contains("RT-000001", prompt);
         Assert.Contains("Kablo değişti.", prompt);
+        // Model kayıtları zaman sırasıyla görür: önceki onarım önce, güncel kayıt sonra.
+        Assert.True(prompt.IndexOf("RT-000001", StringComparison.Ordinal) < prompt.IndexOf("RT-000002", StringComparison.Ordinal));
+        Assert.Contains("1. kayıt (önceki onarım, daha eski)", prompt);
         Assert.Contains(new string('a', 240) + "…", prompt);
         Assert.DoesNotContain("DIŞARIDA", prompt);
         Assert.DoesNotContain("Müşteri", prompt);

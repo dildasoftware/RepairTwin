@@ -5,6 +5,8 @@
 - Müşteri takip sayfasında güncel teklif sürümünün kalemlerini ve toplamını görür; **onaylıyorum** veya **reddediyorum** düğmesiyle karar verir. JSON istemciler için `GET /t/{anahtar}/quote` ve `POST /t/{anahtar}/quote/{sürüm}/decision`.
 - Karar yalnız en güncel, kararı verilmemiş ve kapanmamış teklif sürümüne işlenir; eski sürüm `409` alır. Aynı kararın tekrarı ikinci kayıt oluşturmaz, farklı karar reddedilir. Karar `service_quote_decisions` tablosuna kanal 4 (takip bağlantısı), personelsiz ve bağlantı kimliğiyle yazılır (`026_online_quote_approval.sql`); personel bu kanalı seçemez.
 - Karar ucu IP başına dakikada 10 istekle sınırlıdır. Sayfada personel, müşteri, arıza ve not bilgisi gösterilmez; CSP `form-action 'self'`, çerçeveleme yasak.
+- Bilgisayarda ekranda denendi: onay, ret, tekrar gönderim, eski sürüm ve personelle aynı anda karar beklendiği gibi. Takip bağlantısı penceresinin açıklaması teklif kararını da anlatacak şekilde güncellendi.
+- "Tekrarı AI ile incele" kayıtları zaman sırasıyla (önce eski onarım, sonra güncel kayıt) ve açık etiketle verir; model önceden sırayı ters anlatabiliyordu.
 - Testler: PostgreSQL ile 194/194.
 
 ## 24 Aralık 2026 · Yerel akış denemesinde bulunan üç hatanın düzeltilmesi

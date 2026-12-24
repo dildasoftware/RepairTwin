@@ -26,7 +26,7 @@ internal sealed class CentralTrackingLinkForm : XtraForm
         MinimizeBox = false;
         AutoScaleMode = AutoScaleMode.Dpi;
         address.Properties.ReadOnly = true;
-        status.Text = "Müşteri bu bağlantıda yalnız durumu ve tarihleri görür. Bağlantı 30 gün geçerlidir ve yalnız oluşturulduğu anda gösterilir.";
+        status.Text = "Müşteri bu bağlantıda durumu, tarihleri ve karar bekleyen güncel teklifi görür; teklifi buradan onaylayabilir veya reddedebilir. Bağlantı 30 gün geçerlidir ve yalnız oluşturulduğu anda gösterilir.";
         status.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         create.Click += async (_, _) => await RunAsync(CreateAsync);
         revoke.Click += async (_, _) => await RunAsync(RevokeAsync);
