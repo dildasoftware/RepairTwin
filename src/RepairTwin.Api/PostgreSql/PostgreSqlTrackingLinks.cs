@@ -70,7 +70,7 @@ internal sealed class PostgreSqlTrackingLinks(NpgsqlDataSource source, TimeProvi
     /// Geçerli bağlantının kaydını bulur. Kayıt, bağlantıyı açan personelin şube üyeliğiyle okunur; o üyelik sonradan
     /// pasifleşmişse şubenin etkin bir üyeliği kullanılır, böylece müşterinin bağlantısı personel değişikliğinden etkilenmez.
     /// </summary>
-    public async Task<(DemoIntakeActor Actor, string TrackingNumber)?> ResolveAsync(string token, CancellationToken cancellationToken)
+    public async Task<TrackingTarget?> ResolveAsync(string token, CancellationToken cancellationToken)
     {
         if (token.Length != TokenLength || !Base64Url.IsValid(token))
         {
@@ -78,7 +78,7 @@ internal sealed class PostgreSqlTrackingLinks(NpgsqlDataSource source, TimeProvi
         }
 
         await using var sql = source.CreateCommand("""
-            SELECT l.company_id, l.branch_id, reader.staff_id, l.request_id
+            SELECT l.company_id, l.branch_id, reader.staff_id, l.request_id, l.link_id
             FROM repairtwin_e1.customer_tracking_links l
             CROSS JOIN LATERAL (
                 SELECT m.staff_id FROM repairtwin_e1.staff_memberships m
@@ -95,10 +95,15 @@ internal sealed class PostgreSqlTrackingLinks(NpgsqlDataSource source, TimeProvi
             return null;
         }
 
-        return (new DemoIntakeActor(row.GetInt32(0), row.GetInt32(1), row.GetString(2)), ServiceRequest.FormatTrackingNumber(row.GetInt32(3)));
+        return new TrackingTarget(new DemoIntakeActor(row.GetInt32(0), row.GetInt32(1), row.GetString(2)), row.GetInt32(3), row.GetInt64(4));
     }
 
     private static byte[] Hash(string token) => SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(token));
 }
 
 internal sealed record TrackingLinkIssued(string Token, DateTimeOffset ExpiresAt);
+
+internal sealed record TrackingTarget(DemoIntakeActor Reader, int RequestId, long LinkId)
+{
+    public string TrackingNumber => ServiceRequest.FormatTrackingNumber(RequestId);
+}

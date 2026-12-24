@@ -79,7 +79,8 @@ internal static class WorkOrderQuoteEndpoints
         {
             return Results.NotFound();
         }
-        if (!Enum.IsDefined(command.Channel))
+        // Takip bağlantısı kanalı yalnız müşterinin kendi kararında kullanılır; personel bu kanalı iddia edemez.
+        if (!Enum.IsDefined(command.Channel) || command.Channel == CentralQuoteDecisionChannel.OnlineLink)
         {
             return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Geçerli bir müşteri karar kanalı gerekir");
         }

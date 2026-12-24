@@ -7,7 +7,9 @@ public enum CentralQuoteDecisionChannel
 {
     InPerson = 1,
     Phone = 2,
-    Email = 3
+    Email = 3,
+    /// <summary>Müşteri kararı takip bağlantısından kendisi verdi; personel bu kanalı seçemez.</summary>
+    OnlineLink = 4
 }
 
 public sealed record SubmitCentralQuote(int? ExpectedLatestVersion, IReadOnlyList<QuoteLineInput> Lines);
@@ -19,7 +21,7 @@ public sealed record CentralQuoteLine(QuoteLineKind Kind, string Description, in
     public long TotalMinor => Quantity * UnitPriceMinor;
 }
 
-public sealed record CentralQuoteDecision(bool Approved, CentralQuoteDecisionChannel Channel, string? Note, string RecordedBy,
+public sealed record CentralQuoteDecision(bool Approved, CentralQuoteDecisionChannel Channel, string? Note, string? RecordedBy,
     DateTimeOffset RecordedAt);
 
 public sealed record CentralQuote(string TrackingNumber, int Version, string CreatedBy, DateTimeOffset CreatedAt,

@@ -35,5 +35,6 @@
     <EmbeddedResource Include="PostgreSql/023_staff_auth_events.sql" />
     <EmbeddedResource Include="PostgreSql/024_customer_tracking_links.sql" />
     <EmbeddedResource Include="PostgreSql/025_staff_administration.sql" />
+    <EmbeddedResource Include="PostgreSql/026_online_quote_approval.sql" />
   </ItemGroup>
 </Project>
