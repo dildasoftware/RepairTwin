@@ -2,7 +2,7 @@
 
 ## 24 Aralık 2026 · Kişisel kurulum paketi betikleri
 
-- `packaging/windows/Build-Package.ps1`: kaydedilmiş koddan self-contained win-x64 yayını, lisans/gizli dosya denetimi, `obj\kurulum-paketi` altında zip. Ek araç kurulmaz.
+- `packaging/windows/Build-Package.ps1`: kaydedilmiş koddan self-contained win-x64 yayını, lisans/gizli dosya denetimi, OneDrive dışında `%LOCALAPPDATA%\RepairTwin-kurulum-paketi` altında zip. Bilgisayarda denendi: paket 83,8 MB; kurulum, açılış, kaldırma ve yeniden kurulum geçti, veri korundu. Ek araç kurulmaz.
 - `Install.ps1` / `Uninstall.ps1`: yalnız geçerli kullanıcı için, yönetici izni ve sistem ayarı olmadan kurma/kaldırma; veriler korunur.
 - Paket yalnız kullanıcı bilgisayarında kalır (DevExpress deneme sürümü, dağıtım yasak; deneme 14 Ocak 2027'de bitiyor). Satış için lisans konusu ayrıca çözülmeli.
 

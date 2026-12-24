@@ -38,7 +38,7 @@ Ollama çalışırken `gemma3:4b` modelini hazır bulundur. Model yoksa `ollama 
 
 ## Kişisel kurulum paketi (Windows)
 
-Proje klasöründe PowerShell ile `powershell -ExecutionPolicy Bypass -File .\packaging\windows\Build-Package.ps1` çalıştırılır. Betik uygulamayı .NET çalışma zamanıyla birlikte yayınlar ve `obj\kurulum-paketi\RepairTwin-kurulum-<commit>.zip` dosyasını üretir. Zip açılıp içindeki `Install.ps1` çalıştırılınca uygulama yönetici izni gerekmeden `%LOCALAPPDATA%\Programs\RepairTwin` klasörüne kurulur ve Başlat menüsüne kısayol eklenir. Kaldırma için kurulum klasöründeki `Uninstall.ps1` kullanılır; yerel veriler korunur.
+Proje klasöründe PowerShell ile `powershell -ExecutionPolicy Bypass -File .\packaging\windows\Build-Package.ps1` çalıştırılır. Betik uygulamayı .NET çalışma zamanıyla birlikte yayınlar ve `%LOCALAPPDATA%\RepairTwin-kurulum-paketi\RepairTwin-kurulum-<commit>.zip` dosyasını üretir (OneDrive dışında; paket buluta eşitlenmez). Zip açılıp içindeki `Install.ps1` çalıştırılınca uygulama yönetici izni gerekmeden `%LOCALAPPDATA%\Programs\RepairTwin` klasörüne kurulur ve Başlat menüsüne kısayol eklenir. Kaldırma için kurulum klasöründeki `Uninstall.ps1` kullanılır; yerel veriler korunur.
 
 Paket DevExpress deneme sürümü dosyalarını içerir. Deneme lisansıyla dağıtım yasak olduğundan paket yalnız geliştirme bilgisayarında kalır; GitHub'a konmaz ve paylaşılmaz. Pakette parola, lisans anahtarı veya gerçek veri yoktur.
 
