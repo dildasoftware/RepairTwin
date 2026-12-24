@@ -105,6 +105,7 @@ public static class ServiceIntakeDemo
             builder.Services.AddScoped<PostgreSqlOperationsSummary>();
             builder.Services.AddScoped<PostgreSqlDeviceDirectory>();
             builder.Services.AddScoped<PostgreSqlStaffSessions>();
+            StaffSessionEndpoints.AddSignInRateLimit(builder.Services);
             builder.Services.AddScoped<IDemoBranchIntake>(services => services.GetRequiredService<PostgreSqlDemoBranchIntake>());
         }
         else
@@ -119,6 +120,11 @@ public static class ServiceIntakeDemo
         app.UseStatusCodePages();
         app.UseAuthentication();
         app.UseAuthorization();
+        if (usePostgres)
+        {
+            app.UseRateLimiter();
+        }
+
         ServiceIntakeEndpoints.Map(app, usePostgres);
         if (usePostgres)
         {

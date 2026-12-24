@@ -32,5 +32,6 @@
     <EmbeddedResource Include="PostgreSql/020_branch_operations_summary.sql" />
     <EmbeddedResource Include="PostgreSql/021_central_customer_devices.sql" />
     <EmbeddedResource Include="PostgreSql/022_staff_credentials.sql" />
+    <EmbeddedResource Include="PostgreSql/023_staff_auth_events.sql" />
   </ItemGroup>
 </Project>

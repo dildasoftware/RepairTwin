@@ -1,4 +1,5 @@
 using System.Data;
+using System.Net;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
 using Npgsql;
@@ -16,22 +17,34 @@ internal sealed class PostgreSqlStaffSessions(NpgsqlDataSource source, TimeProvi
     public const int MaximumFailedAttempts = 5;
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(8);
+    private const string SignInSucceeded = "sign_in_succeeded";
+    private const string SignInRejected = "sign_in_rejected";
+    private const string AccountLocked = "account_locked";
     private const int TokenBytes = 32;
     private static readonly PasswordHasher<string> Hasher = new();
     // Bilinmeyen kullanıcıda da aynı maliyetli doğrulamayı çalıştırmak için sabit bir özet.
     private static readonly string TimingEqualizer = Hasher.HashPassword(string.Empty, RandomNumberGenerator.GetHexString(32));
 
     public async Task<StaffSession?> SignInAsync(int companyId, int branchId, string staffId, string password,
-        CancellationToken cancellationToken)
+        IPAddress? clientAddress, CancellationToken cancellationToken)
     {
-        if (password.Length is < 1 or > MaximumPasswordLength)
+        await using var connection = await source.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        var now = clock.GetUtcNow();
+        // Her deneme, sonucu ne olursa olsun denetim kaydına yazılır; istemciye ayrım gösterilmez.
+        async Task<StaffSession?> RejectAsync(string kind = SignInRejected)
         {
-            Hasher.VerifyHashedPassword(string.Empty, TimingEqualizer, "x");
+            await RecordAsync(connection, transaction, now, kind, companyId, branchId, staffId, clientAddress, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return null;
         }
 
-        await using var connection = await source.OpenConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        if (password.Length is < 1 or > MaximumPasswordLength)
+        {
+            Hasher.VerifyHashedPassword(string.Empty, TimingEqualizer, "x");
+            return await RejectAsync();
+        }
+
         await using var find = new NpgsqlCommand("""
             SELECT c.password_hash, c.failed_attempts, c.locked_until
             FROM repairtwin_e1.staff_credentials c
@@ -55,18 +68,16 @@ internal sealed class PostgreSqlStaffSessions(NpgsqlDataSource source, TimeProvi
             }
         }
 
-        var now = clock.GetUtcNow();
         if (hash is null)
         {
             Hasher.VerifyHashedPassword(string.Empty, TimingEqualizer, password);
-            return null;
+            return await RejectAsync();
         }
 
         if (lockedUntil > now)
         {
             Hasher.VerifyHashedPassword(string.Empty, TimingEqualizer, password);
-            await transaction.CommitAsync(cancellationToken);
-            return null;
+            return await RejectAsync();
         }
 
         var result = Hasher.VerifyHashedPassword(staffId, hash, password);
@@ -81,8 +92,7 @@ internal sealed class PostgreSqlStaffSessions(NpgsqlDataSource source, TimeProvi
             fail.Parameters.Add(new NpgsqlParameter { Value = locks ? 0 : attempts });
             fail.Parameters.Add(new NpgsqlParameter { Value = locks ? now + LockoutDuration : DBNull.Value, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.TimestampTz });
             await fail.ExecuteNonQueryAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            return null;
+            return await RejectAsync(locks ? AccountLocked : SignInRejected);
         }
 
         await using var reset = new NpgsqlCommand("""
@@ -112,6 +122,7 @@ internal sealed class PostgreSqlStaffSessions(NpgsqlDataSource source, TimeProvi
         open.Parameters.Add(new NpgsqlParameter { Value = now });
         open.Parameters.Add(new NpgsqlParameter { Value = expiresAt });
         await open.ExecuteNonQueryAsync(cancellationToken);
+        await RecordAsync(connection, transaction, now, SignInSucceeded, companyId, branchId, staffId, clientAddress, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new StaffSession(token, expiresAt);
     }
@@ -135,18 +146,24 @@ internal sealed class PostgreSqlStaffSessions(NpgsqlDataSource source, TimeProvi
         return await row.ReadAsync(cancellationToken) ? new SessionPrincipal(row.GetInt32(0), row.GetInt32(1), row.GetString(2)) : null;
     }
 
-    public async Task<bool> RevokeAsync(string token, CancellationToken cancellationToken)
+    public async Task<bool> RevokeAsync(string token, IPAddress? clientAddress, CancellationToken cancellationToken)
     {
         if (!IsWellFormed(token))
         {
             return false;
         }
 
+        // İptal ve çıkış kaydı tek ifadede yazılır; yalnızca gerçekten kapanan oturum kayıt üretir.
         await using var revoke = source.CreateCommand("""
-            UPDATE repairtwin_e1.staff_sessions SET revoked_at = $2 WHERE token_hash = $1 AND revoked_at IS NULL
+            WITH revoked AS (
+                UPDATE repairtwin_e1.staff_sessions SET revoked_at = $2 WHERE token_hash = $1 AND revoked_at IS NULL
+                RETURNING company_id, branch_id, staff_id)
+            INSERT INTO repairtwin_e1.staff_auth_events (occurred_at, event_kind, company_id, branch_id, staff_id, client_address)
+            SELECT $2, 'signed_out', company_id, branch_id, staff_id, $3 FROM revoked
             """);
         revoke.Parameters.Add(new NpgsqlParameter { Value = HashToken(token) });
         revoke.Parameters.Add(new NpgsqlParameter { Value = clock.GetUtcNow() });
+        revoke.Parameters.Add(AddressParameter(clientAddress));
         return await revoke.ExecuteNonQueryAsync(cancellationToken) == 1;
     }
 
@@ -184,6 +201,28 @@ internal sealed class PostgreSqlStaffSessions(NpgsqlDataSource source, TimeProvi
                 FormattableString.Invariant($"Parola {MinimumPasswordLength}–{MaximumPasswordLength} karakter olmalıdır."), nameof(password));
         }
     }
+
+    private static async Task RecordAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset now, string kind,
+        int companyId, int branchId, string staffId, IPAddress? clientAddress, CancellationToken cancellationToken)
+    {
+        await using var record = new NpgsqlCommand("""
+            INSERT INTO repairtwin_e1.staff_auth_events (occurred_at, event_kind, company_id, branch_id, staff_id, client_address)
+            VALUES ($1, $2, $3, $4, $5, $6)
+            """, connection, transaction);
+        record.Parameters.Add(new NpgsqlParameter { Value = now });
+        record.Parameters.Add(new NpgsqlParameter { Value = kind });
+        record.Parameters.Add(new NpgsqlParameter { Value = companyId });
+        record.Parameters.Add(new NpgsqlParameter { Value = branchId });
+        record.Parameters.Add(new NpgsqlParameter { Value = staffId });
+        record.Parameters.Add(AddressParameter(clientAddress));
+        await record.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static NpgsqlParameter AddressParameter(IPAddress? address) => new()
+    {
+        Value = address is null ? DBNull.Value : address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address,
+        NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Inet
+    };
 
     private static bool IsWellFormed(string? token) => token is { Length: TokenBytes * 2 } && token.All(char.IsAsciiHexDigit);
 

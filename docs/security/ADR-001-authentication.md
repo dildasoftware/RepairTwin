@@ -1,6 +1,6 @@
 # ADR-001 · Personel kimlik doğrulaması ve oturumlar
 
-**Durum:** Kabul edildi, 16 Aralık 2026. 1. dilim uygulandı; 2. ve 3. dilim planlı.
+**Durum:** Kabul edildi, 16 Aralık 2026. 1. ve 2. dilim uygulandı (2. dilimin Windows GUI smoke'u bekliyor); 3. dilimin giriş hız sınırı ve denetim kaydı 17 Aralık'ta API'de uygulandı; 3. dilimin kalanı planlı.
 **Kapsam:** Merkezî PostgreSQL API'si ve WinForms merkezî pilot istemcisi. Akademik SQLite masaüstü profili kimlik doğrulama kullanmaz ve bu karardan etkilenmez.
 
 ## Bağlam
@@ -33,8 +33,10 @@ Bugünkü merkezî pilot yalnızca sentetik demo içindir:
 | 2 · Masaüstü (17 Aralık 2026'da uygulandı) | WinForms merkezî pilotta kullanıcı adı ve parola ile giriş; anahtar yalnızca bellekte; çıkışta iptal; demo anahtarlarının konsola yazılmasının varsayılan olarak kapatılması | Windows smoke; anahtar hiçbir çıktıda görünmez |
 | 3 · Taşıma ve yönetim | Kestrel üzerinde TLS ve yalnız HTTPS istemci; kullanıcı ve rol yönetim ekranı; parola değiştirme; giriş denemeleri için hız sınırı ve denetim kaydı | Ağdaki ikinci makineden HTTPS ile çalışan pilot |
 
+**3. dilimden öne alınan parça (17 Aralık 2026).** Giriş denemeleri için hız sınırı ve denetim kaydı API'de uygulandı; masaüstüne ve TLS'ye bağlı olmadığı için 3. dilimin kalanından önce yapıldı. `023_staff_auth_events.sql` her giriş denemesini (`sign_in_succeeded`, `sign_in_rejected`, `account_locked`) ve gerçek çıkışı (`signed_out`) zaman, şirket, şube, denenen personel kodu ve istemci adresiyle yazar; parola ve anahtar yazılmaz. İstemciye dönen yanıt değişmedi: ret nedeni yalnız kayıtta ayrışır. `POST /api/auth/sessions` istemci adresi başına dakikada 20 denemeyle sınırlıdır; aşılırsa `429` ve `Retry-After` döner. Sayaçlar süreç içidir; vekil sunucu arkasında gerçek istemci adresi iletilmeden çalıştırılmamalıdır. TLS, yönetim ekranı ve parola değiştirme 3. dilimde kalır.
+
 ## Sonuçlar
 
 - Her kimlik doğrulaması bir PostgreSQL sorgusu ekler. Mevcut yetki denetimleri zaten istek başına sorgu yaptığı için ek yük kabul edilebilir. Gerekirse kısa ömürlü önbellek sonra eklenir.
-- Kilit, saldırganın bir hesabı geçici olarak kilitlemesine izin verir. Bu, parola tahminine karşı bilinçli olarak kabul edilen bir dengedir. 3. dilimde IP tabanlı hız sınırı eklenir.
+- Kilit, saldırganın bir hesabı geçici olarak kilitlemesine izin verir. Bu, parola tahminine karşı bilinçli olarak kabul edilen bir dengedir. IP tabanlı hız sınırı (17 Aralık) aynı adresten çok hesaba yayılan denemeleri yavaşlatır, ancak dağıtık denemelere karşı kilidin yerini tutmaz.
 - 2. dilimle birlikte sentetik demo anahtarları konsola yalnızca API `--demo-tokens` bayrağıyla yazılır; masaüstü onları yalnızca `--demo-token` bayrağıyla kabul eder. Varsayılan giriş personel parolasıdır.
