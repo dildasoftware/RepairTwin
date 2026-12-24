@@ -1,5 +1,11 @@
 # RepairTwin AI — Güncel durum
 
+## 25 Aralık 2026 · Kesik yazıların düzeltilmesi
+
+- %125 ekran ölçeğinde PDF fişlerde ve ana ekranda g, ğ, y, p, ş, ç harflerinin alt kısmı kesiliyordu. Fiş satır yüksekliği artık yazı tipinin gerçek ölçüsünden hesaplanıyor; ana ekran başlık, sayaç ve iş emri etiket satırları yükseltildi.
+- Ana pencerenin en küçük boyutu 1150x735 oldu (dar boyutta "Durum geçmişi" okunmuyordu); ekran daha küçükse en küçük boyut ekrana göre daraltılır ve pencere ekranı kaplar.
+- Windows'ta %125 ölçekte elle denendi: başlıklar, düğmeler, etiketler ve uzun metinli kabul/teslim fişleri (1'er sayfa) tam. Testler 194/194.
+
 ## 24 Aralık 2026 · Takip bağlantısından teklif onayı (T2, 2. dilim)
 
 - Müşteri takip sayfasında güncel teklif sürümünün kalemlerini ve toplamını görür; **onaylıyorum** veya **reddediyorum** düğmesiyle karar verir. JSON istemciler için `GET /t/{anahtar}/quote` ve `POST /t/{anahtar}/quote/{sürüm}/decision`.
