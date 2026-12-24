@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Npgsql;
 using RepairTwin.Api;
+using RepairTwin.ApiClient;
 using Xunit;
 
 namespace RepairTwin.Tests;
@@ -47,7 +48,7 @@ public sealed class PostgreSqlStaffAdministrationTests
             var json = JsonDocument.Parse(body).RootElement;
             Assert.Contains("branch_manager", json.GetProperty("availableRoles").EnumerateArray().Select(role => role.GetString()));
             var operatorRow = json.GetProperty("staff").EnumerateArray().Single(row => row.GetProperty("staffId").GetString() == "e1-staff-1-1");
-            Assert.Equal(["intake_operator"], operatorRow.GetProperty("roles").EnumerateArray().Select(role => role.GetString()).ToArray());
+            Assert.Equal(["intake_operator"], operatorRow.GetProperty("roles").EnumerateArray().Select(role => role.GetString()!).ToArray());
             Assert.DoesNotContain(json.GetProperty("staff").EnumerateArray(), row => row.GetProperty("staffId").GetString() == "e1-staff-1-2");
         }
 
@@ -150,6 +151,50 @@ public sealed class PostgreSqlStaffAdministrationTests
         // Yalnız yanlış mevcut parola denemesi kaydedilir; demo anahtarının personel oturumu yoktur, kayıt üretmez.
         Assert.Equal(1L, row.GetInt64(1));
         Assert.Equal(0, row.GetInt32(2));
+    }
+
+    [PostgreSqlFact]
+    public async Task DesktopClientManagesStaffAndShowsServerReasonsInTurkish()
+    {
+        await using var database = await PostgreSqlTestDatabase.CreateAsync();
+        var (app, _) = await ServiceIntakeDemo.CreateAsync(database.ConnectionString);
+        await using var server = app;
+        await server.StartAsync();
+        var managerPassword = NewPassword();
+        await ServiceIntakeDemo.SetStaffPasswordAsync(database.ConnectionString, "e3-manager-1-1", managerPassword);
+        var endpoint = new Uri(Assert.Single(server.Urls));
+        using var manager = Assert.IsType<CentralIntakeClient>(
+            await CentralIntakeClient.SignInAsync(endpoint, 1, 1, "e3-manager-1-1", managerPassword));
+
+        var directory = await manager.ReadStaffAsync();
+        Assert.Contains("quality_inspector", directory.AvailableRoles);
+        Assert.Contains(directory.Staff, member => member is { StaffId: "e3-manager-1-1", Active: true, HasPassword: true, Locked: false });
+
+        var initial = NewPassword();
+        await manager.AddStaffAsync("kalite.yeni", ["quality_inspector"], initial, null);
+        var duplicate = await Assert.ThrowsAsync<HttpRequestException>(() => manager.AddStaffAsync("kalite.yeni", [], initial, null));
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Equal("Bu personel kodu zaten kullanılıyor.", duplicate.Message);
+        var self = await Assert.ThrowsAsync<HttpRequestException>(() => manager.SetStaffActiveAsync("e3-manager-1-1", false));
+        Assert.Equal("Kendi üyeliğinizi pasifleştiremezsiniz.", self.Message);
+        await manager.SetStaffRolesAsync("kalite.yeni", ["quality_inspector", "acceptance_auditor"]);
+        await manager.SetStaffActiveAsync("kalite.yeni", false);
+        var row = Assert.Single((await manager.ReadStaffAsync()).Staff, member => member.StaffId == "kalite.yeni");
+        Assert.False(row.Active);
+        Assert.Equal(["acceptance_auditor", "quality_inspector"], row.Roles);
+        await manager.SetStaffActiveAsync("kalite.yeni", true);
+        var reset = NewPassword();
+        await manager.ResetStaffPasswordAsync("kalite.yeni", reset);
+
+        using var newcomer = Assert.IsType<CentralIntakeClient>(await CentralIntakeClient.SignInAsync(endpoint, 1, 1, "kalite.yeni", reset));
+        var wrong = await Assert.ThrowsAsync<HttpRequestException>(() => newcomer.ChangeOwnPasswordAsync("yanlis-" + reset, NewPassword()));
+        Assert.Equal(HttpStatusCode.Forbidden, wrong.StatusCode);
+        var own = NewPassword();
+        await newcomer.ChangeOwnPasswordAsync(reset, own);
+        var denied = await Assert.ThrowsAsync<HttpRequestException>(() => newcomer.ReadStaffAsync());
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Null(await CentralIntakeClient.SignInAsync(endpoint, 1, 1, "kalite.yeni", reset));
+        Assert.NotNull(await CentralIntakeClient.SignInAsync(endpoint, 1, 1, "kalite.yeni", own));
     }
 
     private static string NewPassword() => "Sentetik-" + Guid.NewGuid().ToString("N");

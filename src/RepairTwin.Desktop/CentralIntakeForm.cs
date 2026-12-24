@@ -40,6 +40,8 @@ internal sealed class CentralIntakeForm : XtraForm
     private readonly SimpleButton operationsButton = new() { Dock = DockStyle.Fill, Text = "Operasyon" };
     private readonly SimpleButton devicesButton = new() { Dock = DockStyle.Fill, Text = "Cihaz / müşteri" };
     private readonly SimpleButton trackingLinkButton = new() { Dock = DockStyle.Fill, Text = "Takip bağlantısı" };
+    private readonly SimpleButton passwordButton = new() { Width = 130, Height = 26, Text = "Parolamı değiştir" };
+    private readonly SimpleButton staffButton = new() { Width = 110, Height = 26, Text = "Personel" };
     private readonly LabelControl recordLabel = Label("Henüz kayıt yüklenmedi", bold: true);
     private readonly LabelControl message = Label("");
     private readonly MemoEdit fault = new() { Dock = DockStyle.Fill, AccessibleName = "Arıza açıklaması" };
@@ -97,6 +99,8 @@ internal sealed class CentralIntakeForm : XtraForm
         operationsButton.Click += async (_, _) => await OpenOperationsAsync();
         devicesButton.Click += async (_, _) => await OpenDeviceDirectoryAsync();
         trackingLinkButton.Click += (_, _) => OpenTrackingLink();
+        passwordButton.Click += (_, _) => OpenPasswordChange();
+        staffButton.Click += (_, _) => OpenStaff();
         history.SelectedIndexChanged += (_, _) => ShowSelectedRepairNote();
         trackingInput.EditValueChanged += (_, _) =>
         {
@@ -228,7 +232,14 @@ internal sealed class CentralIntakeForm : XtraForm
         layout.Controls.Add(secretInput, 4, 1);
         layout.Controls.Add(sessionButton, 5, 1);
         layout.Controls.Add(scopeLabel, 0, 2);
-        layout.SetColumnSpan(scopeLabel, 6);
+        layout.SetColumnSpan(scopeLabel, 4);
+        var accountActions = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, Margin = Padding.Empty
+        };
+        accountActions.Controls.AddRange([staffButton, passwordButton]);
+        layout.Controls.Add(accountActions, 4, 2);
+        layout.SetColumnSpan(accountActions, 2);
         group.Controls.Add(layout);
         return group;
     }
@@ -287,6 +298,10 @@ internal sealed class CentralIntakeForm : XtraForm
         catch (HttpRequestException error) when (error.StatusCode == HttpStatusCode.NotFound)
         {
             message.Text = "Bu API parola ile girişi desteklemiyor. PostgreSQL profiliyle başlatılan API’yi kullanın.";
+        }
+        catch (HttpRequestException error) when (error.InnerException is System.Security.Authentication.AuthenticationException)
+        {
+            message.Text = "Sunucunun güvenlik sertifikası doğrulanamadı. Sertifikanın bu bilgisayarda güvenilir olduğunu ve adresin sertifikadaki adla aynı olduğunu kontrol edin.";
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or InvalidDataException or JsonException)
         {
@@ -506,6 +521,27 @@ internal sealed class CentralIntakeForm : XtraForm
         }, "Onarım tamamlandı.");
     }
 
+    private void OpenPasswordChange()
+    {
+        if (client is { SessionExpiresAt: not null } session && pending is null)
+        {
+            using var dialog = new CentralPasswordForm(session);
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                message.Text = "Parolanız değiştirildi. Diğer cihazlardaki oturumlarınız kapatıldı.";
+            }
+        }
+    }
+
+    private void OpenStaff()
+    {
+        if (client is { } session && pending is null)
+        {
+            using var dialog = new CentralStaffForm(session);
+            dialog.ShowDialog(this);
+        }
+    }
+
     private void OpenTrackingLink()
     {
         if (client is { } session && pending is null && snapshot is { } record)
@@ -686,6 +722,9 @@ internal sealed class CentralIntakeForm : XtraForm
         outcomeButton.Enabled = available;
         workOrderButton.Enabled = available && snapshot?.VersionTag is not null;
         trackingLinkButton.Enabled = available && snapshot is not null;
+        passwordButton.Visible = staffButton.Visible = !demoToken;
+        passwordButton.Enabled = available && client?.SessionExpiresAt is not null;
+        staffButton.Enabled = available;
         completeRepairButton.Enabled = available && snapshot is { Status: ServiceStatus.UnderInspection or ServiceStatus.Rework, VersionTag: not null };
         qualityButton.Enabled = available && snapshot is { } qualityRecord && CanOpenQuality(qualityRecord);
         deliverButton.Enabled = available && snapshot is { Status: ServiceStatus.Repaired, VersionTag: not null };

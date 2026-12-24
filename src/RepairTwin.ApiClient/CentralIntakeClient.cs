@@ -297,6 +297,76 @@ public sealed class CentralIntakeClient : IDisposable
         response.EnsureSuccessStatusCode();
     }
 
+    /// <summary>Şube yöneticisi için personel listesi ve atanabilir roller. Parola veya özet dönmez.</summary>
+    public async Task<CentralStaffDirectory> ReadStaffAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, branchPath + "staff");
+        request.Headers.Authorization = authorization;
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        await EnsureSucceededAsync(response, cancellationToken).ConfigureAwait(false);
+        return await response.Content.ReadFromJsonAsync<CentralStaffDirectory>(JsonOptions, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidDataException("Personel listesi alınamadı.");
+    }
+
+    public Task AddStaffAsync(string staffId, IReadOnlyCollection<string> roles, string initialPassword, string? displayName,
+        CancellationToken cancellationToken = default) =>
+        SendStaffAsync(HttpMethod.Post, "staff", new { staffId, roles, password = initialPassword, displayName }, cancellationToken);
+
+    public Task SetStaffRolesAsync(string staffId, IReadOnlyCollection<string> roles, string? displayName = null,
+        CancellationToken cancellationToken = default) =>
+        SendStaffAsync(HttpMethod.Put, StaffPath(staffId) + "/roles", new { roles, displayName }, cancellationToken);
+
+    public Task SetStaffActiveAsync(string staffId, bool active, CancellationToken cancellationToken = default) =>
+        SendStaffAsync(HttpMethod.Put, StaffPath(staffId) + "/active", new { active }, cancellationToken);
+
+    public Task ResetStaffPasswordAsync(string staffId, string newPassword, CancellationToken cancellationToken = default) =>
+        SendStaffAsync(HttpMethod.Post, StaffPath(staffId) + "/password", new { newPassword }, cancellationToken);
+
+    /// <summary>Oturum sahibinin kendi parolasını değiştirir; bu oturum açık kalır, diğer oturumları kapanır.</summary>
+    public async Task ChangeOwnPasswordAsync(string currentPassword, string newPassword, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/password")
+        {
+            Content = JsonContent.Create(new { currentPassword, newPassword }, options: JsonOptions)
+        };
+        request.Headers.Authorization = authorization;
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        await EnsureSucceededAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static string StaffPath(string staffId) => "staff/" + Uri.EscapeDataString(staffId);
+
+    private async Task SendStaffAsync(HttpMethod method, string path, object body, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, branchPath + path) { Content = JsonContent.Create(body, options: JsonOptions) };
+        request.Headers.Authorization = authorization;
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        await EnsureSucceededAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Başarısız yanıtta sunucunun Türkçe sorun başlığını hata metni yapar.</summary>
+    private static async Task EnsureSucceededAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        string? title = null;
+        try
+        {
+            title = (await response.Content.ReadFromJsonAsync<ProblemTitle>(JsonOptions, cancellationToken).ConfigureAwait(false))?.Title;
+        }
+        catch (Exception error) when (error is JsonException or NotSupportedException or InvalidOperationException)
+        {
+        }
+
+        throw new HttpRequestException(string.IsNullOrWhiteSpace(title) ? $"Sunucu isteği reddetti ({(int)response.StatusCode})." : title,
+            null, response.StatusCode);
+    }
+
+    private sealed record ProblemTitle(string? Title);
+
     /// <summary>Kayıt için müşteriye verilecek yeni takip bağlantısı açar. Bağlantı yalnız bu yanıtta görülür.</summary>
     public async Task<CentralTrackingLink> CreateTrackingLinkAsync(string trackingNumber, CancellationToken cancellationToken = default)
     {

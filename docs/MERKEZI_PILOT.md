@@ -151,3 +151,8 @@ PostgreSQL pilot istemcileri için aynı kapsamlı API yoluna `/idempotent` ekle
 #### Müşteri takip bağlantısı (yalnız PostgreSQL profili)
 
 Personel `POST /api/companies/{şirket}/branches/{şube}/service-requests/{takipNo}/tracking-links` ile bağlantı açar. Yanıttaki `path` değeri (`/t/...`) yalnız bu anda gösterilir; sunucu adresiyle birleştirilip müşteriye verilir ve 30 gün geçerlidir. Aynı yola `DELETE` gönderildiğinde kaydın bütün geçerli bağlantıları iptal edilir. Masaüstünde kaydı yükledikten sonra **Takip bağlantısı** düğmesi aynı işi yapar: bağlantıyı oluşturur, panoya kopyalar ve gerektiğinde bütün bağlantıları iptal eder. Müşteri bağlantıyı tarayıcıda açtığında sade bir Türkçe sayfada yalnız takip numarasını, durumu ve tarihleri görür. Bağlantıyı internete açmadan önce HTTPS kurulumu zorunludur.
+
+#### Personel, roller ve parola (yalnız PostgreSQL profili)
+
+Şube yöneticisi (`branch_manager` rolü) masaüstünde **Personel** düğmesiyle şubesinin personelini görür, yeni personel ekler, rolleri değiştirir, pasifleştirir ve parola sıfırlar. Sentetik yöneticiler `e3-manager-1-1` (şube 1) ve `e3-manager-1-2` (şube 2); ilk parola `set-password` ile atanır. Her personel **Parolamı değiştir** ile kendi parolasını değiştirebilir; diğer cihazlardaki oturumları kapanır.
+
