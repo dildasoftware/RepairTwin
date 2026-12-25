@@ -14,6 +14,5 @@ TestResults/
 appsettings.Local.json
 DevExpress_License.txt
 
-# Personalized academic submission and temporary report material
-/docs/teslim/RepairTwin_AI_Proje_Raporu.docx
+# Temporary report material
 /docs/teslim/.work/

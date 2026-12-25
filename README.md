@@ -16,7 +16,8 @@
   <a href="#kurulum-ve-çalıştırma">Kurulum</a> ·
   <a href="#mimari">Mimari</a> ·
   <a href="#testler">Testler</a> ·
-  <a href="#belgeler">Belgeler</a>
+  <a href="#belgeler">Belgeler</a> ·
+  <a href="docs/teslim/RepairTwin_AI_Proje_Raporu.pdf">Proje raporu</a>
 </p>
 
 RepairTwin AI, bir teknik servisin günlük işini tek uygulamada toplayan C# masaüstü yazılımıdır. Cihazın hangi aşamada olduğu, müşteriye hangi fiyatın verildiği, hangi parçanın kullanıldığı ve kalite kontrolden geçip geçmediği aynı takip numarası altında kayıtlıdır.
@@ -24,6 +25,8 @@ RepairTwin AI, bir teknik servisin günlük işini tek uygulamada toplayan C# ma
 Uygulama kayıt tutmanın yanında iş kurallarını da uygular. Onaylanmamış teklifle onarım tamamlanamaz, stokta olmayan parça ayrılamaz, kalite kontrolünü geçmeyen cihaz teslim edilemez.
 
 Proje, Nesne Tabanlı Programlama dersinin dönem projesi olarak geliştirildi. Çok şubeli kullanım için ayrı bir API ve PostgreSQL pilotu da içerir.
+
+**Proje raporu:** [PDF olarak aç](docs/teslim/RepairTwin_AI_Proje_Raporu.pdf) · [Word dosyası (.docx)](docs/teslim/RepairTwin_AI_Proje_Raporu.docx)
 
 ## Ekranlar
 
@@ -244,6 +247,7 @@ docs/                      Tasarım, kullanım, güvenlik ve teslim belgeleri
 
 | Belge | İçerik |
 | --- | --- |
+| Proje raporu: [PDF](docs/teslim/RepairTwin_AI_Proje_Raporu.pdf) · [Word](docs/teslim/RepairTwin_AI_Proje_Raporu.docx) | Dönem projesi raporu: plan, UML ve ER diyagramları, ekranlar, testler, kurulum ve sonuç |
 | [Kullanım kılavuzu](docs/KULLANIM.md) | Masaüstü uygulamasının ekran ekran kullanımı |
 | [API ve merkezî pilot](docs/MERKEZI_PILOT.md) | API kurulumu, HTTP örnekleri, PostgreSQL ve yedekleme provaları |
 | [Tasarım](docs/DESIGN.md) | Veri modeli, sınıf ilişkileri ve servis kuralları |

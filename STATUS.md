@@ -1,5 +1,10 @@
 # RepairTwin AI — Güncel durum
 
+## 25 Aralık 2026 · Proje raporu depoda
+
+- Öğretim elemanının isteğiyle son proje raporu depoya eklendi: [PDF](docs/teslim/RepairTwin_AI_Proje_Raporu.pdf) ve [Word](docs/teslim/RepairTwin_AI_Proje_Raporu.docx). README'den bağlantı verildi, `.gitignore` içindeki rapor kuralı kaldırıldı.
+- Raporda açık kalan madde: Visual Studio 2026 ile açılış denenmedi. Kod değişmedi.
+
 ## 25 Aralık 2026 · Kesik yazıların düzeltilmesi
 
 - %125 ekran ölçeğinde PDF fişlerde ve ana ekranda g, ğ, y, p, ş, ç harflerinin alt kısmı kesiliyordu. Fiş satır yüksekliği artık yazı tipinin gerçek ölçüsünden hesaplanıyor; ana ekran başlık, sayaç ve iş emri etiket satırları yükseltildi.
