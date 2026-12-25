@@ -155,6 +155,8 @@ ollama pull gemma3:4b
 
 Uygulama ilk açılışta veritabanını `%LocalAppData%\RepairTwin\repairtwin.sqlite` yolunda oluşturur. Başka bir dosya kullanmak için `REPAIRTWIN_DB_PATH` ortam değişkenine yol ver. Ollama çalışmasa da servis kayıtları kullanılabilir.
 
+**Windows kurulum paketi.** `packaging/windows/Build-Package.ps1` uygulamayı tek klasörlük bir pakete dönüştürür; `Install.ps1` yönetici izni istemeden kullanıcı klasörüne kurar ve Başlat menüsüne kısayol ekler. Yerel veriler yeniden kurulumda korunur. Ayrıntılar [`KURULUM.txt`](packaging/windows/KURULUM.txt) dosyasındadır. DevExpress deneme sürümüyle üretilen paket dağıtılamaz; yalnız kendi bilgisayarınızda kullanın.
+
 **İlk kayıt.** Müşteri ve cihaz ekle, arızayı yaz ve **Servis kaydı aç** düğmesine bas. Sonraki adımlar [kullanım kılavuzunda](docs/KULLANIM.md) anlatılır.
 
 ## Mimari
@@ -196,9 +198,15 @@ Veri modeli ve servis kuralları [tasarım belgesinde](docs/DESIGN.md#veri-model
 
 ### Çok şubeli merkezî pilot
 
-Aynı servis akışı, birden fazla şube için ASP.NET Core API ve PostgreSQL üzerinde de denenmektedir. Pilotta şube ve rol bazlı yetki, parolalı ve süreli oturum, denetim kaydı, çift gönderim koruması (`Idempotency-Key`) ve sürüm kontrolü (`ETag`) bulunur.
+Aynı servis akışı, birden fazla şube için ASP.NET Core API ve PostgreSQL üzerinde de çalışır. Pilotta şunlar bulunur:
 
-Pilot yalnızca yerel bilgisayarda ve sentetik verilerle çalışır. TLS ve ağ üzerinden kullanım henüz tamamlanmadı. Kurulum ve HTTP örnekleri [pilot belgesindedir](docs/MERKEZI_PILOT.md).
+- Şube ve rol bazlı yetki, şube yöneticisinin personel ve rol yönetimi.
+- Parolalı ve 8 saatlik oturum, kendi parolasını değiştirme, hatalı girişte hesap kilitleme, giriş denetim kaydı ve istek sınırı.
+- Denetim kaydı, çift gönderim koruması (`Idempotency-Key`) ve sürüm kontrolü (`ETag`).
+- Ağ üzerinden kullanım için TLS (PFX sertifikasıyla; yerel bilgisayar dışında sertifika zorunludur).
+- Müşteri takip bağlantısı: müşteri durumu ve tarihleri görür, karar bekleyen güncel teklifi bağlantıdan onaylar veya reddeder.
+
+Pilot sentetik verilerle denenmiştir; canlı sunucuda çalıştırılmamaktadır. Kurulum ve HTTP örnekleri [pilot belgesindedir](docs/MERKEZI_PILOT.md).
 
 ## Testler
 
@@ -210,8 +218,9 @@ Testler xUnit ile yazılmıştır ve gerçek, geçici veritabanları üzerinde s
 
 | Profil | Sonuç |
 | --- | --- |
-| PostgreSQL 18.7 ile, Windows, 21 Aralık 2026 | 169 test geçti |
-| Varsayılan profil, Linux, 22 Aralık 2026 | 113 test geçti, 56 PostgreSQL testi atlandı |
+| PostgreSQL 18.7 ile, Windows, 25 Aralık 2026 | 194 test geçti |
+| PostgreSQL 16 ile, Linux, 25 Aralık 2026 | 194 test geçti |
+| Varsayılan profil, Linux, 25 Aralık 2026 | 128 test geçti, 66 PostgreSQL testi atlandı |
 
 Tam profilin komutu [pilot belgesinde](docs/MERKEZI_PILOT.md#kalıcı-sentetik-postgresql-profili), doğrulama geçmişi [STATUS.md](STATUS.md) içindedir.
 
@@ -225,6 +234,7 @@ src/
   RepairTwin.Desktop       WinForms ve DevExpress arayüzü
   RepairTwin.Api           Çok şubeli pilot API'si ve PostgreSQL şeması
   RepairTwin.ApiClient     Masaüstünün pilot API istemcisi
+packaging/windows/         Windows kurulum paketi betikleri
 tests/
   RepairTwin.Tests         Birim ve entegrasyon testleri
 docs/                      Tasarım, kullanım, güvenlik ve teslim belgeleri
