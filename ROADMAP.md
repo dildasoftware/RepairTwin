@@ -209,4 +209,4 @@ Doğrulanmamış varsayımlar: yönetmelik ekindeki azami tamir süreleri, Whats
 | Bu yol haritası | İş sırası, bağımlılık ve aşama kapıları. | Pilot ihtiyacı, risk veya tamamlanma koşulu değiştiğinde. |
 | [STATUS.md](STATUS.md) | Son doğrulama, açık karar ve tek sıradaki iş. | Her geliştirme oturumunun sonunda. |
 | [README.md](README.md) | Çalışan sürümün kurulum ve kullanım adımları. | Gerçek çalışma profili veya kurulum değiştiğinde. |
-| [Canlı demo](docs/teslim/CANLI_DEMO.md) ve yerel Word raporu | Akademik teslim senaryosu, son ekranlar ve kullanılan AI desteği. | Akademik kapsam dondurulduğunda güncel uygulamayla tek seferde. |
+| [Canlı demo](docs/teslim/CANLI_DEMO.md) ve [proje raporu](docs/teslim/RepairTwin_AI_Proje_Raporu.pdf) | Akademik teslim senaryosu, son ekranlar ve kullanılan AI desteği. | Akademik kapsam dondurulduğunda güncel uygulamayla tek seferde. |
