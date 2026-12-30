@@ -13,6 +13,8 @@
 <p align="center">
   <a href="#ekranlar">Ekranlar</a> ·
   <a href="#özellikler">Özellikler</a> ·
+  <a href="#proje-özeti-ne-yapar-neden-var-nasıl-çalışır">Proje özeti</a> ·
+  <a href="#özellik-özellik-ekran-görüntüleri">Tüm görüntüler</a> ·
   <a href="#kurulum-ve-çalıştırma">Kurulum</a> ·
   <a href="#mimari">Mimari</a> ·
   <a href="#testler">Testler</a> ·
@@ -132,6 +134,324 @@ stateDiagram-v2
 ```
 
 Onarımı tamamlanmamış kayıt gerekçeyle **İptal edildi**, incelemesi başlamış kayıt ayrıca **Onarılamaz** olarak kapatılabilir. Durum değişiklikleri yalnızca `ServiceRequest` sınıfının metotlarından geçer ve tarihiyle geçmişe yazılır.
+
+## Proje özeti: ne yapar, neden var, nasıl çalışır
+
+Bu bölüm özellikleri, kullanılan bileşenleri ve kod yapısını gerekçeleriyle bir arada anlatır.
+
+### Özellikler ve nedenleri
+
+| Özellik | Ne yapar | Neden var |
+| --- | --- | --- |
+| **Müşteri ve cihaz kaydı** | Müşteri ve cihaz bilgisi bir kez girilir, sonra listeden seçilir. | Müşteri tekrar geldiğinde bilgileri hazırdır, hangi cihazın kime ait olduğu bellidir. |
+| **Kabul kaydı ve PDF fişi** | Arıza, fiziksel durum, aksesuarlar ve hasar notu yazılır, takip numarası verilir. | "Verdiğimde çizik yoktu" gibi anlaşmazlıklarda yazılı kayıt olur. |
+| **Teknisyen ve iş emri** | İşe teknisyen, öncelik, hedef tarih, arıza kategorisi ve teşhis eklenir. | İşten kimin sorumlu olduğu ve hangi işin geciktiği görülür. |
+| **Sürümlü teklif** | Parça ve işçilik kalem kalem yazılır. Yeni fiyat yeni sürüm açar, eskisi silinmez. | Müşteriye hangi fiyatın verildiği ve kararı kayıtta kalır. Verilen son teklif onaylanmadan onarım tamamlanamaz. |
+| **Parça stoku** | Parça önce iş emrine ayrılır, kullanılınca stoktan düşer. Her hareket listelenir. | Yetersiz stokla parça ayrılamaz. İkmal eşiğine inen parça "Kritik" görünür, sipariş zamanı anlaşılır. |
+| **Onarım notu** | Yapılan işlem yazılır, boş bırakılamaz. | Cihaza ne yapıldığı sonradan da bilinir. |
+| **Kalite kontrol** | Arıza kategorisine göre test listesi doldurulur. | Kontrolü geçmeyen cihaz teslim edilemez, atölyeye geri alınır. |
+| **Teslim ve PDF fişi** | Teslim zamanı, onarım notu ve kalite sonucu fişe yazılır. | Müşteriye yapılan işin belgesi verilir. |
+| **Garanti** | Teslimden sonra garanti bitiş tarihi kaydedilir. Aynı cihazın yeni kaydı önceki onarıma bağlanabilir. | Tekrar gelen cihazın garanti kapsamında olup olmadığı anlaşılır. |
+| **Yapay zekâ özeti** | Şikâyet ve onarım notu bir iki cümleyle özetlenir. | Uzun notu okumadan durum anlaşılır. Model aynı bilgisayarda çalışır, metin internete gönderilmez. |
+| **Rapor, arama ve filtre** | Kayıtlar duruma göre süzülür, takip numarasıyla bulunur, tarih aralığına göre raporlanır. | Bekleyen, geciken ve tekrar eden işler tek yerden izlenir. |
+| **Kaydı kapatma** | Tamamlanmayacak iş, gerekçesi yazılarak kapatılır. | Yarım kalan işin neden bittiği bilinir, ayrılmış parçalar stoğa döner. |
+| **Kurulum paketi** | Uygulamayı kullanıcı klasörüne kurar, Başlat menüsüne kısayol ekler. | Geliştirme araçları olmadan kurulabilir. |
+| **Çok şubeli pilot** | Parolalı giriş, roller, depo stoku ve müşteri takip bağlantısı sunar. | Şubelerin yetkileri ayrılır. Müşteri aramadan durumu görür, teklifi internetten onaylar. |
+
+WhatsApp/SMS bildirimi ve e-Arşiv fatura henüz yoktur.
+
+### Kullanılan DevExpress bileşenleri
+
+Arayüz DevExpress WinForms 25.2 ile yazılmıştır. Hazır tablo, giriş kutusu ve PDF bileşenleri kullanıldığı için geliştirme iş kurallarına odaklanabilmiştir.
+
+| Bileşen | Projede ne için kullanılıyor |
+| --- | --- |
+| `XtraForm` | Bütün pencerelerin temel sınıfı |
+| `GridControl` ve `GridView` | İş listesi, teklif kalemleri, stok, parça hareketleri ve rapor tabloları |
+| `XtraTabControl` | Ana ekrandaki "Yeni kayıt", "Kayıt detayı" ve "İş emri" sekmeleri |
+| `TextEdit` | Ad, telefon, model ve seri numarası gibi tek satırlık yazılar |
+| `MemoEdit` | Arıza açıklaması, teşhis ve onarım notu gibi uzun yazılar |
+| `LookUpEdit` | Veritabanından gelen müşteri, cihaz ve teknisyen listesinden seçim |
+| `ComboBoxEdit` | Öncelik, arıza kategorisi ve kalite testi sonucu gibi sabit seçenekler |
+| `SpinEdit` | Adet, birim fiyat ve ikmal eşiği gibi sayılar |
+| `DateEdit` | Hedef tarih, garanti bitişi ve rapor aralığı |
+| `CheckEdit` | "Yalnız kritik stok" ve "İkmal eşiğini kullan" gibi aç/kapa seçimleri |
+| `ListBoxControl` | Kaydın tarihli durum geçmişi |
+| `SimpleButton` ve `LabelControl` | Düğmeler ve etiketler |
+| `XtraMessageBox` | Kapanış gerekçesi uyarısı ve bazı onay soruları |
+| `PrintingSystem` (XtraPrinting) | Kabul ve teslim fişlerinin PDF çıktısı |
+
+Stok yetersizliği gibi kural uyarılarının çoğu ayrı bir kutuda değil, pencerenin içindeki mesaj satırında gösterilir.
+
+### Katmanlar ve veritabanı
+
+| Katman | Görevi | Neden ayrı |
+| --- | --- | --- |
+| `RepairTwin.Core` | Alan sınıfları ve iş kuralları | Hiçbir katmana bağlı değildir, arayüz değişse de kurallar değişmez. |
+| `RepairTwin.Application` | İş akışları ve arayüzler (interface) | Akış, verinin nerede saklandığını bilmez. |
+| `RepairTwin.Data` | EF Core, SQLite ve Ollama bağlantısı | Veri erişimi tek yerde toplanır. |
+| `RepairTwin.Desktop` | WinForms ve DevExpress ekranları | Ekran kodu iş kurallarından ayrılır. |
+
+- **SQLite** masaüstü sürümünde kullanılır. Tek dosyadır, ayrı sunucu kurulumu gerektirmez.
+- **Entity Framework Core** C# nesnelerini tablolara eşler. Kayıt ekleme ve sorgular C# ile yazılır, SQL komutunu EF Core üretir. Tablo değişiklikleri migration dosyalarıyla izlenir.
+- **PostgreSQL** çok şubeli pilotta kullanılır, çünkü birden fazla kullanıcı aynı anda merkezî veriye erişir.
+
+Ana iş sınıfları: `Customer`, `Device`, `ServiceRequest`, `WorkOrder`, `Technician`, `ServiceQuote`, `StockPart`, `QualityCheck` ve `ServiceWarranty`.
+
+### Nesne tabanlı programlama: nerede ve neden
+
+| Kavram | Koddaki yeri | Neden kullanıldı |
+| --- | --- | --- |
+| **Kalıtım** | `IntakeForm`, `QuoteForm` ve diğer pencereler `XtraForm` sınıfından, veritabanı bağlamı `RepairTwinDbContext` EF Core `DbContext` sınıfından türer. Özel hata sınıfı `ServiceIntakeDeviceNotFoundException` de `InvalidOperationException` sınıfından gelir. | Hazır davranış yeniden yazılmadan kullanılır. |
+| **Çok biçimlilik** | `SqliteServiceRequestStore`, `IServiceRequestStore` arayüzünü uygular. `ServiceIntake` yalnızca arayüzü tanır. Testlerdeki `FixedClock` da `TimeProvider` yerine geçer. | Veritabanı sınıfı iş akışı değişmeden değiştirilebilir. Testler sabit saatle çalışır. |
+| **Kapsülleme** | `ServiceRequest.Status` dışarıdan atanamaz. `BeginInspection`, `CompleteRepair`, `ReopenForRepair`, `Deliver` ve `Close` metotlarıyla değişir. | Durum sırası atlanamaz, kural her yerde aynı uygulanır. |
+| **Enum** | `ServiceStatus`, `QuoteStatus`, `WorkPriority` | Durumlar serbest metin yerine sabit değerlerle tutulur. |
+| **Generic tipler** | `DbSet<Customer>`, `IReadOnlyList<ServiceStatusChange>` | Koleksiyona yanlış türde nesne eklenmesini derleyici engeller. |
+| **Partial sınıf** | `IntakeForm`: ana dosya, `Layout`, `Receipts` ve `Closure` | Büyük ekranın kodu konularına göre bölünür. |
+| **İstisna yönetimi** | `IntakeForm.RunAsync` içindeki `try/catch/finally` | Hata programı kapatmaz, Türkçe mesaj olarak görünür. |
+
+### Örnek akış: müşteri ekleme
+
+1. [`IntakeForm.cs`](src/RepairTwin.Desktop/IntakeForm.cs): düğmeye basılınca `AddCustomerAsync` çalışır ve müşteri penceresini açar.
+2. [`CatalogDialog.cs`](src/RepairTwin.Desktop/CatalogDialog.cs): ad ve telefonu alır, ad boşsa uyarır.
+3. [`IntakeWorkspace.cs`](src/RepairTwin.Data/IntakeWorkspace.cs): nesneyi oluşturur ve kaydeder.
+4. [`Customer.cs`](src/RepairTwin.Core/Customer.cs): kuralı denetler. Ad zorunludur ve en fazla 100 karakterdir, telefon isteğe bağlıdır.
+
+```csharp
+var customer = new Customer(name, phone);
+db.Customers.Add(customer);
+await db.SaveChangesAsync(cancellationToken);
+```
+
+Ekran, kural ve kayıt ayrı sınıflarda olduğu için her biri diğerlerini bozmadan değiştirilebilir.
+
+## Özellik özellik ekran görüntüleri
+
+İş emri, teklif sürümleri, kalan kalite kontrolü, garanti, rapor, AI ve PDF fişi görüntüleri [Ekranlar](#ekranlar) bölümündedir. Aşağıdakiler geri kalan adımları gösterir. Bütün kayıtlar sentetiktir.
+
+### Masaüstü uygulaması
+
+Müşteri eklemeden teslime kadar iş sırasıyla.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/ilk-acilis.png" alt="Boş iş listesi ve yeni kayıt formu"><br>
+      <b>Yeni kayıt ekranı.</b> Müşteri ve cihaz seçilir, arıza yazılır, servis kaydı açılır.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/liste-filtre.png" alt="İş listesinde durum filtresi açık"><br>
+      <b>Arama ve filtre.</b> Kayıtlar duruma göre süzülür veya takip numarasıyla bulunur.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/musteri-ekle.png" alt="Müşteri ekle penceresi: ad soyad ve telefon"><br>
+      <b>Müşteri ekleme.</b> Ad zorunlu, telefon isteğe bağlıdır.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/cihaz-ekle.png" alt="Cihaz ekle penceresi: marka, model ve seri numarası"><br>
+      <b>Cihaz ekleme.</b> Cihaz seçili müşteriye bağlanır.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/kabul-uyarisi.png" alt="Kabul bilgileri penceresinde kırmızı hasar notu uyarısı"><br>
+      <b>Kabul uyarısı.</b> Görünür hasar seçilirse hasar notu istenir.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/teknisyen-ekle.png" alt="Teknisyen ekle penceresi: ad soyad ve uzmanlık"><br>
+      <b>Teknisyen ekleme.</b> Teknisyen kaydedilir ve iş emrinde seçilir.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/teklif-kalemi.png" alt="Teklif kalemi ekle penceresi: tür, açıklama, adet, birim fiyat"><br>
+      <b>Teklif kalemi.</b> Parça ve işçilik ayrı kalem olarak yazılır.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/teklif-onayi.png" alt="Müşteri kararı onay sorusu"><br>
+      <b>Müşteri onayı.</b> Müşterinin kararı teklif sürümüne kaydedilir.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/yetersiz-stok.png" alt="Yetersiz stok uyarısı: kullanılabilir adet 3"><br>
+      <b>Yetersiz stok.</b> Üç adet varken dört parça ayrılamaz.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/parca-hareketleri.png" alt="Stok girişi, rezervasyon ve onarımda kullanım hareketleri"><br>
+      <b>Parça hareketleri.</b> Giriş, rezervasyon ve kullanım tarihiyle listelenir.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/ikmal-esigi.png" alt="İkmal eşiği penceresi: eşik 5"><br>
+      <b>İkmal eşiği.</b> Kullanılabilir adet eşiğe inince stok kritik görünür.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/kaydi-kapat.png" alt="Servis kaydını kapat penceresi: kapanış türü ve gerekçe"><br>
+      <b>Kaydı kapatma.</b> Tamamlanmayacak iş gerekçesiyle kapatılır.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/onarim-notu-uyarisi.png" alt="Ana ekranda Onarım notunu girin uyarısı"><br>
+      <b>Onarım notu zorunlu.</b> Not boşsa onarım tamamlanamaz. Uyarı sol alttadır.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/teslim-reddi.png" alt="Ana ekranda kalite kontrolü olmadan teslim reddi"><br>
+      <b>Teslim engeli.</b> Başarılı kalite kontrolü yoksa teslim reddedilir. Uyarı sol alttadır.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/kalite-basarili.png" alt="İkinci onarımda başarılı kalite kontrolü"><br>
+      <b>Başarılı kalite kontrolü.</b> İkinci onarım testleri geçer, kayıt teslime hazır olur.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/teslim-onayi.png" alt="Teslimi doğrula sorusu ve durum geçmişi"><br>
+      <b>Teslim onayı.</b> Teslimden önce onay istenir.
+    </td>
+  </tr>
+</table>
+
+### Çok şubeli merkezî pilot
+
+Aynı akışın API ve PostgreSQL ile çalışan sürümü. Görüntülerdeki sunucu yerel bilgisayardadır.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-giris.png" alt="Merkezî pilotta parolalı giriş ekranı"><br>
+      <b>Parolalı giriş.</b> Personel kendi şubesi için oturum açar.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-ana-pencere.png" alt="Merkezî pilotta teslim edilmiş kayıt ve durum geçmişi"><br>
+      <b>Merkezî servis kaydı.</b> Kayıt, durum geçmişi ve işlemler tek penceredir.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-yeni-kabul.png" alt="Merkezî pilotta yeni servis kabulü"><br>
+      <b>Yeni kabul.</b> Cihaz numarası ve arızayla kayıt açılır.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-kabul-sonucu.png" alt="Merkezî pilotta işlem referansıyla kabul sorgulama"><br>
+      <b>Kabul sonucunu bulma.</b> Bağlantı koptuysa kaydın oluşup oluşmadığı referansla sorgulanır.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-is-kuyrugu.png" alt="Merkezî pilotta şube servis kuyruğu"><br>
+      <b>İş kuyruğu.</b> Şubenin kayıtları sayfa sayfa listelenir.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-bana-atananlar.png" alt="Merkezî pilotta teknisyene atanan işler"><br>
+      <b>Bana atananlar.</b> Teknisyen kendi işlerini görür.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-is-emri.png" alt="Merkezî pilotta iş emri planı"><br>
+      <b>İş emri planı.</b> Şubedeki teknisyen ve öncelik seçilir.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-atama-gecmisi.png" alt="Merkezî pilotta atama geçmişi"><br>
+      <b>Atama geçmişi.</b> Atamayı kimin, ne zaman yaptığı görülür.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-teklif.png" alt="Merkezî pilotta müşteri kararı bekleyen teklif"><br>
+      <b>Teklif.</b> Kalemler, toplam ve müşteri kararı kaydedilir.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-onarim.png" alt="Merkezî pilotta onarımı tamamlama penceresi"><br>
+      <b>Onarımı tamamlama.</b> Yapılan onarım yazılarak kaydedilir.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-kalite-kontrol.png" alt="Merkezî pilotta kalite kontrol penceresi"><br>
+      <b>Kalite kontrol.</b> Her test için sonuç seçilir.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-kalite-gecmisi.png" alt="Merkezî pilotta kalite kararları geçmişi"><br>
+      <b>Kalite geçmişi.</b> Kontrol eden kişi, sonuç ve bulgular saklanır.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-teslim.png" alt="Merkezî pilotta cihaz teslimi"><br>
+      <b>Teslim.</b> Kaliteden geçen cihazın teslimi kaydedilir.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-depo-stoku.png" alt="Merkezî pilotta depo stoku ve ikmal durumu"><br>
+      <b>Depo stoku.</b> Şube deposundaki adetler ve ikmal ihtiyacı görülür.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-operasyon.png" alt="Merkezî pilotta şube operasyon özeti"><br>
+      <b>Şube operasyonu.</b> İşlerin durumlara göre sayısı görülür.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-cihaz-musteri.png" alt="Merkezî pilotta cihaz ve müşteri geçmişi"><br>
+      <b>Cihaz ve müşteri geçmişi.</b> Cihazın sahibi ve önceki servisleri görülür.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-personel.png" alt="Merkezî pilotta şube personeli ve roller"><br>
+      <b>Personel ve roller.</b> Yönetici personel ekler, rol verir veya pasifleştirir.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-parola.png" alt="Merkezî pilotta eşleşmeyen yeni parola uyarısı"><br>
+      <b>Parola değiştirme.</b> Yeni parola en az 12 karakterdir ve iki kez yazılır.
+    </td>
+  </tr>
+</table>
+
+### Müşteri takip sayfası
+
+Müşteri, servisin verdiği bağlantıyı tarayıcıda açar.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/merkez-takip-baglantisi.png" alt="Takip bağlantısı oluşturma penceresi"><br>
+      <b>Bağlantı oluşturma.</b> Personel bağlantıyı oluşturur, kopyalar veya iptal eder.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/takip-sayfasi.png" alt="Müşteri sayfası: durum, teklif, onay ve ret düğmeleri"><br>
+      <b>Durum ve teklif.</b> Müşteri durumu görür, teklifi onaylar veya reddeder.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/takip-onay.png" alt="Müşteri sayfasında onaylanmış teklif"><br>
+      <b>Onay sonucu.</b> Kararın tarihi sayfada görünür.
+    </td>
+  </tr>
+</table>
+
+### Kurulum
+
+Windows kurulumu ve oluşan kısayollar.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/kurulum.png" alt="Kurulum programı dosyaları ayıklıyor"><br>
+      <b>Kurulum.</b> Dosyalar ayıklanır ve uygulama kullanıcı klasörüne kurulur.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/kisayollar.png" alt="RepairTwin ve RepairTwin merkezî pilot kısayolları"><br>
+      <b>Kısayollar.</b> Masaüstü uygulaması ve merkezî pilot ayrı açılır.
+    </td>
+  </tr>
+</table>
 
 ## Kurulum ve çalıştırma
 
